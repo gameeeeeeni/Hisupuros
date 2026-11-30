@@ -31,7 +31,7 @@ margin: 0 auto;
 h1 { font-size: 20px; margin: 6px 0 4px;}
 h2 { font-size: 16px; margin: 26px 0 10px; color: var(--text);}
 .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px;}
-input[type="password"] {
+input[type="password"], input[type="text"], input[type="number"] {
 width: 100%;
 background: var(--card);
 border: 2px solid var(--border);
@@ -41,7 +41,7 @@ font-size: 17px;
 padding: 14px;
 outline: none;
 }
-input[type="password"]:focus { border-color: var(--accent);}
+input[type="password"]:focus, input[type="text"]:focus, input[type="number"]:focus { border-color: var(--accent);}
 .bigbtn {
 width: 100%;
 background: var(--accent);
@@ -118,6 +118,8 @@ margin-top: 8px;
 }
 .req.done-btn:disabled { opacity: 0.45; cursor: not-allowed;}
 .empty { color: var(--muted); font-size: 15px; padding: 8px 2px;}
+.req.amount { font-size: 16px; font-weight: 800; color: var(--accent); margin-bottom: 4px;}
+.req.amount.unset { font-size: 13px; font-weight: 700; color: var(--muted);}
 /* いつものタバコ */
 .usual {
 background: var(--card);
@@ -129,6 +131,29 @@ margin-bottom: 10px;
 .usual.sender { font-size: 17px; font-weight: 800; margin-bottom: 4px;}
 .usual.brand { font-size: 16px; font-weight: 700; margin-bottom: 4px;}
 .usual.meta { font-size: 13px; color: var(--muted);}
+.badge.manual { background: var(--accent); color: var(--accent-text); font-size: 12px; padding: 2px 10px; vertical-align: 2px; margin-left: 6px;}
+.usual.del-btn {
+background: var(--card2);
+color: var(--danger);
+border: 2px solid var(--border);
+border-radius: 10px;
+font-size: 13px; font-weight: 700;
+padding: 8px 14px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 10px;
+}
+.usual.del-btn:disabled { opacity: 0.45; cursor: not-allowed;}
+/* 手動追加フォーム */
+.uform {
+background: var(--card);
+border: 2px solid var(--border);
+border-radius: 14px;
+padding: 14px;
+}
+.uform label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 0 6px;}
+.uform label:first-child { margin-top: 0;}
+.uform input { padding: 12px; font-size: 16px;}
 </style>
 </head>
 <body>
@@ -158,6 +183,11 @@ margin-bottom: 10px;
 <div class="value"><span id="statToday">–</span><small> 件</small></div>
 </div>
 <div class="stat wide">
+<div class="label">未対応の合計金額</div>
+<div class="value">¥<span id="statPendingTotal">–</span></div>
+<div class="label" style="margin:4px 0 0" id="statUnpricedNote"></div>
+</div>
+<div class="stat wide">
 <div class="label">今日の買い出し対応（受付）</div>
 <span class="badge on" id="statAccepting">確認中…</span>
 </div>
@@ -168,6 +198,27 @@ margin-bottom: 10px;
 
 <h2>スタッフ別「いつものタバコ」</h2>
 <div id="usualList"></div>
+
+<h2>「いつものタバコ」を手動で追加</h2>
+<div class="uform">
+<label>スタッフ名（送信者名）</label>
+<input type="text" id="ufSender" placeholder="例：田中" autocomplete="off">
+<label>カテゴリ</label>
+<input type="text" id="ufCategory" list="dlCategory" placeholder="例：紙巻き" autocomplete="off">
+<label>銘柄</label>
+<input type="text" id="ufBrand" list="dlBrand" placeholder="例：メビウス" autocomplete="off">
+<label>詳細（任意）</label>
+<input type="text" id="ufDetail" list="dlDetail" placeholder="例：ライト" autocomplete="off">
+<label>ミリ数（任意）</label>
+<input type="number" id="ufMg" list="dlMg" placeholder="例：10" min="0" max="30" inputmode="numeric">
+<datalist id="dlCategory"></datalist>
+<datalist id="dlBrand"></datalist>
+<datalist id="dlDetail"></datalist>
+<datalist id="dlMg"></datalist>
+<button type="button" class="bigbtn" id="ufAddBtn">手動で登録する</button>
+<div class="msg" id="ufMsg"></div>
+<div class="sub" style="margin: 6px 0 0">手動登録した内容は自動集計より優先して表示されます。同じ名前で登録し直すと上書きされます。候補は銘柄マスタから読み込まれますが、自由に入力もできます。</div>
+</div>
 
 <button type="button" class="ghostbtn" id="reloadBtn">🔄 最新の情報に更新</button>
 <button type="button" class="ghostbtn" id="lockBtn">キーを消してロックする</button>
@@ -225,6 +276,10 @@ function renderSummary(d) {
 document.getElementById('statPending').textContent = d.pendingCount;
 document.getElementById('statPendingSenders').textContent = d.pendingSenders;
 document.getElementById('statToday').textContent = d.todayCount;
+document.getElementById('statPendingTotal').textContent = (d.pendingTotalAmount || 0).toLocaleString('ja-JP');
+document.getElementById('statUnpricedNote').textContent = d.pendingUnpricedCount
+? '価格未設定 ' + d.pendingUnpricedCount + ' 件を除く'
+: '（全件に価格設定済み）';
 const badge = document.getElementById('statAccepting');
 if (d.accepting) {
 badge.textContent = '受付中（対応できる）';
@@ -248,6 +303,12 @@ card.className = 'req';
 let html = '<div class="time">' + esc(item.time) + '</div>'
 + '<div class="who">' + esc(item.shop) + '／' + esc(item.sender) + 'さん</div>'
 + '<div class="brand">' + esc(brandLabel(item, true)) + '</div>';
+if (item.amount != null) {
+html += '<div class="amount">¥' + Number(item.amount).toLocaleString('ja-JP')
++ '（単価 ¥' + Number(item.unitPrice).toLocaleString('ja-JP') + ' × ' + item.count + '）</div>';
+} else {
+html += '<div class="amount unset">価格未設定</div>';
+}
 if (item.memo) html += '<div class="memo">メモ：' + esc(item.memo) + '</div>';
 if (item.photoUrl) html += '<div class="photo">📷 <a href="' + esc(item.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a></div>';
 card.innerHTML = html;
@@ -261,7 +322,7 @@ btn.textContent = '更新中…';
 try {
 await callAdmin('admin_done', { rowId: item.rowId});
 card.remove();
-if (!document.querySelector('#pendingList.req')) renderPending([]);
+if (!document.querySelector('#pendingList .req')) renderPending([]);
 refreshSummary();
 const msg = document.getElementById('mainMsg');
 msg.textContent = '✅ 対応済みにしました';
@@ -289,12 +350,47 @@ return;
 senders.forEach(s => {
 const card = document.createElement('div');
 card.className = 'usual';
+let meta;
+if (s.totalOrders > 0) {
+meta = 'この組み合わせ ' + s.usualCount + ' 回／注文ぜんぶで ' + s.totalOrders + ' 回／最終注文 ' + esc(s.lastOrder || '—');
+} else {
+meta = '手動登録（まだ注文の履歴はありません）';
+}
+if (s.manual && s.registeredAt) meta += '／登録 ' + esc(s.registeredAt);
 card.innerHTML =
-'<div class="sender">' + esc(s.sender) + 'さん</div>'
+'<div class="sender">' + esc(s.sender) + 'さん' + (s.manual ? '<span class="badge manual">手動</span>' : '') + '</div>'
 + '<div class="brand">' + esc(brandLabel(s, false)) + '</div>'
-+ '<div class="meta">この組み合わせ ' + s.usualCount + ' 回／注文ぜんぶで ' + s.totalOrders + ' 回／最終注文 ' + esc(s.lastOrder || '—') + '</div>';
++ '<div class="meta">' + meta + '</div>';
+if (s.manual) {
+const del = document.createElement('button');
+del.type = 'button';
+del.className = 'del-btn';
+del.textContent = '手動登録を削除';
+del.addEventListener('click', async () => {
+del.disabled = true;
+del.textContent = '削除中…';
+try {
+await callAdmin('admin_usual_manual_delete', { sender: s.sender});
+const msg = document.getElementById('mainMsg');
+msg.textContent = '✅ ' + s.sender + 'さんの手動登録を削除しました';
+msg.className = 'msg ok';
+refreshUsual();
+} catch (err) {
+del.disabled = false;
+del.textContent = '手動登録を削除';
+const msg = document.getElementById('mainMsg');
+msg.textContent = '⚠️ 削除できませんでした。もう一度試してください。';
+msg.className = 'msg err';
+}
+});
+card.appendChild(del);
+}
 box.appendChild(card);
 });
+}
+
+async function refreshUsual() {
+try { renderUsual((await callAdmin('admin_usual')).senders || []);} catch (e) { /* 一覧だけ失敗しても他は続ける */}
 }
 
 async function refreshSummary() {
@@ -310,7 +406,104 @@ callAdmin('admin_usual'),
 renderSummary(summary);
 renderPending(pending.items || []);
 renderUsual(usual.senders || []);
+loadBrandCandidates();
 }
+
+/* ===== 手動追加フォーム（銘柄マスタから候補を読み込む） ===== */
+let brandsData = null; // GET ?mode=brands の categories
+
+function setOptions(datalistId, values) {
+const dl = document.getElementById(datalistId);
+dl.innerHTML = '';
+(values || []).forEach(v => {
+const opt = document.createElement('option');
+opt.value = v;
+dl.appendChild(opt);
+});
+}
+
+function findCategory(name) {
+if (!brandsData) return null;
+return brandsData.find(c => c.name === name) || null;
+}
+function findBrand(categoryName, brandName) {
+if (!brandsData) return null;
+const cat = categoryName ? findCategory(categoryName) : null;
+const cats = cat ? [cat] : brandsData;
+for (const c of cats) {
+const b = (c.brands || []).find(x => x.name === brandName);
+if (b) return b;
+}
+return null;
+}
+
+function refreshBrandOptions() {
+if (!brandsData) return;
+const catName = document.getElementById('ufCategory').value.trim();
+const cat = findCategory(catName);
+const cats = cat ? [cat] : brandsData;
+const brandNames = [];
+cats.forEach(c => (c.brands || []).forEach(b => {
+if (brandNames.indexOf(b.name) === -1) brandNames.push(b.name);
+}));
+setOptions('dlBrand', brandNames);
+refreshDetailOptions();
+}
+function refreshDetailOptions() {
+if (!brandsData) return;
+const catName = document.getElementById('ufCategory').value.trim();
+const brandName = document.getElementById('ufBrand').value.trim();
+const brand = findBrand(catName, brandName);
+setOptions('dlDetail', brand ? (brand.details || []) : []);
+setOptions('dlMg', brand ? (brand.mgOptions || []).map(String) : []);
+}
+
+async function loadBrandCandidates() {
+if (brandsData) return;
+try {
+const res = await fetch(GAS_URL + '?mode=brands');
+const data = await res.json();
+brandsData = data.categories || [];
+setOptions('dlCategory', brandsData.map(c => c.name));
+refreshBrandOptions();
+} catch (e) { /* 候補が無くても自由入力で登録できる */}
+}
+
+document.getElementById('ufCategory').addEventListener('input', refreshBrandOptions);
+document.getElementById('ufBrand').addEventListener('input', refreshDetailOptions);
+
+document.getElementById('ufAddBtn').addEventListener('click', async () => {
+const btn = document.getElementById('ufAddBtn');
+const msg = document.getElementById('ufMsg');
+const sender = document.getElementById('ufSender').value.trim();
+const brand = document.getElementById('ufBrand').value.trim();
+if (!sender || !brand) {
+msg.textContent = '⚠️ スタッフ名と銘柄は必須です。';
+msg.className = 'msg err';
+return;
+}
+const mgRaw = document.getElementById('ufMg').value;
+btn.disabled = true;
+btn.textContent = '登録中…';
+try {
+await callAdmin('admin_usual_manual_add', {
+sender: sender,
+category: document.getElementById('ufCategory').value.trim(),
+brand: brand,
+detail: document.getElementById('ufDetail').value.trim(),
+mg: mgRaw === '' ? 0 : Number(mgRaw) || 0,
+});
+msg.textContent = '✅ ' + sender + 'さんの「いつものタバコ」を登録しました';
+msg.className = 'msg ok';
+refreshUsual();
+} catch (err) {
+msg.textContent = '⚠️ 登録できませんでした。もう一度試してください。';
+msg.className = 'msg err';
+} finally {
+btn.disabled = false;
+btn.textContent = '手動で登録する';
+}
+});
 
 /* ===== キー入力とロック ===== */
 const keyInput = document.getElementById('adminKey');
