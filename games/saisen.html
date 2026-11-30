@@ -655,7 +655,7 @@
     <!-- 異変ゲージ＆転生エリア -->
     <section class="pixel-box incident-box">
       <div class="incident-top">
-        <span>🌀 異変進行度（目標: <strong id="incidentTargetDisplay">15,000</strong> 円）</span>
+        <span>🌀 異変進行度（目標: <strong id="incidentTargetDisplay">60,000</strong> 円）</span>
         <span id="incidentPctDisplay">0%</span>
       </div>
       <div class="progress-track">
@@ -892,7 +892,7 @@
     };
 
     // 序盤30分で1周目異変解決に到達しやすい基礎ライン（穏やか基準: 15,000円）
-    const BASE_INCIDENT_TARGET = 15000;
+    const BASE_INCIDENT_TARGET = 60000;
 
     const FACILITY_DEFS = [
       {
@@ -1308,7 +1308,7 @@
     // 異変解決の目標賽銭＆獲得予定「解決pt」
     function getIncidentTarget() {
       const cfg = DIFFICULTY_CONFIG[gameState.activeDifficulty] || DIFFICULTY_CONFIG.calm;
-      const cycleScale = Math.pow(1.65, gameState.incidentCount);
+      const cycleScale = Math.pow(2.0, gameState.incidentCount);
       return Math.floor(BASE_INCIDENT_TARGET * cfg.targetScale * cycleScale);
     }
 
