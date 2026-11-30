@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>MAGIコンソール｜ひすプロ AIチーム</title>
+<style>
+  :root {
+    --bg: #14100c;
+    --panel: #1f1a14;
+    --panel2: #2a2119;
+    --line: #4a3a28;
+    --text: #f3e9d8;
+    --muted: #b8a888;
+    --accent: #ff9f43;
+    --jade: #00a381;
+    --melchior: #3b82f6;
+    --balthasar: #22c55e;
+    --casper: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+    padding: 16px 12px 48px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 14px; }
+  header h1 {
+    font-size: 26px; letter-spacing: 0.35em; color: var(--accent);
+    font-weight: 800;
+  }
+  header p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  section h2 {
+    font-size: 16px; color: var(--accent); letter-spacing: 0.15em;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px; margin-bottom: 12px;
+  }
+
+  /* ===== 仮想オフィス ===== */
+  .office {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: #241a10;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .office canvas.room {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    image-rendering: pixelated;
+  }
+  .char {
+    position: absolute;
+    transform: translate(-50%, 0);
+    display: flex; flex-direction: column; align-items: center;
+    width: 96px;
+    z-index: 2;
+  }
+  .char canvas {
+    width: 48px; height: 48px;
+    image-rendering: pixelated;
+  }
+  .bubble {
+    position: relative;
+    background: #fff8ec;
+    color: #3a2c18;
+    font-size: 11px; font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .bubble::after {
+    content: "";
+    position: absolute; left: 50%; bottom: -5px;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #fff8ec;
+    border-bottom: 0;
+  }
+  .bubble.st-working { background: #dbeafe; }
+  .bubble.st-working::after { border-top-color: #dbeafe; }
+  .bubble.st-asking { background: #fef3c7; }
+  .bubble.st-asking::after { border-top-color: #fef3c7; }
+  .bubble.st-done { background: #dcfce7; }
+  .bubble.st-done::after { border-top-color: #dcfce7; }
+  .nameplate {
+    margin-top: 2px;
+    font-size: 10px; font-weight: 700;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    white-space: nowrap;
+  }
+  .room-label {
+    position: absolute;
+    font-size: 10px; color: rgba(255, 235, 200, 0.75);
+    background: rgba(0,0,0,0.35);
+    padding: 0 6px; border-radius: 4px;
+    z-index: 1;
+  }
+
+  /* ===== 案件ボード ===== */
+  .case-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+  }
+  .case-card {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--muted);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .case-card h3 { font-size: 15px; margin-bottom: 4px; word-break: break-word; }
+  .case-card .meta { font-size: 12px; color: var(--muted); }
+  .badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 700;
+    padding: 0 8px; border-radius: 999px;
+    background: #3a2d1c; color: var(--accent);
+    border: 1px solid var(--line);
+  }
+  .badge.done { color: #4ade80; }
+  .badge.wait { color: #facc15; }
+
+  /* ===== 会議ログ ===== */
+  .log-item {
+    border-left: 3px solid var(--line);
+    padding: 8px 0 8px 12px;
+    margin-bottom: 12px;
+  }
+  .log-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .chip {
+    display: inline-block;
+    font-size: 11px; font-weight: 700; color: #fff;
+    padding: 0 8px; border-radius: 999px;
+  }
+  .chip.melchior { background: var(--melchior); }
+  .chip.balthasar { background: var(--balthasar); }
+  .chip.casper { background: var(--casper); }
+  .chip.megu { background: var(--jade); }
+  .chip.other { background: #6b5b43; }
+  .log-case { font-weight: 700; color: var(--text); font-size: 13px; }
+  .qa { font-size: 14px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .qa .q { color: var(--muted); }
+  .qa .arrow { color: var(--accent); font-weight: 700; }
+  .log-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
+  .log-sub b { color: var(--text); }
+
+  /* ===== 指示フォーム ===== */
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    background: #171208;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  button.send {
+    margin-top: 8px;
+    background: var(--accent);
+    color: #241703;
+    border: 0;
+    font-size: 15px; font-weight: 800;
+    padding: 10px 28px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button.send:disabled { opacity: 0.5; cursor: default; }
+  .send-msg { font-size: 13px; margin-left: 10px; color: var(--muted); }
+  .directive-item {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .directive-item .d-head { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .directive-item .d-text { white-space: pre-wrap; word-break: break-word; }
+  .directive-item .d-result { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
+  .empty, .error-msg { color: var(--muted); font-size: 14px; padding: 8px 0; }
+  .error-msg { color: #fca5a5; }
+
+  @media (max-width: 560px) {
+    header h1 { font-size: 20px; }
+    .office { aspect-ratio: 4 / 3.4; }
+    .char { width: 76px; }
+    .char canvas { width: 38px; height: 38px; }
+    .bubble { font-size: 10px; }
+    .nameplate { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MAGI CONSOLE</h1>
+    <p>ひすプロ AIチーム 仮想オフィス ― 統括：めぐ</p>
+  </header>
+
+  <!-- ===== 仮想オフィス ===== -->
+  <section>
+    <h2>仮想オフィス</h2>
+    <div class="office" id="office">
+      <canvas class="room" id="roomCanvas" width="240" height="150"></canvas>
+      <div class="room-label" style="left:3%; bottom:4%;">休憩室</div>
+      <!-- キャラはJSで配置 -->
+    </div>
+  </section>
+
+  <!-- ===== 案件ボード ===== -->
+  <section>
+    <h2>案件ボード</h2>
+    <div id="caseBoard"><p class="empty">読み込み中…</p></div>
+  </section>
+
+  <!-- ===== 会議ログ ===== -->
+  <section>
+    <h2>会議ログ</h2>
+    <div id="logTimeline"><p class="empty">読み込み中…</p></div>
+  </section>
+
+  <!-- ===== 社長指示 ===== -->
+  <section>
+    <h2>社長指示</h2>
+    <textarea id="directiveText" placeholder="めぐへの指示を書いてください（例：来週のマルシェ準備の進捗をまとめて）"></textarea>
+    <div>
+      <button class="send" id="directiveSend">指示を送る</button>
+      <span class="send-msg" id="directiveMsg"></span>
+    </div>
+    <div id="directiveList"></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+
+/* ===== 設定 ===== */
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcekyXwRvRJT_l1a3ExZQhgMnlWCjgy4YNN2HrCwc7GA56QY8zhwjSGMD1wNFjaPx-zg/exec';
+
+/* ===== ユニット定義 ===== */
+const UNITS = {
+  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' } },
+  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' } },
+  balthasar: { label: 'ChatGPT',             magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' } },
+  casper:    { label: 'Grok',                magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' } },
+};
+
+/* 宛先文字列 → ユニットキーの判定 */
+function unitKeyOf(to) {
+  const s = String(to || '');
+  if (/MELCHIOR|ミナ|Gemini/i.test(s)) return 'melchior';
+  if (/BALTHASAR|ChatGPT|GPT/i.test(s)) return 'balthasar';
+  if (/CASPER|Grok/i.test(s)) return 'casper';
+  if (/めぐ|Muse|統括/.test(s)) return 'megu';
+  return '';
+}
+
+/* ===== ドット絵キャラ =====
+   16x16。記号: .=透明 H=髪 S=肌 E=目 B=服 D=ズボン A=頭の記号（ユニット色）
+   先頭2行が「頭の記号」行で、ユニットごとに形を変える */
+const SYMBOL_ROWS = {
+  megu: [
+    '.......AA.......',
+    '......AAAA......',
+  ],
+  melchior: [
+    '.......AA.......',
+    '.......AA.......',
+  ],
+  balthasar: [
+    '......AAAA......',
+    '......AAAA......',
+  ],
+  casper: [
+    '....A......A....',
+    '.....A....A.....',
+  ],
+};
+const BODY_ROWS = [
+  '....HHHHHHHH....',
+  '...HHHHHHHHHH...',
+  '...HSSSSSSSSH...',
+  '...HSESSSSESH...',
+  '....SSSSSSSS....',
+  '.....SSSSSS.....',
+  '..BBBBBBBBBBBB..',
+  '.BBBBBBBBBBBBBB.',
+  '.SBBBBBBBBBBBBS.',
+  '.SBBBBBBBBBBBBS.',
+  '....BBBBBBBB....',
+  '....DDDDDDDD....',
+  '....DDD..DDD....',
+  '...DDDD..DDDD...',
+];
+
+function drawChar(canvas, unitKey, unitColor) {
+  const rows = SYMBOL_ROWS[unitKey].concat(BODY_ROWS);
+  const ctx = canvas.getContext('2d');
+  const palette = {
+    H: '#2b2b30',
+    S: '#f2c79b',
+    E: '#1c1c22',
+    B: unitColor,
+    D: '#33333d',
+    A: '#ffd166',
+  };
+  ctx.clearRect(0, 0, 16, 16);
+  for (let y = 0; y < rows.length && y < 16; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length && x < 16; x++) {
+      const c = palette[row[x]];
+      if (!c) continue;
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
+/* ===== 部屋（背景）のドット絵 ===== */
+function drawRoom() {
+  const cv = document.getElementById('roomCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  function rect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+
+  // 壁と床
+  rect(0, 0, W, 46, '#3a2c1c');
+  rect(0, 46, W, H - 46, '#5a4128');
+  // 床の板目
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  for (let y = 58; y < H; y += 12) ctx.fillRect(0, y, W, 1);
+  // 窓
+  rect(14, 8, 34, 28, '#8ec9e8');
+  rect(14, 8, 34, 3, '#241a10'); rect(14, 33, 34, 3, '#241a10');
+  rect(14, 8, 3, 28, '#241a10'); rect(45, 8, 3, 28, '#241a10');
+  rect(29, 8, 3, 28, '#241a10');
+  // MAGIプレート
+  rect(96, 10, 48, 14, '#1c1410');
+  rect(97, 11, 46, 12, '#2e2013');
+  ctx.fillStyle = '#ff9f43';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText('MAGI', 108, 20);
+  // めぐのデスク（奥・中央）
+  rect(96, 44, 48, 10, '#7a5a34');
+  rect(100, 38, 16, 8, '#20242c');
+  rect(102, 40, 12, 5, '#9fd8ff');
+  // 会議テーブル（中央）
+  rect(78, 82, 84, 26, '#6e4f2a');
+  rect(78, 82, 84, 5, '#8f6a3a');
+  rect(104, 92, 32, 8, '#e8ddc4'); // 資料
+  // 休憩室：ソファ（左下）
+  rect(6, 122, 44, 16, '#7a4a56');
+  rect(6, 112, 44, 12, '#8f5a68');
+  rect(6, 112, 8, 26, '#6e4250');
+  rect(42, 112, 8, 26, '#6e4250');
+  // 観葉植物（ソファ脇）
+  rect(58, 132, 10, 8, '#9a5a2e');
+  rect(56, 118, 14, 14, '#3f7a3a');
+  rect(52, 122, 8, 10, '#4c8a44');
+  rect(66, 122, 8, 10, '#4c8a44');
+  // 本棚（右端）
+  rect(222, 56, 14, 60, '#4a3420');
+  rect(224, 60, 10, 10, '#b8574a');
+  rect(224, 72, 10, 10, '#4a7ab8');
+  rect(224, 84, 10, 10, '#57b87a');
+  rect(224, 96, 10, 10, '#b8a24a');
+}
+
+/* ===== キャラ配置 ===== */
+const bubbleEls = {};
+function placeChars() {
+  const office = document.getElementById('office');
+  Object.keys(UNITS).forEach(function (key) {
+    const u = UNITS[key];
+    const div = document.createElement('div');
+    div.className = 'char';
+    div.style.left = u.pos.left;
+    div.style.top = u.pos.top;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = '待機中';
+    div.appendChild(bubble);
+    bubbleEls[key] = bubble;
+
+    const cv = document.createElement('canvas');
+    cv.width = 16; cv.height = 16;
+    drawChar(cv, key, u.color);
+    div.appendChild(cv);
+
+    const plate = document.createElement('div');
+    plate.className = 'nameplate';
+    plate.style.borderBottom = '3px solid ' + u.color;
+    plate.textContent = u.magi ? (u.magi + '＝' + u.label) : u.label;
+    div.appendChild(plate);
+
+    office.appendChild(div);
+  });
+}
+
+/* 状態文字列 → 吹き出しのクラスと文言 */
+function bubbleState(status) {
+  const s = String(status || '');
+  if (/作業中/.test(s)) return { cls: 'bubble st-working', text: '作業中' };
+  if (/相談中/.test(s)) return { cls: 'bubble st-asking', text: '相談中' };
+  if (/完了/.test(s)) return { cls: 'bubble st-done', text: '完了' };
+  return { cls: 'bubble', text: '待機中' };
+}
+
+/* 最新ログから各ユニットの吹き出しを更新 */
+function updateBubbles(logs) {
+  const seen = {};
+  (logs || []).forEach(function (log) {
+    const key = unitKeyOf(log.to);
+    if (!key || seen[key]) return;
+    seen[key] = true;
+    const st = bubbleState(log.status);
+    bubbleEls[key].className = st.cls;
+    bubbleEls[key].textContent = st.text;
+  });
+}
+
+/* ===== 表示ユーティリティ ===== */
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function fmtTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  const p = function (n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate())
+    + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function statusBadge(status) {
+  const s = String(status || '');
+  let cls = 'badge';
+  if (/完了|対応済み/.test(s)) cls += ' done';
+  else if (/確認|待ち|未対応/.test(s)) cls += ' wait';
+  return '<span class="' + cls + '">' + esc(s || '―') + '</span>';
+}
+
+/* ===== 描画：案件ボード ===== */
+function renderCases(cases) {
+  const el = document.getElementById('caseBoard');
+  if (!cases || cases.length === 0) {
+    el.innerHTML = '<p class="empty">案件はまだありません。</p>';
+    return;
+  }
+  let html = '<div class="case-grid">';
+  cases.forEach(function (c) {
+    html += '<div class="case-card">'
+      + '<h3>' + esc(c.name) + '</h3>'
+      + '<div class="meta">担当：' + esc(c.owner || '―') + '</div>'
+      + '<div class="meta">更新：' + esc(fmtTime(c.updated)) + '</div>'
+      + '<div style="margin-top:6px;">' + statusBadge(c.status) + '</div>'
+      + '</div>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+/* ===== 描画：会議ログ ===== */
+function renderLogs(logs) {
+  const el = document.getElementById('logTimeline');
+  if (!logs || logs.length === 0) {
+    el.innerHTML = '<p class="empty">会議ログはまだありません。</p>';
+    return;
+  }
+  let html = '';
+  logs.forEach(function (log) {
+    const key = unitKeyOf(log.to);
+    const unit = key ? UNITS[key] : null;
+    const chipCls = unit ? unit.chipClass : 'other';
+    const chipLabel = unit && unit.magi ? (unit.magi + '＝' + unit.label) : (log.to || '―');
+    html += '<div class="log-item">'
+      + '<div class="log-head">'
+      + '<span>' + esc(fmtTime(log.time)) + '</span>'
+      + '<span class="chip ' + chipCls + '">' + esc(chipLabel) + '</span>'
+      + (log.caseName ? '<span class="log-case">' + esc(log.caseName) + '</span>' : '')
+      + (log.status ? statusBadge(log.status) : '')
+      + '</div>'
+      + '<div class="qa"><span class="q">' + esc(log.question) + '</span>'
+      + (log.answer ? ' <span class="arrow">→</span> ' + esc(log.answer) : '')
+      + '</div>'
+      + (log.vote ? '<div class="log-sub">多数決：<b>' + esc(log.vote) + '</b></div>' : '')
+      + (log.judgement ? '<div class="log-sub">めぐ判断：' + esc(log.judgement) + '</div>' : '')
+      + '</div>';
+  });
+  el.innerHTML = html;
+}
+
+/* ===== 描画：指示一覧 ===== */
+function renderDirectives(directives) {
+  const el = document.getElementById('directiveList');
+  if (!directives || directives.length === 0) {
+    el.innerHTML = '<p class="empty">指示はまだありません。</p>';
+    return;
+  }
+  // 新しい順に表示
+  const list = directives.slice().reverse();
+  let html = '';
+  list.forEach(function (d) {
+    html += '<div class="directive-item">'
+      + '<div class="d-head"><span>' + esc(fmtTime(d.time)) + '</span>' + statusBadge(d.status) + '</div>'
+      + '<div class="d-text">' + esc(d.text) + '</div>'
+      + (d.result ? '<div class="d-result">対応結果：' + esc(d.result) + '</div>' : '')
+      + '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function renderError() {
+  document.getElementById('caseBoard').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+  document.getElementById('logTimeline').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+  document.getElementById('directiveList').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+}
+
+/* ===== データ取得 ===== */
+let lastData = null;
+async function loadData() {
+  if (!GAS_URL || GAS_URL.indexOf('REPLACE_WITH') === 0) {
+    renderError();
+    return;
+  }
+  try {
+    const res = await fetch(GAS_URL, { method: 'GET' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    lastData = data;
+    renderCases(data.cases);
+    renderLogs(data.logs);
+    renderDirectives(data.directives);
+    updateBubbles(data.logs);
+  } catch (err) {
+    console.error(err);
+    renderError();
+  }
+}
+
+/* ===== 指示送信 ===== */
+async function sendDirective() {
+  const ta = document.getElementById('directiveText');
+  const btn = document.getElementById('directiveSend');
+  const msg = document.getElementById('directiveMsg');
+  const text = ta.value.trim();
+  if (!text) {
+    msg.textContent = '指示を入力してください。';
+    return;
+  }
+  btn.disabled = true;
+  msg.textContent = '送信中…';
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ type: 'directive', text: text }),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'send failed');
+    ta.value = '';
+    msg.textContent = '送信しました。めぐが定期チェックで拾います。';
+    await loadData();
+  } catch (err) {
+    console.error(err);
+    msg.textContent = '送信できませんでした。時間をおいて再度お試しください。';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ===== 初期化 ===== */
+drawRoom();
+placeChars();
+document.getElementById('directiveSend').addEventListener('click', sendDirective);
+loadData();
+</script>
+</body>
+</html>
