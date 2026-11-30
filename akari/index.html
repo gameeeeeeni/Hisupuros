@@ -18,21 +18,25 @@
   /* ヒーロー：店内写真を背景に店名。写真がまだ無い間はグラデーション＋灯りの表現 */
   .hero{
     min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+    /* 店内写真を背景に。写真が読めない環境では下のグラデーションが表示される */
     background:
-      linear-gradient(rgba(20,16,12,.55),rgba(20,16,12,.85)),
-      radial-gradient(ellipse 60% 40% at 50% 42%,rgba(232,182,76,.35),transparent 70%),
+      linear-gradient(rgba(20,16,12,.45),rgba(20,16,12,.88)),
+      url("Interioi.jpg") center/cover,
       linear-gradient(160deg,#2b2118,#14100c 70%);
     background-size:cover;background-position:center;
     padding:24px 20px 64px;
   }
-  /* 写真が用意できたら .hero の background を下の1行に差し替える（りくとさんが写真を Interioi.jpg と命名済み・2026-11-27）
-     background:linear-gradient(rgba(20,16,12,.45),rgba(20,16,12,.88)),url("Interioi.jpg") center/cover; */
   .hero .kicker{letter-spacing:.35em;font-size:12px;color:var(--accent);margin-bottom:14px}
   .hero h1{font-size:clamp(44px,11vw,84px);letter-spacing:.12em;line-height:1.2;font-weight:700}
   .hero h1 small{display:block;font-size:.42em;letter-spacing:.5em;color:var(--muted);margin-top:6px}
   .hero p{margin-top:18px;color:var(--muted);font-size:15px}
   .hero .all500{margin-top:22px;display:inline-block;border:1px solid var(--accent);color:var(--accent);
     border-radius:999px;padding:8px 22px;font-size:15px;letter-spacing:.15em}
+  /* 本日の営業ステータス（営業日カレンダーのデータから表示。データが無い日は非表示） */
+  .today-chip{margin-top:14px;display:none;border:1px solid var(--line);background:rgba(20,16,12,.72);
+    border-radius:999px;padding:6px 18px;font-size:13px;letter-spacing:.1em;color:var(--ink)}
+  .today-chip.open{border-color:var(--accent);color:var(--accent)}
+  .today-chip.closed{opacity:.75}
   .scroll-hint{margin-top:44px;font-size:12px;color:var(--muted);letter-spacing:.3em}
   .scroll-hint::after{content:"";display:block;width:1px;height:44px;margin:10px auto 0;background:linear-gradient(var(--accent),transparent)}
   section{max-width:880px;margin:0 auto;padding:64px 20px;scroll-margin-top:56px}
@@ -77,6 +81,7 @@
   .line-btn{display:block;max-width:420px;margin:28px auto 0;text-align:center;background:#06c755;color:#fff;
     border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px}
   footer{text-align:center;color:var(--muted);font-size:12px;padding:32px 20px 48px;border-top:1px solid var(--line)}
+  .to-top{display:inline-block;margin-bottom:14px;font-size:13px}
   .note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
   /* ページ内ジャンプナビ（スティッキー） */
   .quicknav{position:sticky;top:0;z-index:50;display:flex;gap:8px;overflow-x:auto;
@@ -100,11 +105,12 @@
 <body>
 
 <!-- ヒーロー -->
-<header class="hero">
+<header class="hero" id="top">
   <div class="kicker">下曽根の隠れ家</div>
   <h1>あかりの台所<small>AKARI NO DAIDOKORO</small></h1>
   <p>ふらっと立ち寄れる、灯りのともる場所。</p>
   <span class="all500">ドリンク・フード ALL 500円</span>
+  <span class="today-chip" id="hero-status"></span>
   <div class="scroll-hint">SCROLL</div>
 </header>
 
@@ -191,6 +197,7 @@
 <section id="calendar">
   <h2>営業日カレンダー</h2>
   <p class="sub">営業日・営業時間はスプレッドシートから更新できます</p>
+  <p class="note" id="today-status"></p>
   <div class="cal-head">
     <button id="cal-prev" type="button">← 前月</button>
     <strong id="cal-title"></strong>
@@ -226,6 +233,7 @@
 </section>
 
 <footer>
+  <a href="#top" class="to-top">▲ トップへ戻る</a><br>
   あかりの台所 — 下曽根の隠れ家<br>
   福岡県北九州市小倉南区下曽根3-4-1 アークガーデン302
 </footer>
@@ -286,7 +294,7 @@ async function loadData(){
 function renderDrinks(items){
   const box = document.getElementById("drinks-list");
   if(!items.length){
-    box.innerHTML = '<p class="note">お酒のメニューは準備中です。価格は全品 ¥500 です。</p>';
+    box.innerHTML = '<p class="note">お酒のメニューはただいま準備中です。お酒も全品 ¥500 です。お気軽に店主にお尋ねください。</p>';
     return;
   }
   box.innerHTML = items.map(it =>
@@ -329,6 +337,34 @@ function renderCalendar(list){
   const now = new Date();
   viewYear = now.getFullYear(); viewMonth = now.getMonth();
   drawCalendar();
+  updateTodayStatus();
+}
+
+/* 本日の営業ステータスをヒーローのチップとカレンダー上部に表示。
+   「営業日」タブに今日の行が無い日は未定扱い（カレンダーの「—」と同じ） */
+function updateTodayStatus(){
+  const now = new Date();
+  const key = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
+  const info = calData[key];
+  const chip = document.getElementById("hero-status");
+  const line = document.getElementById("today-status");
+  if(!info){
+    chip.style.display = "none";
+    line.textContent = "本日の営業は未定です。";
+    return;
+  }
+  if(info.open){
+    const hours = info.hours ? "（" + info.hours + "）" : "";
+    chip.textContent = "本日 営業中" + (info.hours ? " " + info.hours : "");
+    chip.className = "today-chip open";
+    chip.style.display = "inline-block";
+    line.textContent = "本日は営業しています" + hours + "。";
+  }else{
+    chip.textContent = "本日 お休み";
+    chip.className = "today-chip closed";
+    chip.style.display = "inline-block";
+    line.textContent = "本日はお休みです。";
+  }
 }
 
 function drawCalendar(){
