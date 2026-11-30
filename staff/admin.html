@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>タバコ買い出し 管理画面</title>
+<style>
+:root {
+--bg: #14161a;
+--card: #1f232b;
+--card2: #2a2f3a;
+--text: #f2f3f5;
+--muted: #9aa3b2;
+--accent: #ffb340;
+--accent-text: #1a1405;
+--ok: #3ecf6e;
+--border: #333a47;
+--danger: #ff7a7a;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent;}
+html, body { margin: 0; padding: 0;}
+body {
+background: var(--bg);
+color: var(--text);
+font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+padding: 16px 14px 40px;
+max-width: 560px;
+margin: 0 auto;
+}
+h1 { font-size: 20px; margin: 6px 0 4px;}
+h2 { font-size: 16px; margin: 26px 0 10px; color: var(--text);}
+.sub { color: var(--muted); font-size: 13px; margin-bottom: 18px;}
+input[type="password"] {
+width: 100%;
+background: var(--card);
+border: 2px solid var(--border);
+border-radius: 12px;
+color: var(--text);
+font-size: 17px;
+padding: 14px;
+outline: none;
+}
+input[type="password"]:focus { border-color: var(--accent);}
+.bigbtn {
+width: 100%;
+background: var(--accent);
+color: var(--accent-text);
+border: none;
+border-radius: 14px;
+font-size: 18px; font-weight: 800;
+padding: 16px;
+cursor: pointer;
+margin-top: 12px;
+font-family: inherit;
+}
+.bigbtn:disabled { opacity: 0.45; cursor: not-allowed;}
+.ghostbtn {
+width: 100%;
+background: var(--card2);
+color: var(--text);
+border: 2px solid var(--border);
+border-radius: 12px;
+font-size: 15px; font-weight: 700;
+padding: 12px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 10px;
+}
+.msg { font-size: 15px; margin-top: 12px; min-height: 22px; text-align: center;}
+.msg.ok { color: var(--ok); font-weight: 700;}
+.msg.err { color: var(--danger);}
+/* 概要カード */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;}
+.stat {
+background: var(--card);
+border: 2px solid var(--border);
+border-radius: 14px;
+padding: 14px;
+}
+.stat.label { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px;}
+.stat.value { font-size: 26px; font-weight: 800; line-height: 1.2;}
+.stat.value small { font-size: 14px; font-weight: 700; color: var(--muted);}
+.stat.wide { grid-column: 1 / -1;}
+.badge {
+display: inline-block;
+border-radius: 999px;
+padding: 4px 14px;
+font-size: 15px; font-weight: 800;
+}
+.badge.on { background: var(--ok); color: #0a1f12;}
+.badge.off { background: #4a2326; color: #ffd9d9; border: 1px solid var(--danger);}
+/* 未対応カード */
+.req {
+background: var(--card);
+border: 2px solid var(--border);
+border-radius: 14px;
+padding: 14px;
+margin-bottom: 10px;
+}
+.req.time { font-size: 13px; color: var(--muted); margin-bottom: 4px;}
+.req.who { font-size: 15px; font-weight: 700; margin-bottom: 4px;}
+.req.brand { font-size: 18px; font-weight: 800; margin-bottom: 4px;}
+.req.memo { font-size: 14px; color: var(--muted); margin-bottom: 4px; white-space: pre-wrap;}
+.req.photo { font-size: 14px; margin-bottom: 4px;}
+.req.photo a { color: var(--accent);}
+.req.done-btn {
+width: 100%;
+background: var(--ok);
+color: #0a1f12;
+border: none;
+border-radius: 12px;
+font-size: 16px; font-weight: 800;
+padding: 13px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 8px;
+}
+.req.done-btn:disabled { opacity: 0.45; cursor: not-allowed;}
+.empty { color: var(--muted); font-size: 15px; padding: 8px 2px;}
+/* いつものタバコ */
+.usual {
+background: var(--card);
+border: 2px solid var(--border);
+border-radius: 14px;
+padding: 14px;
+margin-bottom: 10px;
+}
+.usual.sender { font-size: 17px; font-weight: 800; margin-bottom: 4px;}
+.usual.brand { font-size: 16px; font-weight: 700; margin-bottom: 4px;}
+.usual.meta { font-size: 13px; color: var(--muted);}
+</style>
+</head>
+<body>
+
+<h1>🚬 タバコ買い出し 管理画面</h1>
+<div class="sub">店主専用です。未対応の注文の確認と、スタッフごとの「いつものタバコ」が見られます。</div>
+
+<!-- 管理キー入力 -->
+<div id="keyGate">
+<div style="font-size:14px; font-weight:700; color:var(--muted); margin-bottom:8px">管理キー（店主用パネルと同じキー）</div>
+<input type="password" id="adminKey" placeholder="管理キー" autocomplete="off">
+<button type="button" class="bigbtn" id="unlockBtn">表示する</button>
+<div class="msg" id="keyMsg"></div>
+</div>
+
+<!-- 本体 -->
+<div id="main" style="display:none">
+<h2>概要</h2>
+<div class="stats">
+<div class="stat">
+<div class="label">未対応</div>
+<div class="value"><span id="statPending">–</span><small> 件</small></div>
+<div class="label" style="margin:4px 0 0"><span id="statPendingSenders">–</span> 人から</div>
+</div>
+<div class="stat">
+<div class="label">本日の注文</div>
+<div class="value"><span id="statToday">–</span><small> 件</small></div>
+</div>
+<div class="stat wide">
+<div class="label">今日の買い出し対応（受付）</div>
+<span class="badge on" id="statAccepting">確認中…</span>
+</div>
+</div>
+
+<h2>未対応の注文</h2>
+<div id="pendingList"></div>
+
+<h2>スタッフ別「いつものタバコ」</h2>
+<div id="usualList"></div>
+
+<button type="button" class="ghostbtn" id="reloadBtn">🔄 最新の情報に更新</button>
+<button type="button" class="ghostbtn" id="lockBtn">キーを消してロックする</button>
+<div class="msg" id="mainMsg"></div>
+</div>
+
+<script>
+// ★デプロイ後に、GASのウェブアプリURLをここへ入れる（送信ページ index.html の GAS_URL と同じもの）
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyxDw6X84RP74Hgy-HyceYIR49Yj_QdjWLDTyQoMoq_V6n6EuSolCmemXpqYOsgZqeM/exec';
+
+const KEY_STORAGE = 'tabako_admin_key';
+
+function adminKey() {
+try { return sessionStorage.getItem(KEY_STORAGE) || '';} catch (e) { return '';}
+}
+function saveAdminKey(k) {
+try {
+if (k) sessionStorage.setItem(KEY_STORAGE, k);
+else sessionStorage.removeItem(KEY_STORAGE);
+} catch (e) { /* 保存できなくても表示は続行 */}
+}
+
+/** 管理API呼び出し（CORS回避のため Content-Type: text/plain で送る。送信ページと同じ方式） */
+async function callAdmin(type, extra) {
+const body = Object.assign({ type: type, key: adminKey()}, extra || {});
+const res = await fetch(GAS_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'text/plain'},
+body: JSON.stringify(body),
+});
+const data = await res.json();
+if (!data.ok) throw new Error(data.error || 'server error');
+return data;
+}
+
+function esc(s) {
+return String(s == null? '': s)
+.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** 銘柄の表示名（送信ページと同じ形式：銘柄（詳細）10mg ×2） */
+function brandLabel(item, withCount) {
+let s = '';
+if (item.category) s += '';
+s += item.brand || '';
+if (item.detail) s += '（' + item.detail + '）';
+if (item.mg) s += item.mg + 'mg';
+if (withCount) s += ' ×' + item.count;
+return s;
+}
+
+/* ===== 概要・リストの描画 ===== */
+function renderSummary(d) {
+document.getElementById('statPending').textContent = d.pendingCount;
+document.getElementById('statPendingSenders').textContent = d.pendingSenders;
+document.getElementById('statToday').textContent = d.todayCount;
+const badge = document.getElementById('statAccepting');
+if (d.accepting) {
+badge.textContent = '受付中（対応できる）';
+badge.className = 'badge on';
+} else {
+badge.textContent = 'お休み（受付停止中）';
+badge.className = 'badge off';
+}
+}
+
+function renderPending(items) {
+const box = document.getElementById('pendingList');
+box.innerHTML = '';
+if (!items.length) {
+box.innerHTML = '<div class="empty">未対応の注文はありません 🎉</div>';
+return;
+}
+items.forEach(item => {
+const card = document.createElement('div');
+card.className = 'req';
+let html = '<div class="time">' + esc(item.time) + '</div>'
++ '<div class="who">' + esc(item.shop) + '／' + esc(item.sender) + 'さん</div>'
++ '<div class="brand">' + esc(brandLabel(item, true)) + '</div>';
+if (item.memo) html += '<div class="memo">メモ：' + esc(item.memo) + '</div>';
+if (item.photoUrl) html += '<div class="photo">📷 <a href="' + esc(item.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a></div>';
+card.innerHTML = html;
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'done-btn';
+btn.textContent = '✅ 対応済みにする';
+btn.addEventListener('click', async () => {
+btn.disabled = true;
+btn.textContent = '更新中…';
+try {
+await callAdmin('admin_done', { rowId: item.rowId});
+card.remove();
+if (!document.querySelector('#pendingList.req')) renderPending([]);
+refreshSummary();
+const msg = document.getElementById('mainMsg');
+msg.textContent = '✅ 対応済みにしました';
+msg.className = 'msg ok';
+} catch (err) {
+btn.disabled = false;
+btn.textContent = '✅ 対応済みにする';
+const msg = document.getElementById('mainMsg');
+msg.textContent = '⚠️ 更新できませんでした。もう一度試してください。';
+msg.className = 'msg err';
+}
+});
+card.appendChild(btn);
+box.appendChild(card);
+});
+}
+
+function renderUsual(senders) {
+const box = document.getElementById('usualList');
+box.innerHTML = '';
+if (!senders.length) {
+box.innerHTML = '<div class="empty">まだ注文の履歴がありません。</div>';
+return;
+}
+senders.forEach(s => {
+const card = document.createElement('div');
+card.className = 'usual';
+card.innerHTML =
+'<div class="sender">' + esc(s.sender) + 'さん</div>'
++ '<div class="brand">' + esc(brandLabel(s, false)) + '</div>'
++ '<div class="meta">この組み合わせ ' + s.usualCount + ' 回／注文ぜんぶで ' + s.totalOrders + ' 回／最終注文 ' + esc(s.lastOrder || '—') + '</div>';
+box.appendChild(card);
+});
+}
+
+async function refreshSummary() {
+try { renderSummary(await callAdmin('admin_summary'));} catch (e) { /* 概要だけ失敗しても他は続ける */}
+}
+
+async function loadAll() {
+const [summary, pending, usual] = await Promise.all([
+callAdmin('admin_summary'),
+callAdmin('admin_pending'),
+callAdmin('admin_usual'),
+]);
+renderSummary(summary);
+renderPending(pending.items || []);
+renderUsual(usual.senders || []);
+}
+
+/* ===== キー入力とロック ===== */
+const keyInput = document.getElementById('adminKey');
+const unlockBtn = document.getElementById('unlockBtn');
+const keyMsg = document.getElementById('keyMsg');
+
+async function tryUnlock(key) {
+saveAdminKey(key);
+unlockBtn.disabled = true;
+unlockBtn.textContent = '確認中…';
+keyMsg.textContent = '';
+keyMsg.className = 'msg';
+try {
+await loadAll();
+document.getElementById('keyGate').style.display = 'none';
+document.getElementById('main').style.display = 'block';
+} catch (err) {
+saveAdminKey('');
+if (err && err.message === 'invalid key') {
+keyMsg.textContent = '⚠️ キーが違います。店主用パネルと同じキーを入れてください。';
+} else {
+keyMsg.textContent = '⚠️ 取得できませんでした。電波の良い場所でもう一度試してください。';
+}
+keyMsg.className = 'msg err';
+} finally {
+unlockBtn.disabled = false;
+unlockBtn.textContent = '表示する';
+}
+}
+
+unlockBtn.addEventListener('click', () => {
+const key = keyInput.value.trim();
+if (!key) {
+keyMsg.textContent = '⚠️ キーを入力してください。';
+keyMsg.className = 'msg err';
+return;
+}
+tryUnlock(key);
+});
+keyInput.addEventListener('keydown', e => {
+if (e.key === 'Enter') unlockBtn.click();
+});
+
+document.getElementById('lockBtn').addEventListener('click', () => {
+saveAdminKey('');
+keyInput.value = '';
+document.getElementById('main').style.display = 'none';
+document.getElementById('keyGate').style.display = 'block';
+});
+
+document.getElementById('reloadBtn').addEventListener('click', async () => {
+const btn = document.getElementById('reloadBtn');
+const msg = document.getElementById('mainMsg');
+btn.disabled = true;
+try {
+await loadAll();
+msg.textContent = '✅ 更新しました';
+msg.className = 'msg ok';
+} catch (err) {
+msg.textContent = '⚠️ 更新できませんでした。';
+msg.className = 'msg err';
+} finally {
+btn.disabled = false;
+}
+});
+
+/* ===== 初期表示：キーが保存済みならそのまま表示 ===== */
+if (adminKey()) {
+tryUnlock(adminKey());
+}
+</script>
+</body>
+</html>
