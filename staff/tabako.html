@@ -182,6 +182,10 @@
     <div class="chip" data-shop="BarSONE">BarSONE</div>
     <div class="chip" data-shop="snackSONE">snackSONE</div>
     <div class="chip" data-shop="花、あかり">花、あかり</div>
+    <div class="chip" data-shop="__other__">その他（店名を入力）</div>
+  </div>
+  <div id="shopOtherBox" style="display:none; margin-top:10px">
+    <input type="text" id="shopOther" placeholder="店名を入力してください" autocomplete="off">
   </div>
 </div>
 
@@ -312,7 +316,7 @@ const FALLBACK_MASTER = {
 
 let master = loadCachedMaster() || FALLBACK_MASTER;
 
-const state = { shop: '', category: '', brand: '', detail: '', detailRequired: false, mg: null, mgRequired: false, count: 1 };
+const state = { shop: '', shopIsOther: false, category: '', brand: '', detail: '', detailRequired: false, mg: null, mgRequired: false, count: 1 };
 
 /** 店主の買い出し対応可否。null=未確認（送信可として扱う・フェイルオープン）、true/false=確認済み */
 let buyerAccepting = null;
@@ -502,10 +506,30 @@ function selectInGrid(gridId, attr, value) {
   });
 }
 
+const shopOtherInput = document.getElementById('shopOther');
+function syncShopFromOther() {
+  if (state.shopIsOther) state.shop = shopOtherInput.value.trim();
+}
+shopOtherInput.addEventListener('input', () => {
+  syncShopFromOther();
+  validate();
+});
+
 document.querySelectorAll('#shopGrid .chip').forEach(c => {
   c.addEventListener('click', () => {
-    state.shop = c.dataset.shop;
-    selectInGrid('shopGrid', 'shop', state.shop);
+    if (c.dataset.shop === '__other__') {
+      // 「その他」：自由入力欄を表示し、入力された店名をそのまま使う
+      state.shopIsOther = true;
+      selectInGrid('shopGrid', 'shop', '__other__');
+      document.getElementById('shopOtherBox').style.display = 'block';
+      syncShopFromOther();
+      shopOtherInput.focus();
+    } else {
+      state.shopIsOther = false;
+      state.shop = c.dataset.shop;
+      selectInGrid('shopGrid', 'shop', state.shop);
+      document.getElementById('shopOtherBox').style.display = 'none';
+    }
     validate();
   });
 });
@@ -545,6 +569,7 @@ senderInput.addEventListener('input', () => {
 
 function validate() {
   let ok = !!(state.shop && state.brand && senderInput.value.trim());
+  if (state.shopIsOther && !shopOtherInput.value.trim()) ok = false; // 「その他」は店名入力が必須
   if (state.detailRequired && !state.detail) ok = false;
   if (state.mgRequired && state.mg == null) ok = false;
   if (buyerAccepting === false) ok = false; // 店主がお休みの間は送信不可
@@ -744,6 +769,13 @@ function resizeImageToDataUrl(file) {
 document.getElementById('sendBtn').addEventListener('click', async () => {
   const btn = document.getElementById('sendBtn');
   const status = document.getElementById('status');
+  syncShopFromOther();
+  if (state.shopIsOther && !state.shop) {
+    status.textContent = '⚠️ 店名を入力してください。';
+    status.className = 'err';
+    shopOtherInput.focus();
+    return;
+  }
   const payload = {
     shop: state.shop,
     sender: senderInput.value.trim(),
