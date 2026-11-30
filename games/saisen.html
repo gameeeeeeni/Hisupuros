@@ -2518,6 +2518,39 @@
       if (bgmOn) {
         for (var j = 0; j < BGM_KICK_EVENTS.length; j++) document.addEventListener(BGM_KICK_EVENTS[j], bgmKick);
       }
+
+      // タブが非表示の間はBGMを止める（止めるのは音だけ。放置計算には影響しない）。
+      // suspend で AudioContext の時刻ごと凍結されるため、再表示時は
+      // スケジュール済みの続きからそのまま再開できる。
+      var bgmHiddenPaused = false;
+      function bgmArmTimer() {
+        if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+        var delay = Math.max(30, (bgmNextStart - bgmCtx.currentTime - 0.2) * 1000);
+        bgmTimer = setTimeout(bgmScheduleNext, delay);
+      }
+      function bgmOnHidden() {
+        if (!bgmCtx) return;
+        bgmHiddenPaused = true;
+        bgmStartPending = false; // 開始待ちの再試行も止める（隠れている間に鳴り始めないように）
+        if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+        if (bgmCtx.state === 'running') { try { bgmCtx.suspend(); } catch (e) {} }
+      }
+      function bgmOnVisible() {
+        if (!bgmHiddenPaused) return;
+        bgmHiddenPaused = false;
+        if (!bgmOn || !bgmCtx) return;
+        if (!bgmPlaying) { bgmStart(); return; }
+        var tries = 0;
+        (function bgmResumeWait() {
+          if (!bgmPlaying || !bgmCtx) return;
+          if (bgmCtx.state === 'running') { bgmArmTimer(); return; }
+          if (bgmCtx.state === 'suspended') { try { bgmCtx.resume(); } catch (e) {} }
+          if (++tries < 40) setTimeout(bgmResumeWait, 250);
+        })();
+      }
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) bgmOnHidden(); else bgmOnVisible();
+      });
     })();
   </script>
 </body>
