@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>あかりの台所 | 下曽根の隠れ家バー</title>
+<meta name="description" content="北九州市小倉南区下曽根の隠れ家「あかりの台所」。ドリンク・フード ALL 500円で気軽に立ち寄れるお店です。">
+<style>
+  :root{
+    --bg:#14100c; --bg2:#1e1813; --card:#241d16;
+    --ink:#f5ead9; --muted:#c9b797; --line:#3a2f24;
+    --accent:#e8b64c; --accent2:#c98a3d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;line-height:1.7}
+  a{color:var(--accent)}
+  /* ヒーロー：店内写真を背景に店名。写真がまだ無い間はグラデーション＋灯りの表現 */
+  .hero{
+    min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+    background:
+      linear-gradient(rgba(20,16,12,.55),rgba(20,16,12,.85)),
+      radial-gradient(ellipse 60% 40% at 50% 42%,rgba(232,182,76,.35),transparent 70%),
+      linear-gradient(160deg,#2b2118,#14100c 70%);
+    background-size:cover;background-position:center;
+    padding:24px 20px 64px;
+  }
+  /* 写真が用意できたら .hero の background を下の1行に差し替える（りくとさんが写真を Interioi.jpg と命名済み・2026-11-27）
+     background:linear-gradient(rgba(20,16,12,.45),rgba(20,16,12,.88)),url("Interioi.jpg") center/cover; */
+  .hero .kicker{letter-spacing:.35em;font-size:12px;color:var(--accent);margin-bottom:14px}
+  .hero h1{font-size:clamp(44px,11vw,84px);letter-spacing:.12em;line-height:1.2;font-weight:700}
+  .hero h1 small{display:block;font-size:.42em;letter-spacing:.5em;color:var(--muted);margin-top:6px}
+  .hero p{margin-top:18px;color:var(--muted);font-size:15px}
+  .hero .all500{margin-top:22px;display:inline-block;border:1px solid var(--accent);color:var(--accent);
+    border-radius:999px;padding:8px 22px;font-size:15px;letter-spacing:.15em}
+  .scroll-hint{margin-top:44px;font-size:12px;color:var(--muted);letter-spacing:.3em}
+  .scroll-hint::after{content:"";display:block;width:1px;height:44px;margin:10px auto 0;background:linear-gradient(var(--accent),transparent)}
+  section{max-width:880px;margin:0 auto;padding:64px 20px}
+  h2{font-size:24px;letter-spacing:.18em;text-align:center;margin-bottom:8px}
+  h2::after{content:"";display:block;width:48px;height:2px;background:var(--accent);margin:14px auto 0}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:32px}
+  .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.menu-grid{grid-template-columns:1fr}}
+  .menu-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .menu-card h3{font-size:16px;margin-bottom:4px}
+  .menu-card p{font-size:13px;color:var(--muted)}
+  .menu-card .price{float:right;color:var(--accent);font-weight:700}
+  .limited-item{display:flex;justify-content:space-between;gap:12px;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+  .limited-item .tag{font-size:11px;color:var(--accent);border:1px solid var(--accent);
+    border-radius:999px;padding:1px 10px;margin-left:8px;white-space:nowrap}
+  .limited-item .price{color:var(--accent);font-weight:700;white-space:nowrap}
+  .limited-item small{display:block;color:var(--muted);font-size:12px}
+  .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .cal-head button{background:var(--card);color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px}
+  .cal-grid .dow{color:var(--muted);font-size:12px;padding:6px 0}
+  .cal-grid .day{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:64px;padding:6px 2px}
+  .cal-grid .day .n{font-weight:700}
+  .cal-grid .day .h{font-size:10px;color:var(--muted);display:block;line-height:1.4}
+  .cal-grid .day.open{border-color:var(--accent)}
+  .cal-grid .day.open .h{color:var(--accent)}
+  .cal-grid .day.closed{opacity:.45}
+  .cal-grid .day.today{outline:2px solid var(--accent);outline-offset:-2px}
+  .cal-grid .empty{background:transparent;border:none}
+  .map-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .map-wrap iframe{width:100%;height:320px;border:0;display:block}
+  address{font-style:normal;color:var(--muted);font-size:14px;text-align:center;margin-top:16px;line-height:2}
+  .sns{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .sns a{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;
+    padding:10px 22px;color:var(--ink);text-decoration:none;font-size:14px}
+  .sns a:hover{border-color:var(--accent);color:var(--accent)}
+  .line-btn{display:block;max-width:420px;margin:28px auto 0;text-align:center;background:#06c755;color:#fff;
+    border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:32px 20px 48px;border-top:1px solid var(--line)}
+  .note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
+</style>
+</head>
+<body>
+
+<!-- ヒーロー -->
+<header class="hero">
+  <div class="kicker">下曽根の隠れ家</div>
+  <h1>あかりの台所<small>AKARI NO DAIDOKORO</small></h1>
+  <p>ふらっと立ち寄れる、灯りのともる場所。</p>
+  <span class="all500">ドリンク・フード ALL 500円</span>
+  <div class="scroll-hint">SCROLL</div>
+</header>
+
+<!-- 固定メニュー -->
+<section id="menu">
+  <h2>定番メニュー</h2>
+  <p class="sub">ドリンク・フード ALL 500円（※一部限定メニューあり）</p>
+  <div class="menu-grid" id="fixed-menu">
+    <!-- 固定メニューはここに直書き。メニュー表が決まったら差し替える -->
+    <div class="menu-card"><span class="price">¥500</span><h3>角ハイボール</h3><p>まずはこれから。</p></div>
+    <div class="menu-card"><span class="price">¥500</span><h3>生ビール</h3><p>キンキンの一杯。</p></div>
+    <div class="menu-card"><span class="price">¥500</span><h3>レモンサワー</h3><p>すっきり、さっぱり。</p></div>
+    <div class="menu-card"><span class="price">¥500</span><h3>おつまみ盛り</h3><p>ちょい飲みにちょうどいい。</p></div>
+  </div>
+  <p class="note">※ メニュー内容は準備中です。決まり次第、正式な内容に差し替えます。</p>
+</section>
+
+<!-- 期間限定メニュー（Googleフォーム＋GASで更新） -->
+<section id="limited">
+  <h2>期間限定メニュー</h2>
+  <p class="sub">Googleフォームから更新できます（反映は自動）</p>
+  <div id="limited-list"></div>
+  <p class="note" id="limited-note"></p>
+</section>
+
+<!-- 営業日カレンダー（Googleフォーム＋GASで更新） -->
+<section id="calendar">
+  <h2>営業日カレンダー</h2>
+  <p class="sub">営業日・営業時間はGoogleフォームから更新できます</p>
+  <div class="cal-head">
+    <button id="cal-prev" type="button">← 前月</button>
+    <strong id="cal-title"></strong>
+    <button id="cal-next" type="button">次月 →</button>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <p class="note" id="cal-note"></p>
+</section>
+
+<!-- アクセス -->
+<section id="access">
+  <h2>アクセス</h2>
+  <p class="sub">福岡県北九州市小倉南区下曽根3-4-1 アークガーデン302</p>
+  <div class="map-wrap">
+    <iframe title="あかりの台所 地図" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src="https://www.google.com/maps?q=%E7%A6%8F%E5%B2%A1%E7%9C%8C%E5%8C%97%E4%B9%9D%E5%B7%9E%E5%B8%82%E5%B0%8F%E5%80%89%E5%8D%97%E5%8C%BA%E4%B8%8B%E6%9B%BD%E6%A0%B93-4-1%20%E3%82%A2%E3%83%BC%E3%82%AF%E3%82%AC%E3%83%BC%E3%83%87%E3%83%B3302&output=embed"></iframe>
+  </div>
+  <address>〒800-0218 福岡県北九州市小倉南区下曽根3-4-1 アークガーデン302<br>「あかりの台所」</address>
+</section>
+
+<!-- SNS -->
+<section id="sns">
+  <h2>SNS</h2>
+  <p class="sub">最新情報はこちらから</p>
+  <div class="sns">
+    <a href="#" data-sns="instagram">Instagram</a>
+    <a href="#" data-sns="tiktok">TikTok</a>
+    <a href="#" data-sns="x">X</a>
+  </div>
+  <p class="note">※ 各SNSのリンク先が決まったら差し替えます。</p>
+  <a class="line-btn" href="#" id="line-link">公式LINEで友だち追加</a>
+  <p class="note">※ 公式LINEのURLが決まったら差し替えます。席の空き確認・ご予約はLINEトークへ。</p>
+</section>
+
+<footer>
+  あかりの台所 — 下曽根の隠れ家<br>
+  福岡県北九州市小倉南区下曽根3-4-1 アークガーデン302
+</footer>
+
+<script>
+/* ===== 設定：GASのWebアプリURLをここに入れる（デプロイ後に差し替え） ===== */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbybto1NWPF9KyJOgwdusq_gSBfCuFD3ZN64BH6bqOOW2CZKFtjzgcy56CXcdCWs0bo2/exec"; // 2026-11-30 デプロイ済み
+
+/* GASが未設定のときに表示する仮データ（公開前の見本）。GAS設定後は自動で置き換わる */
+const FALLBACK = {
+  limited: [
+    { name: "今週の限定ドリンク", price: "¥500", note: "準備中 — フォームから更新できます", tag: "期間限定" }
+  ],
+  calendar: [] // {date:"2026-12-05", open:true, hours:"19:00–24:00", note:""} の配列
+};
+
+let calData = {};
+let viewYear, viewMonth;
+
+/* サイトは常時通常表示（当日ステータスによる表示切替は2026-11-30に廃止）。
+   ここでは期間限定メニューと営業日カレンダーの取得だけを行う */
+async function loadData(){
+  if(!GAS_URL){
+    renderLimited(FALLBACK.limited);
+    renderCalendar(FALLBACK.calendar);
+    document.getElementById("limited-note").textContent = "※ 限定メニュー・営業日は準備中です。";
+    document.getElementById("cal-note").textContent = "※ 営業日カレンダーは準備中です。";
+    return;
+  }
+  try{
+    const res = await fetch(GAS_URL);
+    const data = await res.json();
+    renderLimited(data.limited || []);
+    renderCalendar(data.calendar || []);
+  }catch(e){
+    renderLimited(FALLBACK.limited);
+    renderCalendar(FALLBACK.calendar);
+    document.getElementById("limited-note").textContent = "※ 読み込みに失敗しました。しばらくしてからご確認ください。";
+  }
+}
+
+function renderLimited(items){
+  const box = document.getElementById("limited-list");
+  if(!items.length){
+    box.innerHTML = '<p class="note">現在、期間限定メニューはありません。</p>';
+    return;
+  }
+  box.innerHTML = items.map(it =>
+    `<div class="limited-item"><div><strong>${esc(it.name)}</strong>` +
+    (it.tag ? `<span class="tag">${esc(it.tag)}</span>` : "") +
+    (it.note ? `<small>${esc(it.note)}</small>` : "") +
+    `</div><span class="price">${esc(it.price || "")}</span></div>`
+  ).join("");
+}
+
+function renderCalendar(list){
+  calData = {};
+  list.forEach(d => { calData[d.date] = d; });
+  const now = new Date();
+  viewYear = now.getFullYear(); viewMonth = now.getMonth();
+  drawCalendar();
+}
+
+function drawCalendar(){
+  const title = document.getElementById("cal-title");
+  const grid = document.getElementById("cal-grid");
+  title.textContent = viewYear + "年" + (viewMonth + 1) + "月";
+  const first = new Date(viewYear, viewMonth, 1);
+  const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const today = new Date();
+  let html = ["日","月","火","水","木","金","土"].map(d => `<div class="dow">${d}</div>`).join("");
+  for(let i = 0; i < first.getDay(); i++) html += '<div class="empty"></div>';
+  for(let d = 1; d <= lastDay; d++){
+    const key = viewYear + "-" + String(viewMonth + 1).padStart(2,"0") + "-" + String(d).padStart(2,"0");
+    const info = calData[key];
+    const isToday = today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === d;
+    let cls = "day", h = "—";
+    if(info && info.open){ cls += " open"; h = esc(info.hours || "営業"); }
+    else if(info && !info.open){ cls += " closed"; h = "休み"; }
+    if(isToday) cls += " today";
+    html += `<div class="${cls}"><span class="n">${d}</span><span class="h">${h}</span></div>`;
+  }
+  grid.innerHTML = html;
+}
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+document.getElementById("cal-prev").addEventListener("click", () => {
+  viewMonth--; if(viewMonth < 0){ viewMonth = 11; viewYear--; } drawCalendar();
+});
+document.getElementById("cal-next").addEventListener("click", () => {
+  viewMonth++; if(viewMonth > 11){ viewMonth = 0; viewYear++; } drawCalendar();
+});
+
+loadData();
+</script>
+</body>
+</html>
