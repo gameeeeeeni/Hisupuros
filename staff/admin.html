@@ -31,7 +31,7 @@ margin: 0 auto;
 h1 { font-size: 20px; margin: 6px 0 4px;}
 h2 { font-size: 16px; margin: 26px 0 10px; color: var(--text);}
 .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px;}
-input[type="password"], input[type="text"], input[type="number"] {
+input[type="password"], input[type="text"], input[type="number"], textarea {
 width: 100%;
 background: var(--card);
 border: 2px solid var(--border);
@@ -40,8 +40,10 @@ color: var(--text);
 font-size: 17px;
 padding: 14px;
 outline: none;
+font-family: inherit;
 }
-input[type="password"]:focus, input[type="text"]:focus, input[type="number"]:focus { border-color: var(--accent);}
+textarea { resize: vertical; min-height: 72px; font-size: 16px;}
+input[type="password"]:focus, input[type="text"]:focus, input[type="number"]:focus, textarea:focus { border-color: var(--accent);}
 .bigbtn {
 width: 100%;
 background: var(--accent);
@@ -117,6 +119,50 @@ font-family: inherit;
 margin-top: 8px;
 }
 .req.done-btn:disabled { opacity: 0.45; cursor: not-allowed;}
+.req .go-btn {
+width: 100%;
+background: var(--accent);
+color: var(--accent-text);
+border: none;
+border-radius: 12px;
+font-size: 16px; font-weight: 800;
+padding: 13px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 8px;
+}
+.req .go-btn:disabled { opacity: 0.45; cursor: not-allowed;}
+.req .back-btn {
+background: var(--card2);
+color: var(--muted);
+border: 2px solid var(--border);
+border-radius: 10px;
+font-size: 13px; font-weight: 700;
+padding: 8px 14px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 8px;
+}
+.req .back-btn:disabled { opacity: 0.45; cursor: not-allowed;}
+.badge.st-pending { background: var(--card2); color: var(--accent); border: 1px solid var(--accent); font-size: 12px; padding: 2px 10px; vertical-align: 2px; margin-left: 6px;}
+.badge.st-mid { background: #1d4ed8; color: #eaf1ff; font-size: 12px; padding: 2px 10px; vertical-align: 2px; margin-left: 6px;}
+/* 店主返信 */
+.req .reply-now { font-size: 14px; background: var(--card2); border-radius: 10px; padding: 8px 10px; margin: 8px 0 4px; white-space: pre-wrap;}
+.req .reply-now .r-label { font-size: 12px; font-weight: 700; color: var(--accent); display: block; margin-bottom: 2px;}
+.req .reply-row { display: flex; gap: 8px; margin-top: 8px;}
+.req .reply-row input { flex: 1; padding: 10px; font-size: 15px;}
+.req .reply-save {
+background: var(--card2);
+color: var(--text);
+border: 2px solid var(--border);
+border-radius: 12px;
+font-size: 14px; font-weight: 700;
+padding: 10px 14px;
+cursor: pointer;
+font-family: inherit;
+flex: none;
+}
+.req .reply-save:disabled { opacity: 0.45; cursor: not-allowed;}
 .empty { color: var(--muted); font-size: 15px; padding: 8px 2px;}
 .req.amount { font-size: 16px; font-weight: 800; color: var(--accent); margin-bottom: 4px;}
 .req.amount.unset { font-size: 13px; font-weight: 700; color: var(--muted);}
@@ -179,11 +225,15 @@ padding: 14px;
 <div class="label" style="margin:4px 0 0"><span id="statPendingSenders">–</span> 人から</div>
 </div>
 <div class="stat">
+<div class="label">対応中（買い出し中）</div>
+<div class="value"><span id="statInProgress">–</span><small> 件</small></div>
+</div>
+<div class="stat">
 <div class="label">本日の注文</div>
 <div class="value"><span id="statToday">–</span><small> 件</small></div>
 </div>
 <div class="stat wide">
-<div class="label">未対応の合計金額</div>
+<div class="label">未対応＋対応中の合計金額</div>
 <div class="value">¥<span id="statPendingTotal">–</span></div>
 <div class="label" style="margin:4px 0 0" id="statUnpricedNote"></div>
 </div>
@@ -193,7 +243,18 @@ padding: 14px;
 </div>
 </div>
 
-<h2>未対応の注文</h2>
+<h2>店主からのお知らせ</h2>
+<div class="uform">
+<div class="sub" style="margin:0 0 6px">現在の掲示</div>
+<div id="noticeCurrent" style="white-space:pre-wrap; margin-bottom:10px">（読み込み中…）</div>
+<textarea id="noticeText" placeholder="例：今から買いに行きます。19時ごろ戻ります"></textarea>
+<button type="button" class="bigbtn" id="noticeSetBtn">掲示する</button>
+<button type="button" class="ghostbtn" id="noticeClearBtn">消す（掲示をやめる）</button>
+<div class="msg" id="noticeMsg"></div>
+<div class="sub" style="margin: 6px 0 0">送信ページの上部に、全員向けのお知らせとして表示されます。</div>
+</div>
+
+<h2>未対応・対応中の注文</h2>
 <div id="pendingList"></div>
 
 <h2>スタッフ別「いつものタバコ」</h2>
@@ -274,6 +335,7 @@ return s;
 /* ===== 概要・リストの描画 ===== */
 function renderSummary(d) {
 document.getElementById('statPending').textContent = d.pendingCount;
+document.getElementById('statInProgress').textContent = d.inProgressCount || 0;
 document.getElementById('statPendingSenders').textContent = d.pendingSenders;
 document.getElementById('statToday').textContent = d.todayCount;
 document.getElementById('statPendingTotal').textContent = (d.pendingTotalAmount || 0).toLocaleString('ja-JP');
@@ -290,18 +352,48 @@ badge.className = 'badge off';
 }
 }
 
+async function refreshPending() {
+try { renderPending((await callAdmin('admin_pending')).items || []);} catch (e) { /* リストだけ失敗しても他は続ける */}
+}
+
+/** 状態変更ボタン共通処理：成功したらリストと概要を取り直す */
+async function changeStatus(item, status, btn, doneLabel) {
+const original = btn.textContent;
+btn.disabled = true;
+btn.textContent = '更新中…';
+try {
+await callAdmin('admin_status', { rowId: item.rowId, status: status});
+const msg = document.getElementById('mainMsg');
+msg.textContent = doneLabel;
+msg.className = 'msg ok';
+refreshPending();
+refreshSummary();
+} catch (err) {
+btn.disabled = false;
+btn.textContent = original;
+const msg = document.getElementById('mainMsg');
+msg.textContent = '⚠️ 更新できませんでした。もう一度試してください。';
+msg.className = 'msg err';
+}
+}
+
 function renderPending(items) {
 const box = document.getElementById('pendingList');
 box.innerHTML = '';
 if (!items.length) {
-box.innerHTML = '<div class="empty">未対応の注文はありません 🎉</div>';
+box.innerHTML = '<div class="empty">未対応・対応中の注文はありません 🎉</div>';
 return;
 }
 items.forEach(item => {
 const card = document.createElement('div');
 card.className = 'req';
+const isMid = item.status === '対応中';
 let html = '<div class="time">' + esc(item.time) + '</div>'
-+ '<div class="who">' + esc(item.shop) + '／' + esc(item.sender) + 'さん</div>'
++ '<div class="who">' + esc(item.shop) + '／' + esc(item.sender) + 'さん'
++ (isMid
+? '<span class="badge st-mid">対応中</span>'
+: '<span class="badge st-pending">未対応</span>')
++ '</div>'
 + '<div class="brand">' + esc(brandLabel(item, true)) + '</div>';
 if (item.amount != null) {
 html += '<div class="amount">¥' + Number(item.amount).toLocaleString('ja-JP')
@@ -311,31 +403,68 @@ html += '<div class="amount unset">価格未設定</div>';
 }
 if (item.memo) html += '<div class="memo">メモ：' + esc(item.memo) + '</div>';
 if (item.photoUrl) html += '<div class="photo">📷 <a href="' + esc(item.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a></div>';
+if (item.reply) {
+html += '<div class="reply-now"><span class="r-label">返信済み</span>' + esc(item.reply) + '</div>';
+}
 card.innerHTML = html;
-const btn = document.createElement('button');
-btn.type = 'button';
-btn.className = 'done-btn';
-btn.textContent = '✅ 対応済みにする';
-btn.addEventListener('click', async () => {
-btn.disabled = true;
-btn.textContent = '更新中…';
+
+/* 店主返信の入力欄＋保存ボタン（送信者は自分の注文の状況と一緒に見られる） */
+const replyRow = document.createElement('div');
+replyRow.className = 'reply-row';
+const replyInput = document.createElement('input');
+replyInput.type = 'text';
+replyInput.placeholder = '返信（例：今から行きます）';
+replyInput.value = item.reply || '';
+const replyBtn = document.createElement('button');
+replyBtn.type = 'button';
+replyBtn.className = 'reply-save';
+replyBtn.textContent = '返信を保存';
+replyBtn.addEventListener('click', async () => {
+replyBtn.disabled = true;
+replyBtn.textContent = '保存中…';
 try {
-await callAdmin('admin_done', { rowId: item.rowId});
-card.remove();
-if (!document.querySelector('#pendingList .req')) renderPending([]);
-refreshSummary();
+const saved = await callAdmin('admin_reply', { rowId: item.rowId, text: replyInput.value});
+item.reply = saved.reply || '';
 const msg = document.getElementById('mainMsg');
-msg.textContent = '✅ 対応済みにしました';
+msg.textContent = item.reply ? '✅ 返信を保存しました' : '✅ 返信を消しました';
 msg.className = 'msg ok';
+refreshPending();
 } catch (err) {
-btn.disabled = false;
-btn.textContent = '✅ 対応済みにする';
 const msg = document.getElementById('mainMsg');
-msg.textContent = '⚠️ 更新できませんでした。もう一度試してください。';
+msg.textContent = '⚠️ 返信を保存できませんでした。もう一度試してください。';
 msg.className = 'msg err';
+} finally {
+replyBtn.disabled = false;
+replyBtn.textContent = '返信を保存';
 }
 });
-card.appendChild(btn);
+replyRow.appendChild(replyInput);
+replyRow.appendChild(replyBtn);
+card.appendChild(replyRow);
+
+/* 状態変更ボタン */
+if (!isMid) {
+const goBtn = document.createElement('button');
+goBtn.type = 'button';
+goBtn.className = 'go-btn';
+goBtn.textContent = '🛒 買いに行く';
+goBtn.addEventListener('click', () => changeStatus(item, '対応中', goBtn, '🛒 「対応中（買い出し中）」にしました'));
+card.appendChild(goBtn);
+}
+const doneBtn = document.createElement('button');
+doneBtn.type = 'button';
+doneBtn.className = 'done-btn';
+doneBtn.textContent = '✅ 対応済みにする';
+doneBtn.addEventListener('click', () => changeStatus(item, '対応済み', doneBtn, '✅ 対応済みにしました'));
+card.appendChild(doneBtn);
+if (isMid) {
+const backBtn = document.createElement('button');
+backBtn.type = 'button';
+backBtn.className = 'back-btn';
+backBtn.textContent = '未対応に戻す';
+backBtn.addEventListener('click', () => changeStatus(item, '未対応', backBtn, '↩️ 「未対応」に戻しました'));
+card.appendChild(backBtn);
+}
 box.appendChild(card);
 });
 }
@@ -397,6 +526,59 @@ async function refreshSummary() {
 try { renderSummary(await callAdmin('admin_summary'));} catch (e) { /* 概要だけ失敗しても他は続ける */}
 }
 
+/* ===== 店主からのお知らせ ===== */
+function renderNotice(notice) {
+const current = document.getElementById('noticeCurrent');
+const textarea = document.getElementById('noticeText');
+if (notice && notice.text) {
+current.textContent = notice.text + (notice.updatedAt ? '\n（' + notice.updatedAt + ' 更新）' : '');
+textarea.value = notice.text;
+} else {
+current.textContent = '（掲示なし）';
+}
+}
+
+async function loadNotice() {
+try {
+const res = await fetch(GAS_URL + '?mode=notice');
+const data = await res.json();
+renderNotice(data && data.notice ? data.notice : null);
+} catch (e) { /* お知らせだけ失敗しても他は続ける */ }
+}
+
+async function setNotice(text) {
+const msg = document.getElementById('noticeMsg');
+const setBtn = document.getElementById('noticeSetBtn');
+const clearBtn = document.getElementById('noticeClearBtn');
+setBtn.disabled = true;
+clearBtn.disabled = true;
+try {
+await callAdmin('admin_notice_set', { text: text });
+msg.textContent = text ? '✅ お知らせを掲示しました' : '✅ お知らせを消しました';
+msg.className = 'msg ok';
+if (!text) document.getElementById('noticeText').value = '';
+loadNotice();
+} catch (err) {
+msg.textContent = '⚠️ お知らせを更新できませんでした。もう一度試してください。';
+msg.className = 'msg err';
+} finally {
+setBtn.disabled = false;
+clearBtn.disabled = false;
+}
+}
+
+document.getElementById('noticeSetBtn').addEventListener('click', () => {
+const text = document.getElementById('noticeText').value.trim();
+const msg = document.getElementById('noticeMsg');
+if (!text) {
+msg.textContent = '⚠️ お知らせの文を入力してください（消すときは「消す」ボタン）。';
+msg.className = 'msg err';
+return;
+}
+setNotice(text);
+});
+document.getElementById('noticeClearBtn').addEventListener('click', () => setNotice(''));
+
 async function loadAll() {
 const [summary, pending, usual] = await Promise.all([
 callAdmin('admin_summary'),
@@ -407,6 +589,7 @@ renderSummary(summary);
 renderPending(pending.items || []);
 renderUsual(usual.senders || []);
 loadBrandCandidates();
+loadNotice();
 }
 
 /* ===== 手動追加フォーム（銘柄マスタから候補を読み込む） ===== */

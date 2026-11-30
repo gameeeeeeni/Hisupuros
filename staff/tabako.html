@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
 <title>タバコ買い出しリクエスト</title>
 <style>
   :root {
@@ -166,6 +165,50 @@
     margin-bottom: 18px;
   }
   #photoPreview img { max-width: 100%; border-radius: 12px; margin-top: 10px; display: block; }
+  /* 店主からのお知らせ */
+  #noticeBox {
+    background: #2b2a1e;
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 18px;
+  }
+  #noticeBox .notice-label { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+  #noticeBox .notice-text { font-size: 16px; font-weight: 700; white-space: pre-wrap; }
+  #noticeBox .notice-time { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  /* あなたのリクエスト（自分の注文の状況） */
+  .mine { margin-top: 26px; }
+  .mine-item {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: var(--muted);
+  }
+  .mine-item .m-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mine-item b { color: var(--text); }
+  .mine-item .t-main { flex: 1; min-width: 180px; }
+  .st-badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 13px; font-weight: 800;
+    flex: none;
+  }
+  .st-badge.st-pending { background: var(--card2); color: var(--accent); border: 1px solid var(--accent); }
+  .st-badge.st-mid { background: #1d4ed8; color: #eaf1ff; }
+  .st-badge.st-done { background: var(--ok); color: #0a1f12; }
+  .mine-reply {
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    color: var(--text);
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+  .mine-reply .r-label { font-size: 12px; font-weight: 700; color: var(--accent); display: block; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -174,6 +217,12 @@
 <div class="sub">選んで送るだけ。買い出し担当のスマホにすぐ届きます。</div>
 
 <div id="buyerBanner" style="display:none">本日は買い出し対応をお休みしています</div>
+
+<div id="noticeBox" style="display:none">
+  <div class="notice-label">📢 店主からのお知らせ</div>
+  <div class="notice-text" id="noticeText"></div>
+  <div class="notice-time" id="noticeTime"></div>
+</div>
 
 <div class="sec">
   <div class="sec-label">① どちらの店から？</div>
@@ -266,6 +315,11 @@
 <div class="history" id="historyBox" style="display:none">
   <div class="sec-label">最近送ったリクエスト（この端末のみ）</div>
   <div id="historyList"></div>
+</div>
+
+<div class="mine" id="myBox" style="display:none">
+  <div class="sec-label">あなたのリクエスト</div>
+  <div id="myList"></div>
 </div>
 
 <details class="owner" id="ownerPanel">
@@ -818,6 +872,17 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     localStorage.setItem('tabako_history', JSON.stringify(h.slice(0, 10)));
     renderHistory();
 
+    // 自分の注文の照会用に、GASから返ってきた rowId と照会コードを概要と一緒に保存する
+    if (data.rowId && data.code) {
+      saveMyRequest({
+        rowId: data.rowId, code: data.code,
+        time: (now.getMonth() + 1) + '/' + now.getDate() + ' ' + hh + ':' + mm,
+        shop: payload.shop, category: payload.category,
+        brand: payload.brand, detail: payload.detail, mg: payload.mg, count: payload.count,
+      });
+    }
+    loadMyStatus();
+
     document.getElementById('memo').value = '';
     clearPhoto();
     btn.textContent = '📩 買い出しをお願いする';
@@ -837,6 +902,138 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     validate();
   }
 });
+
+/* ===== 店主からのお知らせ（GAS ?mode=notice） ===== */
+/**
+ * 店主からのお知らせを取得して表示する。お知らせが無いときは欄自体を出さない。
+ * 取得失敗時は現在の表示のままにする。
+ */
+async function loadNotice() {
+  try {
+    const res = await fetch(GAS_URL + '?mode=notice');
+    const data = await res.json();
+    const box = document.getElementById('noticeBox');
+    if (data && data.notice && data.notice.text) {
+      document.getElementById('noticeText').textContent = data.notice.text;
+      document.getElementById('noticeTime').textContent =
+        data.notice.updatedAt ? '（' + data.notice.updatedAt + ' 更新）' : '';
+      box.style.display = 'block';
+    } else {
+      box.style.display = 'none';
+    }
+  } catch (e) { /* 取得失敗時は現在の表示のまま */ }
+}
+
+/* ===== あなたのリクエスト（自分の注文の状況。GAS my_status で照会） ===== */
+/**
+ * 送信成功時に GAS から返ってきた rowId と照会コードを、注文概要と一緒に
+ * この端末の localStorage に保存する（最大20件・新しい順）。
+ * 状況の照会は rowId＋コードの一致が必須なので、他人の注文は見えない。
+ */
+const MY_REQUESTS_KEY = 'tabako_my_requests';
+const MY_REQUESTS_MAX = 20;
+
+function loadMyRequests() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MY_REQUESTS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) { return []; }
+}
+
+function saveMyRequest(entry) {
+  const list = loadMyRequests();
+  list.unshift(entry);
+  try {
+    localStorage.setItem(MY_REQUESTS_KEY, JSON.stringify(list.slice(0, MY_REQUESTS_MAX)));
+  } catch (e) { /* 保存できなくても送信自体は完了している */ }
+}
+
+/** 状態の表示名とバッジ色（未対応=受付済み／対応中=買い出し中／対応済み=対応済み） */
+const MY_STATUS_VIEW = {
+  '未対応': { label: '受付済み', cls: 'st-pending' },
+  '対応中': { label: '買い出し中', cls: 'st-mid' },
+  '対応済み': { label: '対応済み', cls: 'st-done' },
+};
+
+/**
+ * 保存済みの自分の注文を描画する。statusMap（rowId → my_status の結果）が
+ * ある項目には状態バッジと店主返信を付ける。保存が無ければセクションを出さない。
+ */
+function renderMyRequests(statusMap) {
+  const mine = loadMyRequests();
+  const section = document.getElementById('myBox');
+  const box = document.getElementById('myList');
+  if (!mine.length) {
+    section.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  section.style.display = 'block';
+  box.innerHTML = '';
+  mine.forEach(entry => {
+    const row = document.createElement('div');
+    row.className = 'mine-item';
+    const head = document.createElement('div');
+    head.className = 'm-head';
+    const main = document.createElement('span');
+    main.className = 't-main';
+    const time = document.createElement('b');
+    time.textContent = entry.time || '';
+    main.appendChild(time);
+    main.appendChild(document.createTextNode('　' + brandLabel(entry) + ' ×' + entry.count));
+    head.appendChild(main);
+    const found = statusMap ? statusMap[entry.rowId] : null;
+    if (found) {
+      const view = MY_STATUS_VIEW[found.status] || MY_STATUS_VIEW['未対応'];
+      const badge = document.createElement('span');
+      badge.className = 'st-badge ' + view.cls;
+      badge.textContent = view.label;
+      head.appendChild(badge);
+    }
+    row.appendChild(head);
+    if (found && found.reply) {
+      const reply = document.createElement('div');
+      reply.className = 'mine-reply';
+      const label = document.createElement('span');
+      label.className = 'r-label';
+      label.textContent = '店主からの返信';
+      reply.appendChild(label);
+      reply.appendChild(document.createTextNode(found.reply));
+      row.appendChild(reply);
+    }
+    box.appendChild(row);
+  });
+}
+
+/**
+ * 保存済みの自分の注文について GAS の my_status で状態と店主返信を取得し、
+ * 「あなたのリクエスト」を更新する。保存が無ければ何もしない。
+ * 取得失敗時は保存済み情報だけの表示にする。
+ */
+async function loadMyStatus() {
+  const mine = loadMyRequests();
+  if (!mine.length) {
+    renderMyRequests(null);
+    return;
+  }
+  renderMyRequests(null);
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        type: 'my_status',
+        items: mine.map(e => ({ rowId: e.rowId, code: e.code })),
+      }),
+    });
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.items)) {
+      const map = {};
+      data.items.forEach(it => { map[it.rowId] = it; });
+      renderMyRequests(map);
+    }
+  } catch (e) { /* 取得失敗時は保存済み情報だけの表示のまま */ }
+}
 
 /* ===== 店主用：今日の買い出し対応 切替（タバコ側GASの buyer_status / buyer_set） ===== */
 const OWNER_KEY_STORAGE = 'tabako_owner_key';
@@ -932,7 +1129,15 @@ document.getElementById('ownerRestBtn').addEventListener('click', () => setBuyer
 renderAllBrands();
 loadBrands();
 loadBuyerStatus();
+loadNotice();
+loadMyStatus();
 validate();
+
+/* お知らせと自分のリクエスト状況は、ページを開いている間60秒ごとに自動更新する */
+setInterval(() => {
+  loadNotice();
+  loadMyStatus();
+}, 60000);
 </script>
 </body>
 </html>
