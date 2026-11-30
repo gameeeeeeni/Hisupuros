@@ -46,9 +46,12 @@
     user-select: none;
     min-height: 58px;
     display: flex; align-items: center; justify-content: center;
+    font-family: inherit;
+    width: 100%;
   }
   .chip.selected { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  input[type="text"], textarea {
+  .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="text"], input[type="password"], textarea, select {
     width: 100%;
     background: var(--card);
     border: 2px solid var(--border);
@@ -58,7 +61,7 @@
     padding: 14px;
     outline: none;
   }
-  input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+  input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus { border-color: var(--accent); }
   textarea { resize: vertical; min-height: 56px; }
   .stepper { display: flex; align-items: center; gap: 12px; }
   .stepper button {
@@ -91,6 +94,59 @@
   .history .sec-label { margin-bottom: 6px; }
   .history-item { background: var(--card); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 8px; color: var(--muted); }
   .history-item b { color: var(--text); }
+  .sub-label { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 0 8px; }
+  .subbtn {
+    width: 100%;
+    background: var(--card2);
+    color: var(--text);
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    font-size: 16px; font-weight: 700;
+    padding: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    margin-top: 12px;
+  }
+  .add-form { background: var(--card); border: 2px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  .add-form .row { margin-bottom: 10px; }
+  .add-form button {
+    width: 100%;
+    background: var(--accent);
+    color: var(--accent-text);
+    border: none;
+    border-radius: 12px;
+    font-size: 17px; font-weight: 800;
+    padding: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .add-form button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .mini-status { font-size: 14px; margin-top: 10px; min-height: 20px; text-align: center; }
+  .mini-status.ok { color: var(--ok); font-weight: 700; }
+  .mini-status.err { color: #ff7a7a; }
+  /* 店主用パネル */
+  details.owner {
+    margin-top: 36px;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 6px 14px 14px;
+  }
+  details.owner summary {
+    cursor: pointer;
+    font-size: 16px; font-weight: 700;
+    padding: 12px 0 6px;
+    list-style: none;
+  }
+  details.owner summary::-webkit-details-marker { display: none; }
+  details.owner summary::before { content: "▸ "; color: var(--muted); }
+  details.owner[open ] summary::before { content: "▾ "; }
+  .owner-note { color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
+  .owner-status { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+  .owner-status .note { font-size: 13px; font-weight: 400; color: var(--muted); }
+  #ownerMsg { font-size: 15px; margin-top: 12px; min-height: 22px; text-align: center; }
+  #ownerMsg.ok { color: var(--ok); font-weight: 700; }
+  #ownerMsg.err { color: #ff7a7a; }
 </style>
 </head>
 <body>
@@ -113,18 +169,33 @@
 
 <div class="sec">
   <div class="sec-label">③ 銘柄</div>
-  <div class="btn-grid" id="brandGrid">
-    <div class="chip" data-brand="セブンスター">セブンスター</div>
-    <div class="chip" data-brand="メビウス">メビウス</div>
-    <div class="chip" data-brand="キャメル">キャメル</div>
-    <div class="chip" data-brand="マルボロ">マルボロ</div>
-    <div class="chip" data-brand="ラッキーストライク">ラッキーストライク</div>
-    <div class="chip" data-brand="アメスピ">アメスピ</div>
-    <div class="chip" data-brand="わかば">わかば</div>
-    <div class="chip" data-brand="エコー">エコー</div>
+  <div class="btn-grid" id="categoryTabs"></div>
+  <div style="height:10px"></div>
+  <div class="btn-grid" id="brandGrid"></div>
+  <div id="detailBox" style="display:none">
+    <div class="sub-label">種類・詳細を選んでください</div>
+    <div class="btn-grid" id="detailGrid"></div>
   </div>
   <div style="height:10px"></div>
   <input type="text" id="brandFree" placeholder="リストにない銘柄・種類（例：メビウス オプション 6mg）" autocomplete="off">
+
+  <button type="button" class="subbtn" id="addBrandToggle">＋ 銘柄を追加</button>
+  <div class="add-form" id="addBrandForm" style="display:none">
+    <div class="row">
+      <div class="sub-label" style="margin-top:0">カテゴリ</div>
+      <select id="addCategory"></select>
+    </div>
+    <div class="row">
+      <div class="sub-label" style="margin-top:0">ブランド名</div>
+      <input type="text" id="addBrandName" placeholder="例：ピース" autocomplete="off">
+    </div>
+    <div class="row">
+      <div class="sub-label" style="margin-top:0">詳細（任意）</div>
+      <input type="text" id="addDetailName" placeholder="例：ライト（なければ空でOK）" autocomplete="off">
+    </div>
+    <button type="button" id="addBrandBtn">この銘柄を追加する</button>
+    <div class="mini-status" id="addBrandStatus"></div>
+  </div>
 </div>
 
 <div class="sec">
@@ -150,11 +221,188 @@
   <div id="historyList"></div>
 </div>
 
+<details class="owner" id="ownerPanel">
+  <summary>店主用：今日いる／いない切替</summary>
+  <p class="owner-note">「夢、あかり」公式サイトの今日の表示を切り替えます。店主のスマホでのみ使ってください。</p>
+  <div class="sec-label">管理キー</div>
+  <input type="password" id="adminKey" placeholder="管理キー" autocomplete="off">
+  <div class="sec-label" style="margin-top:16px">今日の状態</div>
+  <div class="owner-status" id="ownerStatus">未確認</div>
+  <div class="btn-grid">
+    <button type="button" class="chip" id="ownerOpenBtn">今日はいる（営業）</button>
+    <button type="button" class="chip" id="ownerClosedBtn">今日はいない（お休み）</button>
+  </div>
+  <div id="ownerMsg"></div>
+</details>
+
 <script>
 // ★デプロイ後に、GASのウェブアプリURLをここへ入れる（setup手順は README.md 参照）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyxDw6X84RP74Hgy-HyceYIR49Yj_QdjWLDTyQoMoq_V6n6EuSolCmemXpqYOsgZqeM/exec';
 
-const state = { shop: '', brand: '', count: 1 };
+// ★「夢、あかり」側GASのウェブアプリURL（店主用パネル用）。
+//   夢、あかり側のデプロイ後に、ここを実際のURLへ差し替えること。
+const YUME_GAS_URL = 'REPLACE_WITH_YUME_AKARI_GAS_URL';
+
+const BRANDS_CACHE_KEY = 'tabako_brands_cache';
+
+/**
+ * 銘柄マスタ取得に失敗したときの最終フォールバック（GAS側の初期データと同じ内容）。
+ * 通常は GAS ?mode=brands → localStorageキャッシュ の順で使う。
+ */
+const FALLBACK_MASTER = {
+  categories: [
+    { name: '紙巻き', brands: [
+      { name: 'セブンスター', details: [] },
+      { name: 'メビウス', details: ['10', 'ライト', 'スーパーライト', 'ワン', 'プレミアムメンソール', 'プレミアムメンソール・ライト'] },
+      { name: 'キャメル', details: [] },
+      { name: 'マルボロ', details: ['レギュラー', 'ライト', 'メンソール', 'アイスブラスト'] },
+      { name: 'ラッキーストライク', details: [] },
+      { name: 'アメリカンスピリット', details: ['レギュラー', 'ライト', 'メンソール'] },
+      { name: 'わかば', details: [] },
+      { name: 'エコー', details: [] },
+    ] },
+    { name: 'IQOS', brands: [
+      { name: 'テリア', details: ['レギュラー', 'バランスド レギュラー', 'スムース レギュラー', 'メンソール', 'ミント', 'ブラックメンソール', 'パープルメンソール', 'イエローメンソール', 'トロピカルメンソール'] },
+      { name: 'ヒーツ', details: ['ピュアレギュラー', 'バランスドイエロー', 'ディープブロンズ', 'フレッシュエメラルド', 'クールジェイド'] },
+      { name: 'センティア', details: ['レギュラー', 'バランスド', 'フレッシュ'] },
+    ] },
+  ],
+};
+
+let master = loadCachedMaster() || FALLBACK_MASTER;
+
+const state = { shop: '', category: '', brand: '', detail: '', detailRequired: false, count: 1 };
+
+function loadCachedMaster() {
+  try {
+    const raw = localStorage.getItem(BRANDS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.categories) && parsed.categories.length) return parsed;
+  } catch (e) { /* キャッシュが壊れていたら無視 */ }
+  return null;
+}
+
+function currentCategory() {
+  return master.categories.find(c => c.name === state.category) || null;
+}
+function currentBrand() {
+  const cat = currentCategory();
+  if (!cat) return null;
+  return cat.brands.find(b => b.name === state.brand) || null;
+}
+
+function makeChip(text, selected, onClick) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'chip' + (selected ? ' selected' : '');
+  el.textContent = text;
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+function renderCategories() {
+  const box = document.getElementById('categoryTabs');
+  box.innerHTML = '';
+  master.categories.forEach(cat => {
+    box.appendChild(makeChip(cat.name, cat.name === state.category, () => {
+      if (state.category === cat.name) return;
+      state.category = cat.name;
+      state.brand = '';
+      state.detail = '';
+      state.detailRequired = false;
+      document.getElementById('brandFree').value = '';
+      renderCategories();
+      renderBrands();
+      renderDetails();
+      validate();
+    }));
+  });
+}
+
+function renderBrands() {
+  const box = document.getElementById('brandGrid');
+  box.innerHTML = '';
+  const cat = currentCategory();
+  if (!cat) return;
+  cat.brands.forEach(br => {
+    box.appendChild(makeChip(br.name, br.name === state.brand, () => {
+      document.getElementById('brandFree').value = '';
+      selectBrand(br.name);
+    }));
+  });
+}
+
+function selectBrand(name) {
+  state.brand = name;
+  state.detail = '';
+  const br = currentBrand();
+  state.detailRequired = !!(br && br.details && br.details.length);
+  renderBrands();
+  renderDetails();
+  validate();
+}
+
+function renderDetails() {
+  const box = document.getElementById('detailBox');
+  const grid = document.getElementById('detailGrid');
+  const br = currentBrand();
+  if (!br || !br.details || !br.details.length) {
+    box.style.display = 'none';
+    grid.innerHTML = '';
+    return;
+  }
+  box.style.display = 'block';
+  grid.innerHTML = '';
+  br.details.forEach(d => {
+    grid.appendChild(makeChip(d, d === state.detail, () => {
+      state.detail = d;
+      renderDetails();
+      validate();
+    }));
+  });
+}
+
+function renderAddCategoryOptions() {
+  const sel = document.getElementById('addCategory');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  master.categories.forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat.name;
+    opt.textContent = cat.name;
+    sel.appendChild(opt);
+  });
+  if (prev && master.categories.some(c => c.name === prev)) sel.value = prev;
+  else if (state.category) sel.value = state.category;
+}
+
+function renderAllBrands() {
+  if (!master.categories.some(c => c.name === state.category)) {
+    state.category = master.categories.length ? master.categories[0].name : '';
+    state.brand = '';
+    state.detail = '';
+    state.detailRequired = false;
+  }
+  renderCategories();
+  renderBrands();
+  renderDetails();
+  renderAddCategoryOptions();
+  validate();
+}
+
+/** 起動時：GASから銘柄マスタを取得。失敗時はキャッシュ／フォールバックのまま */
+async function loadBrands() {
+  try {
+    const res = await fetch(GAS_URL + '?mode=brands');
+    const data = await res.json();
+    if (data && Array.isArray(data.categories) && data.categories.length) {
+      master = { categories: data.categories };
+      try { localStorage.setItem(BRANDS_CACHE_KEY, JSON.stringify(master)); } catch (e) {}
+      renderAllBrands();
+    }
+  } catch (e) { /* 取得失敗時は現在の master（キャッシュ or フォールバック）で続行 */ }
+}
 
 function selectInGrid(gridId, attr, value) {
   document.querySelectorAll('#' + gridId + ' .chip').forEach(c => {
@@ -170,21 +418,15 @@ document.querySelectorAll('#shopGrid .chip').forEach(c => {
   });
 });
 
-document.querySelectorAll('#brandGrid .chip').forEach(c => {
-  c.addEventListener('click', () => {
-    state.brand = c.dataset.brand;
-    document.getElementById('brandFree').value = '';
-    selectInGrid('brandGrid', 'brand', state.brand);
-    validate();
-  });
-});
-
 document.getElementById('brandFree').addEventListener('input', e => {
   const v = e.target.value.trim();
   if (v) {
     state.brand = v;
-    selectInGrid('brandGrid', 'brand', '__none__');
-  } else {
+    state.detail = '';
+    state.detailRequired = false;
+    renderBrands();
+    renderDetails();
+  } else if (!currentBrand()) {
     state.brand = '';
   }
   validate();
@@ -207,14 +449,101 @@ senderInput.addEventListener('input', () => {
 });
 
 function validate() {
-  const ok = state.shop && state.brand && senderInput.value.trim();
+  let ok = !!(state.shop && state.brand && senderInput.value.trim());
+  if (state.detailRequired && !state.detail) ok = false;
   document.getElementById('sendBtn').disabled = !ok;
 }
-validate();
 
+/* ===== 銘柄を追加 ===== */
+document.getElementById('addBrandToggle').addEventListener('click', () => {
+  const form = document.getElementById('addBrandForm');
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+});
+
+function validateAddBrand() {
+  document.getElementById('addBrandBtn').disabled =
+    !document.getElementById('addBrandName').value.trim();
+}
+document.getElementById('addBrandName').addEventListener('input', validateAddBrand);
+validateAddBrand();
+
+function mergeAddedBrand(category, brand, detail) {
+  let cat = master.categories.find(c => c.name === category);
+  if (!cat) {
+    cat = { name: category, brands: [] };
+    master.categories.push(cat);
+  }
+  let br = cat.brands.find(b => b.name === brand);
+  if (!br) {
+    br = { name: brand, details: [] };
+    cat.brands.push(br);
+  }
+  if (detail && !br.details.includes(detail)) br.details.push(detail);
+  try { localStorage.setItem(BRANDS_CACHE_KEY, JSON.stringify(master)); } catch (e) {}
+}
+
+document.getElementById('addBrandBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('addBrandBtn');
+  const status = document.getElementById('addBrandStatus');
+  const category = document.getElementById('addCategory').value;
+  const brand = document.getElementById('addBrandName').value.trim();
+  const detail = document.getElementById('addDetailName').value.trim();
+  if (!category || !brand) return;
+
+  btn.disabled = true;
+  btn.textContent = '追加中…';
+  status.textContent = '';
+  status.className = 'mini-status';
+
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ type: 'brand_add', category: category, brand: brand, detail: detail }),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'server error');
+
+    mergeAddedBrand(category, brand, detail);
+
+    // 追加した銘柄をそのまま選択状態にする
+    state.category = category;
+    document.getElementById('brandFree').value = '';
+    renderCategories();
+    selectBrand(brand);
+    if (detail) {
+      state.detail = detail;
+      renderDetails();
+      validate();
+    }
+    renderAddCategoryOptions();
+
+    status.textContent = data.added === false
+      ? 'その銘柄はすでに登録されています（選択しました）'
+      : '✅ 追加しました：' + brand + (detail ? '（' + detail + '）' : '');
+    status.className = 'mini-status ok';
+
+    document.getElementById('addBrandName').value = '';
+    document.getElementById('addDetailName').value = '';
+    validateAddBrand();
+  } catch (err) {
+    status.textContent = '⚠️ 追加できませんでした。電波の良い場所でもう一度試してください。';
+    status.className = 'mini-status err';
+  } finally {
+    btn.textContent = 'この銘柄を追加する';
+    if (document.getElementById('addBrandName').value.trim()) btn.disabled = false;
+  }
+});
+
+/* ===== 送信履歴 ===== */
 function loadHistory() {
   try { return JSON.parse(localStorage.getItem('tabako_history') || '[]'); }
   catch (e) { return []; }
+}
+function brandLabel(item) {
+  let s = item.brand || '';
+  if (item.detail) s += '（' + item.detail + '）';
+  return s;
 }
 function renderHistory() {
   const h = loadHistory();
@@ -223,18 +552,22 @@ function renderHistory() {
   box.style.display = 'block';
   document.getElementById('historyList').innerHTML = h.slice(0, 5).map(item =>
     '<div class="history-item"><b>' + item.time + '</b>　' +
-    item.shop + '／' + item.brand + ' ×' + item.count + '</div>'
+    item.shop + '／' + (item.category ? item.category + ' ' : '') +
+    brandLabel(item) + ' ×' + item.count + '</div>'
   ).join('');
 }
 renderHistory();
 
+/* ===== 送信 ===== */
 document.getElementById('sendBtn').addEventListener('click', async () => {
   const btn = document.getElementById('sendBtn');
   const status = document.getElementById('status');
   const payload = {
     shop: state.shop,
     sender: senderInput.value.trim(),
+    category: state.category,
     brand: state.brand,
+    detail: state.detailRequired ? state.detail : '',
     count: state.count,
     memo: document.getElementById('memo').value.trim(),
   };
@@ -254,14 +587,17 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'server error');
 
-    status.textContent = '✅ 送りました！（' + payload.brand + ' ×' + payload.count + '）';
+    status.textContent = '✅ 送りました！（' + brandLabel(payload) + ' ×' + payload.count + '）';
     status.className = 'ok';
 
     const h = loadHistory();
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    h.unshift({ time: hh + ':' + mm, shop: payload.shop, brand: payload.brand, count: payload.count });
+    h.unshift({
+      time: hh + ':' + mm, shop: payload.shop, category: payload.category,
+      brand: payload.brand, detail: payload.detail, count: payload.count,
+    });
     localStorage.setItem('tabako_history', JSON.stringify(h.slice(0, 10)));
     renderHistory();
 
@@ -275,6 +611,102 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     btn.disabled = false;
   }
 });
+
+/* ===== 店主用：今日いる／いない切替（夢、あかり公式サイト側） ===== */
+const OWNER_KEY_STORAGE = 'tabako_owner_key';
+const adminKeyInput = document.getElementById('adminKey');
+adminKeyInput.value = localStorage.getItem(OWNER_KEY_STORAGE) || '';
+
+function ownerKey() {
+  return adminKeyInput.value.trim();
+}
+function updateOwnerButtons() {
+  const disabled = !ownerKey();
+  document.getElementById('ownerOpenBtn').disabled = disabled;
+  document.getElementById('ownerClosedBtn').disabled = disabled;
+}
+adminKeyInput.addEventListener('input', () => {
+  localStorage.setItem(OWNER_KEY_STORAGE, adminKeyInput.value.trim());
+  updateOwnerButtons();
+});
+updateOwnerButtons();
+
+/** 今日の日付（Asia/Tokyo・yyyy-MM-dd） */
+function todayTokyo() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+
+function renderOwnerStatus(date, open, note) {
+  const el = document.getElementById('ownerStatus');
+  el.textContent = '';
+  el.appendChild(document.createTextNode(
+    '今日（' + date + '）：' + (open ? '営業（いる）' : 'お休み（いない）')
+  ));
+  if (note) {
+    const n = document.createElement('span');
+    n.className = 'note';
+    n.textContent = '　' + note;
+    el.appendChild(n);
+  }
+}
+
+async function fetchOwnerStatus() {
+  const el = document.getElementById('ownerStatus');
+  el.textContent = '確認中…';
+  try {
+    const res = await fetch(YUME_GAS_URL + '?mode=status');
+    const data = await res.json();
+    if (typeof data.open !== 'boolean') throw new Error('bad response');
+    renderOwnerStatus(data.date || todayTokyo(), data.open, data.note || '');
+  } catch (e) {
+    el.textContent = '状態を取得できませんでした';
+  }
+}
+
+let ownerStatusLoaded = false;
+document.getElementById('ownerPanel').addEventListener('toggle', ev => {
+  if (ev.target.open && !ownerStatusLoaded) {
+    ownerStatusLoaded = true;
+    fetchOwnerStatus();
+  }
+});
+
+async function setOwnerStatus(status) {
+  const msg = document.getElementById('ownerMsg');
+  const openBtn = document.getElementById('ownerOpenBtn');
+  const closedBtn = document.getElementById('ownerClosedBtn');
+  if (!ownerKey()) return;
+  openBtn.disabled = true;
+  closedBtn.disabled = true;
+  msg.textContent = '切り替え中…';
+  msg.className = '';
+  try {
+    const url = YUME_GAS_URL + '?mode=set'
+      + '&key=' + encodeURIComponent(ownerKey())
+      + '&date=' + encodeURIComponent(todayTokyo())
+      + '&status=' + encodeURIComponent(status);
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'server error');
+    renderOwnerStatus(data.date || todayTokyo(), data.open, '');
+    msg.textContent = data.open ? '✅ 今日は「いる（営業）」にしました' : '✅ 今日は「いない（お休み）」にしました';
+    msg.className = 'ok';
+  } catch (err) {
+    msg.textContent = '⚠️ 切り替えできませんでした' + (err && err.message && err.message !== 'server error' ? '（' + err.message + '）' : '');
+    msg.className = 'err';
+  } finally {
+    updateOwnerButtons();
+  }
+}
+document.getElementById('ownerOpenBtn').addEventListener('click', () => setOwnerStatus('open'));
+document.getElementById('ownerClosedBtn').addEventListener('click', () => setOwnerStatus('closed'));
+
+/* ===== 初期表示 ===== */
+renderAllBrands();
+loadBrands();
+validate();
 </script>
 </body>
 </html>
