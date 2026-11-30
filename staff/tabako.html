@@ -45,13 +45,20 @@
     cursor: pointer;
     user-select: none;
     min-height: 58px;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
     font-family: inherit;
     width: 100%;
   }
+  .chip img.thumb {
+    width: 38px; height: 38px;
+    border-radius: 9px;
+    object-fit: cover;
+    flex: none;
+    background: var(--card2);
+  }
   .chip.selected { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .chip:disabled { opacity: 0.45; cursor: not-allowed; }
-  input[type="text"], input[type="password"], textarea, select {
+  input[type="text"], input[type="password"], input[type="file"], textarea, select {
     width: 100%;
     background: var(--card);
     border: 2px solid var(--border);
@@ -147,12 +154,26 @@
   #ownerMsg { font-size: 15px; margin-top: 12px; min-height: 22px; text-align: center; }
   #ownerMsg.ok { color: var(--ok); font-weight: 700; }
   #ownerMsg.err { color: #ff7a7a; }
+  /* 買い出し対応お休みバナー */
+  #buyerBanner {
+    background: #4a2326;
+    border: 2px solid #ff7a7a;
+    color: #ffd9d9;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 16px; font-weight: 800;
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  #photoPreview img { max-width: 100%; border-radius: 12px; margin-top: 10px; display: block; }
 </style>
 </head>
 <body>
 
 <h1>🚬 タバコ買い出しリクエスト</h1>
 <div class="sub">選んで送るだけ。買い出し担当のスマホにすぐ届きます。</div>
+
+<div id="buyerBanner" style="display:none">本日は買い出し対応をお休みしています</div>
 
 <div class="sec">
   <div class="sec-label">① どちらの店から？</div>
@@ -177,6 +198,10 @@
     <div class="sub-label">種類・詳細を選んでください</div>
     <div class="btn-grid" id="detailGrid"></div>
   </div>
+  <div id="mgBox" style="display:none">
+    <div class="sub-label">ミリ数（mg）を選んでください</div>
+    <div class="btn-grid" id="mgGrid"></div>
+  </div>
   <div style="height:10px"></div>
   <input type="text" id="brandFree" placeholder="リストにない銘柄・種類（例：メビウス オプション 6mg）" autocomplete="off">
 
@@ -193,6 +218,14 @@
     <div class="row">
       <div class="sub-label" style="margin-top:0">詳細（任意）</div>
       <input type="text" id="addDetailName" placeholder="例：ライト（なければ空でOK）" autocomplete="off">
+    </div>
+    <div class="row">
+      <div class="sub-label" style="margin-top:0">ミリ数（任意）</div>
+      <input type="text" id="addMg" placeholder="例：6（複数は 1,3,6 のようにカンマ区切り）" autocomplete="off" inputmode="decimal">
+    </div>
+    <div class="row">
+      <div class="sub-label" style="margin-top:0">画像URL（任意）</div>
+      <input type="text" id="addImageUrl" placeholder="例：https://…（パッケージ画像のURL）" autocomplete="off" inputmode="url">
     </div>
     <button type="button" id="addBrandBtn">この銘柄を追加する</button>
     <div class="mini-status" id="addBrandStatus"></div>
@@ -214,6 +247,13 @@
   <textarea id="memo" placeholder="例：お客さん用、急ぎでお願いします"></textarea>
 </div>
 
+<div class="sec">
+  <div class="sec-label">⑥ 写真（任意）</div>
+  <input type="file" id="photoInput" accept="image/*">
+  <div id="photoPreview"></div>
+  <button type="button" class="subbtn" id="photoClear" style="display:none">写真を外す</button>
+</div>
+
 <button id="sendBtn">📩 買い出しをお願いする</button>
 <div id="status"></div>
 
@@ -223,15 +263,15 @@
 </div>
 
 <details class="owner" id="ownerPanel">
-  <summary>店主用：今日いる／いない切替</summary>
-  <p class="owner-note">「夢、あかり」公式サイトの今日の表示を切り替えます。店主のスマホでのみ使ってください。</p>
+  <summary>店主用：今日の買い出し対応 切替</summary>
+  <p class="owner-note">買い出し担当（店主）が「今日は買い出し対応できる／お休み」を切り替えます。お休みの間は、このページからの送信が止まります。店主のスマホでのみ使ってください。</p>
   <div class="sec-label">管理キー</div>
   <input type="password" id="adminKey" placeholder="管理キー" autocomplete="off">
-  <div class="sec-label" style="margin-top:16px">今日の状態</div>
+  <div class="sec-label" style="margin-top:16px">今日の買い出し対応</div>
   <div class="owner-status" id="ownerStatus">未確認</div>
   <div class="btn-grid">
-    <button type="button" class="chip" id="ownerOpenBtn">今日はいる（営業）</button>
-    <button type="button" class="chip" id="ownerClosedBtn">今日はいない（お休み）</button>
+    <button type="button" class="chip" id="ownerAcceptBtn">対応できるにする</button>
+    <button type="button" class="chip" id="ownerRestBtn">お休みにする</button>
   </div>
   <div id="ownerMsg"></div>
 </details>
@@ -240,9 +280,8 @@
 // ★デプロイ後に、GASのウェブアプリURLをここへ入れる（setup手順は README.md 参照）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyxDw6X84RP74Hgy-HyceYIR49Yj_QdjWLDTyQoMoq_V6n6EuSolCmemXpqYOsgZqeM/exec';
 
-// ★「夢、あかり」側GASのウェブアプリURL（店主用パネル用）。
-//   夢、あかり側のデプロイ後に、ここを実際のURLへ差し替えること。
-const YUME_GAS_URL = 'REPLACE_WITH_YUME_AKARI_GAS_URL';
+// 店主用パネルも同じタバコ側GASを使う（buyer_status / buyer_set）。
+// 以前あった夢、あかり（あかりの台所）側GASへの接続（YUME_GAS_URL）は廃止。
 
 const BRANDS_CACHE_KEY = 'tabako_brands_cache';
 
@@ -253,14 +292,14 @@ const BRANDS_CACHE_KEY = 'tabako_brands_cache';
 const FALLBACK_MASTER = {
   categories: [
     { name: '紙巻き', brands: [
-      { name: 'セブンスター', details: [] },
-      { name: 'メビウス', details: ['10', 'ライト', 'スーパーライト', 'ワン', 'プレミアムメンソール', 'プレミアムメンソール・ライト'] },
-      { name: 'キャメル', details: [] },
-      { name: 'マルボロ', details: ['レギュラー', 'ライト', 'メンソール', 'アイスブラスト'] },
-      { name: 'ラッキーストライク', details: [] },
-      { name: 'アメリカンスピリット', details: ['レギュラー', 'ライト', 'メンソール'] },
-      { name: 'わかば', details: [] },
-      { name: 'エコー', details: [] },
+      { name: 'セブンスター', details: [], mgOptions: [14] },
+      { name: 'メビウス', details: ['10', 'ライト', 'スーパーライト', 'ワン', 'プレミアムメンソール', 'プレミアムメンソール・ライト'], mgOptions: [1, 3, 6, 10] },
+      { name: 'キャメル', details: [], mgOptions: [6, 9] },
+      { name: 'マルボロ', details: ['レギュラー', 'ライト', 'メンソール', 'アイスブラスト'], mgOptions: [1, 3, 6, 8, 12] },
+      { name: 'ラッキーストライク', details: [], mgOptions: [6, 10] },
+      { name: 'アメリカンスピリット', details: ['レギュラー', 'ライト', 'メンソール'], mgOptions: [6, 9, 12] },
+      { name: 'わかば', details: [], mgOptions: [18] },
+      { name: 'エコー', details: [], mgOptions: [15] },
     ] },
     { name: 'IQOS', brands: [
       { name: 'テリア', details: ['レギュラー', 'バランスド レギュラー', 'スムース レギュラー', 'メンソール', 'ミント', 'ブラックメンソール', 'パープルメンソール', 'イエローメンソール', 'トロピカルメンソール'] },
@@ -272,7 +311,10 @@ const FALLBACK_MASTER = {
 
 let master = loadCachedMaster() || FALLBACK_MASTER;
 
-const state = { shop: '', category: '', brand: '', detail: '', detailRequired: false, count: 1 };
+const state = { shop: '', category: '', brand: '', detail: '', detailRequired: false, mg: null, mgRequired: false, count: 1 };
+
+/** 店主の買い出し対応可否。null=未確認（送信可として扱う・フェイルオープン）、true/false=確認済み */
+let buyerAccepting = null;
 
 function loadCachedMaster() {
   try {
@@ -293,13 +335,32 @@ function currentBrand() {
   return cat.brands.find(b => b.name === state.brand) || null;
 }
 
-function makeChip(text, selected, onClick) {
+function makeChip(text, selected, onClick, imageUrl) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'chip' + (selected ? ' selected' : '');
-  el.textContent = text;
+  if (imageUrl) {
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.src = imageUrl;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => { img.remove(); });
+    el.appendChild(img);
+  }
+  el.appendChild(document.createTextNode(text));
   el.addEventListener('click', onClick);
   return el;
+}
+
+function brandMgOptions(br) {
+  return (br && Array.isArray(br.mgOptions)) ? br.mgOptions : [];
+}
+function brandImage(br) {
+  return (br && br.imageUrl) ? br.imageUrl : '';
+}
+function detailImage(br, detail) {
+  return (br && br.detailImages && br.detailImages[detail]) ? br.detailImages[detail] : '';
 }
 
 function renderCategories() {
@@ -312,10 +373,13 @@ function renderCategories() {
       state.brand = '';
       state.detail = '';
       state.detailRequired = false;
+      state.mg = null;
+      state.mgRequired = false;
       document.getElementById('brandFree').value = '';
       renderCategories();
       renderBrands();
       renderDetails();
+      renderMg();
       validate();
     }));
   });
@@ -330,17 +394,20 @@ function renderBrands() {
     box.appendChild(makeChip(br.name, br.name === state.brand, () => {
       document.getElementById('brandFree').value = '';
       selectBrand(br.name);
-    }));
+    }, brandImage(br)));
   });
 }
 
 function selectBrand(name) {
   state.brand = name;
   state.detail = '';
+  state.mg = null;
   const br = currentBrand();
   state.detailRequired = !!(br && br.details && br.details.length);
+  state.mgRequired = brandMgOptions(br).length > 0;
   renderBrands();
   renderDetails();
+  renderMg();
   validate();
 }
 
@@ -359,6 +426,26 @@ function renderDetails() {
     grid.appendChild(makeChip(d, d === state.detail, () => {
       state.detail = d;
       renderDetails();
+      validate();
+    }, detailImage(br, d)));
+  });
+}
+
+function renderMg() {
+  const box = document.getElementById('mgBox');
+  const grid = document.getElementById('mgGrid');
+  const options = brandMgOptions(currentBrand());
+  if (!options.length) {
+    box.style.display = 'none';
+    grid.innerHTML = '';
+    return;
+  }
+  box.style.display = 'block';
+  grid.innerHTML = '';
+  options.forEach(n => {
+    grid.appendChild(makeChip(n + 'mg', state.mg === n, () => {
+      state.mg = n;
+      renderMg();
       validate();
     }));
   });
@@ -384,10 +471,13 @@ function renderAllBrands() {
     state.brand = '';
     state.detail = '';
     state.detailRequired = false;
+    state.mg = null;
+    state.mgRequired = false;
   }
   renderCategories();
   renderBrands();
   renderDetails();
+  renderMg();
   renderAddCategoryOptions();
   validate();
 }
@@ -425,8 +515,11 @@ document.getElementById('brandFree').addEventListener('input', e => {
     state.brand = v;
     state.detail = '';
     state.detailRequired = false;
+    state.mg = null;
+    state.mgRequired = false;
     renderBrands();
     renderDetails();
+    renderMg();
   } else if (!currentBrand()) {
     state.brand = '';
   }
@@ -452,6 +545,8 @@ senderInput.addEventListener('input', () => {
 function validate() {
   let ok = !!(state.shop && state.brand && senderInput.value.trim());
   if (state.detailRequired && !state.detail) ok = false;
+  if (state.mgRequired && state.mg == null) ok = false;
+  if (buyerAccepting === false) ok = false; // 店主がお休みの間は送信不可
   document.getElementById('sendBtn').disabled = !ok;
 }
 
@@ -468,7 +563,13 @@ function validateAddBrand() {
 document.getElementById('addBrandName').addEventListener('input', validateAddBrand);
 validateAddBrand();
 
-function mergeAddedBrand(category, brand, detail) {
+function parseMgInput(str) {
+  return String(str || '').split(',')
+    .map(v => Number(v.trim()))
+    .filter(n => isFinite(n) && n > 0);
+}
+
+function mergeAddedBrand(category, brand, detail, mgStr, imageUrl) {
   let cat = master.categories.find(c => c.name === category);
   if (!cat) {
     cat = { name: category, brands: [] };
@@ -476,10 +577,22 @@ function mergeAddedBrand(category, brand, detail) {
   }
   let br = cat.brands.find(b => b.name === brand);
   if (!br) {
-    br = { name: brand, details: [] };
+    br = { name: brand, details: [], mgOptions: [], imageUrl: '', detailImages: {} };
     cat.brands.push(br);
   }
   if (detail && !br.details.includes(detail)) br.details.push(detail);
+  const mgNums = parseMgInput(mgStr);
+  if (mgNums.length) {
+    const merged = brandMgOptions(br).slice();
+    mgNums.forEach(n => { if (!merged.includes(n)) merged.push(n); });
+    merged.sort((a, z) => a - z);
+    br.mgOptions = merged;
+  }
+  if (imageUrl) {
+    if (!br.detailImages) br.detailImages = {};
+    if (detail) br.detailImages[detail] = imageUrl;
+    else br.imageUrl = imageUrl;
+  }
   try { localStorage.setItem(BRANDS_CACHE_KEY, JSON.stringify(master)); } catch (e) {}
 }
 
@@ -489,6 +602,8 @@ document.getElementById('addBrandBtn').addEventListener('click', async () => {
   const category = document.getElementById('addCategory').value;
   const brand = document.getElementById('addBrandName').value.trim();
   const detail = document.getElementById('addDetailName').value.trim();
+  const mg = document.getElementById('addMg').value.trim();
+  const imageUrl = document.getElementById('addImageUrl').value.trim();
   if (!category || !brand) return;
 
   btn.disabled = true;
@@ -500,12 +615,12 @@ document.getElementById('addBrandBtn').addEventListener('click', async () => {
     const res = await fetch(GAS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ type: 'brand_add', category: category, brand: brand, detail: detail }),
+      body: JSON.stringify({ type: 'brand_add', category: category, brand: brand, detail: detail, mg: mg, imageUrl: imageUrl }),
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'server error');
 
-    mergeAddedBrand(category, brand, detail);
+    mergeAddedBrand(category, brand, detail, mg, imageUrl);
 
     // 追加した銘柄をそのまま選択状態にする
     state.category = category;
@@ -526,6 +641,8 @@ document.getElementById('addBrandBtn').addEventListener('click', async () => {
 
     document.getElementById('addBrandName').value = '';
     document.getElementById('addDetailName').value = '';
+    document.getElementById('addMg').value = '';
+    document.getElementById('addImageUrl').value = '';
     validateAddBrand();
   } catch (err) {
     status.textContent = '⚠️ 追加できませんでした。電波の良い場所でもう一度試してください。';
@@ -544,6 +661,7 @@ function loadHistory() {
 function brandLabel(item) {
   let s = item.brand || '';
   if (item.detail) s += '（' + item.detail + '）';
+  if (item.mg) s += item.mg + 'mg';
   return s;
 }
 function renderHistory() {
@@ -559,6 +677,68 @@ function renderHistory() {
 }
 renderHistory();
 
+/* ===== 写真添付（任意）：長辺1280pxにリサイズしてJPEG化し、base64で送る ===== */
+let photoDataUrl = '';
+
+document.getElementById('photoInput').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) { clearPhoto(); return; }
+  try {
+    photoDataUrl = await resizeImageToDataUrl(file);
+    const prev = document.getElementById('photoPreview');
+    prev.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = photoDataUrl;
+    img.alt = '添付写真のプレビュー';
+    prev.appendChild(img);
+    document.getElementById('photoClear').style.display = 'block';
+  } catch (err) {
+    clearPhoto();
+    const status = document.getElementById('status');
+    status.textContent = '⚠️ 写真を読み込めませんでした。写真なしでも送れます。';
+    status.className = 'err';
+  }
+});
+
+function clearPhoto() {
+  photoDataUrl = '';
+  document.getElementById('photoInput').value = '';
+  document.getElementById('photoPreview').innerHTML = '';
+  document.getElementById('photoClear').style.display = 'none';
+}
+document.getElementById('photoClear').addEventListener('click', clearPhoto);
+
+/** 画像ファイルを長辺1280px以内に収め、JPEG（概ね2MB以内）の dataURL にする */
+function resizeImageToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const MAX = 1280;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, MAX / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        // base64は実バイト数の約4/3倍。2MB以内に収まるよう品質を段階的に下げる
+        let quality = 0.85;
+        let out = canvas.toDataURL('image/jpeg', quality);
+        while (out.length > 2700000 && quality > 0.4) {
+          quality -= 0.15;
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        resolve(out);
+      } catch (err) { reject(err); }
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
 /* ===== 送信 ===== */
 document.getElementById('sendBtn').addEventListener('click', async () => {
   const btn = document.getElementById('sendBtn');
@@ -569,9 +749,11 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     category: state.category,
     brand: state.brand,
     detail: state.detailRequired ? state.detail : '',
+    mg: state.mgRequired ? state.mg : null,
     count: state.count,
     memo: document.getElementById('memo').value.trim(),
   };
+  if (photoDataUrl) payload.photo = photoDataUrl;
 
   btn.disabled = true;
   btn.textContent = '送信中…';
@@ -597,23 +779,32 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     const mm = String(now.getMinutes()).padStart(2, '0');
     h.unshift({
       time: hh + ':' + mm, shop: payload.shop, category: payload.category,
-      brand: payload.brand, detail: payload.detail, count: payload.count,
+      brand: payload.brand, detail: payload.detail, mg: payload.mg, count: payload.count,
     });
     localStorage.setItem('tabako_history', JSON.stringify(h.slice(0, 10)));
     renderHistory();
 
     document.getElementById('memo').value = '';
+    clearPhoto();
     btn.textContent = '📩 買い出しをお願いする';
     validate();
   } catch (err) {
-    status.textContent = '⚠️ 送信できませんでした。電波の良い場所でもう一度試してください。';
+    if (err && err.message === 'not_accepting') {
+      // 店主がお休みに切り替えていた場合：バナーを出して送信を止める
+      buyerAccepting = false;
+      applyBuyerState();
+      status.textContent = '⚠️ 本日は買い出し対応をお休みしています。';
+    } else {
+      status.textContent = '⚠️ 送信できませんでした。電波の良い場所でもう一度試してください。';
+    }
     status.className = 'err';
     btn.textContent = '📩 もう一度送る';
     btn.disabled = false;
+    validate();
   }
 });
 
-/* ===== 店主用：今日いる／いない切替（夢、あかり公式サイト側） ===== */
+/* ===== 店主用：今日の買い出し対応 切替（タバコ側GASの buyer_status / buyer_set） ===== */
 const OWNER_KEY_STORAGE = 'tabako_owner_key';
 const adminKeyInput = document.getElementById('adminKey');
 adminKeyInput.value = localStorage.getItem(OWNER_KEY_STORAGE) || '';
@@ -623,8 +814,8 @@ function ownerKey() {
 }
 function updateOwnerButtons() {
   const disabled = !ownerKey();
-  document.getElementById('ownerOpenBtn').disabled = disabled;
-  document.getElementById('ownerClosedBtn').disabled = disabled;
+  document.getElementById('ownerAcceptBtn').disabled = disabled;
+  document.getElementById('ownerRestBtn').disabled = disabled;
 }
 adminKeyInput.addEventListener('input', () => {
   localStorage.setItem(OWNER_KEY_STORAGE, adminKeyInput.value.trim());
@@ -632,67 +823,66 @@ adminKeyInput.addEventListener('input', () => {
 });
 updateOwnerButtons();
 
-/** 今日の日付（Asia/Tokyo・yyyy-MM-dd） */
-function todayTokyo() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date());
-}
-
-function renderOwnerStatus(date, open, note) {
+function renderOwnerStatus() {
   const el = document.getElementById('ownerStatus');
-  el.textContent = '';
-  el.appendChild(document.createTextNode(
-    '今日（' + date + '）：' + (open ? '営業（いる）' : 'お休み（いない）')
-  ));
-  if (note) {
-    const n = document.createElement('span');
-    n.className = 'note';
-    n.textContent = '　' + note;
-    el.appendChild(n);
+  if (buyerAccepting === null) {
+    el.textContent = '未確認';
+    return;
   }
+  el.textContent = '今日の買い出し対応：' + (buyerAccepting ? '対応できる' : 'お休み');
 }
 
-async function fetchOwnerStatus() {
-  const el = document.getElementById('ownerStatus');
-  el.textContent = '確認中…';
+/** buyerAccepting の状態をバナー・店主用パネル・送信ボタンへ反映する */
+function applyBuyerState() {
+  document.getElementById('buyerBanner').style.display =
+    buyerAccepting === false ? 'block' : 'none';
+  renderOwnerStatus();
+  validate();
+}
+
+/**
+ * 店主の対応可否を GAS ?mode=buyer_status で取得する。
+ * 取得失敗時は現在の状態のまま（未確認なら送信可＝フェイルオープン）。
+ */
+async function loadBuyerStatus() {
   try {
-    const res = await fetch(YUME_GAS_URL + '?mode=status');
+    const res = await fetch(GAS_URL + '?mode=buyer_status');
     const data = await res.json();
-    if (typeof data.open !== 'boolean') throw new Error('bad response');
-    renderOwnerStatus(data.date || todayTokyo(), data.open, data.note || '');
-  } catch (e) {
-    el.textContent = '状態を取得できませんでした';
-  }
+    if (typeof data.accepting === 'boolean') {
+      buyerAccepting = data.accepting;
+      applyBuyerState();
+    }
+  } catch (e) { /* フェイルオープン：通常どおり送信可能にする */ }
 }
 
 let ownerStatusLoaded = false;
 document.getElementById('ownerPanel').addEventListener('toggle', ev => {
   if (ev.target.open && !ownerStatusLoaded) {
     ownerStatusLoaded = true;
-    fetchOwnerStatus();
+    loadBuyerStatus();
   }
 });
 
-async function setOwnerStatus(status) {
+async function setBuyerStatus(accepting) {
   const msg = document.getElementById('ownerMsg');
-  const openBtn = document.getElementById('ownerOpenBtn');
-  const closedBtn = document.getElementById('ownerClosedBtn');
+  const acceptBtn = document.getElementById('ownerAcceptBtn');
+  const restBtn = document.getElementById('ownerRestBtn');
   if (!ownerKey()) return;
-  openBtn.disabled = true;
-  closedBtn.disabled = true;
+  acceptBtn.disabled = true;
+  restBtn.disabled = true;
   msg.textContent = '切り替え中…';
   msg.className = '';
   try {
-    const url = YUME_GAS_URL + '?mode=set'
-      + '&key=' + encodeURIComponent(ownerKey())
-      + '&date=' + encodeURIComponent(todayTokyo())
-      + '&status=' + encodeURIComponent(status);
-    const res = await fetch(url);
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ type: 'buyer_set', key: ownerKey(), accepting: accepting }),
+    });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'server error');
-    renderOwnerStatus(data.date || todayTokyo(), data.open, '');
-    msg.textContent = data.open ? '✅ 今日は「いる（営業）」にしました' : '✅ 今日は「いない（お休み）」にしました';
+    buyerAccepting = data.accepting === true;
+    applyBuyerState();
+    msg.textContent = buyerAccepting ? '✅ 今日は「対応できる」にしました' : '✅ 今日は「お休み」にしました';
     msg.className = 'ok';
   } catch (err) {
     msg.textContent = '⚠️ 切り替えできませんでした' + (err && err.message && err.message !== 'server error' ? '（' + err.message + '）' : '');
@@ -701,12 +891,13 @@ async function setOwnerStatus(status) {
     updateOwnerButtons();
   }
 }
-document.getElementById('ownerOpenBtn').addEventListener('click', () => setOwnerStatus('open'));
-document.getElementById('ownerClosedBtn').addEventListener('click', () => setOwnerStatus('closed'));
+document.getElementById('ownerAcceptBtn').addEventListener('click', () => setBuyerStatus(true));
+document.getElementById('ownerRestBtn').addEventListener('click', () => setBuyerStatus(false));
 
 /* ===== 初期表示 ===== */
 renderAllBrands();
 loadBrands();
+loadBuyerStatus();
 validate();
 </script>
 </body>
