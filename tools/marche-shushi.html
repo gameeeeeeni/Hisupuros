@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マルシェ出店 収支シミュレーター｜ひすプロ</title>
+<meta name="description" content="マルシェやイベントに出店するときの手取りと損益分岐点をその場で計算できる無料ツール。出店料・売上見込み・原価率を入れるだけ。">
+<style>
+  :root{
+    --jade:#00A381;
+    --jade-dark:#007d63;
+    --jade-light:#e6f5f1;
+    --ink:#22302c;
+    --gray:#5c6b66;
+    --line:#d9e6e1;
+    --bg:#f7faf9;
+    --warn-bg:#fff7e6;
+    --warn-line:#f0d48a;
+    --warn-ink:#7a5b00;
+    --loss:#b3261e;
+    --loss-bg:#fdecea;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.7;
+    -webkit-text-size-adjust:100%;
+  }
+  header{
+    background:var(--jade);color:#fff;
+    padding:28px 16px 24px;text-align:center;
+  }
+  header h1{font-size:1.45rem;line-height:1.4;letter-spacing:.02em;}
+  header p{font-size:.88rem;opacity:.92;margin-top:6px;}
+  main{max-width:720px;margin:0 auto;padding:20px 14px 40px;}
+  section{
+    background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:20px 18px;margin-bottom:20px;
+    box-shadow:0 1px 3px rgba(0,60,45,.05);
+  }
+  h2{
+    font-size:1.12rem;color:var(--jade-dark);
+    border-left:5px solid var(--jade);padding-left:10px;margin-bottom:6px;
+  }
+  .sec-lead{font-size:.86rem;color:var(--gray);margin-bottom:16px;}
+  .field{margin-bottom:14px;}
+  label{display:block;font-size:.86rem;font-weight:700;margin-bottom:5px;}
+  label .unit{font-weight:400;color:var(--gray);font-size:.8rem;}
+  input[type="number"]{
+    width:100%;font-size:1rem;padding:11px 10px;
+    border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);
+    appearance:none;-webkit-appearance:none;
+  }
+  input:focus{outline:2px solid var(--jade);outline-offset:1px;border-color:var(--jade);}
+  .row{display:flex;gap:10px;}
+  .row .field{flex:1;}
+  .result{
+    background:var(--jade-light);border:1.5px solid var(--jade);
+    border-radius:10px;padding:16px;margin-top:16px;text-align:center;
+  }
+  .result.loss{background:var(--loss-bg);border-color:var(--loss);}
+  .result .cap{font-size:.82rem;color:var(--jade-dark);font-weight:700;}
+  .result.loss .cap{color:var(--loss);}
+  .result .big{font-size:2rem;font-weight:800;color:var(--jade-dark);line-height:1.3;}
+  .result.loss .big{color:var(--loss);}
+  .result .big small{font-size:1rem;font-weight:700;}
+  .result .recommend{font-size:.95rem;font-weight:700;margin-top:4px;}
+  .formula{font-size:.8rem;color:var(--gray);margin-top:8px;word-break:break-all;}
+  .guide{
+    margin-top:12px;font-size:.86rem;border-radius:8px;padding:11px 12px;
+    background:#fff;border:1px solid var(--line);text-align:left;
+  }
+  .guide.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink);}
+  table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:6px;}
+  th,td{border:1px solid var(--line);padding:8px 6px;text-align:center;}
+  th{background:var(--jade-light);color:var(--jade-dark);font-size:.84rem;}
+  td.size-name{font-weight:700;text-align:left;padding-left:10px;}
+  td.num{text-align:right;padding-right:10px;}
+  tr.total td{font-weight:800;background:var(--jade-light);}
+  tr.total td.neg{color:var(--loss);}
+  .neg{color:var(--loss);font-weight:700;}
+  .note{
+    font-size:.8rem;color:var(--gray);background:#fff;
+    border:1px dashed var(--line);border-radius:10px;padding:14px 16px;
+  }
+  .note strong{color:var(--ink);}
+  footer{text-align:center;font-size:.78rem;color:var(--gray);padding:0 14px 30px;}
+  @media (max-width:480px){
+    header h1{font-size:1.25rem;}
+    .result .big{font-size:1.7rem;}
+    th,td{padding:7px 4px;font-size:.84rem;}
+    .row{flex-direction:column;gap:0;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>マルシェ出店 収支シミュレーター</h1>
+  <p>出店料・売上見込み・原価率を入れるだけで、手取りと損益分岐点がその場で分かります</p>
+</header>
+
+<main>
+
+  <!-- ============ 収支シミュレーション ============ -->
+  <section aria-labelledby="h-sim">
+    <h2 id="h-sim">1. 出店の収支を計算する</h2>
+    <p class="sec-lead">出店する側のための計算機です。出店料や経費を入れて、実際にいくら残るか・いくら売れば黒字になるかを確認できます。</p>
+
+    <div class="row">
+      <div class="field">
+        <label for="sales">売上見込み <span class="unit">（円）</span></label>
+        <input type="number" id="sales" value="30000" min="0" step="100" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="costRate">原価率 <span class="unit">（％：材料費・仕入など）</span></label>
+        <input type="number" id="costRate" value="30" min="0" max="100" step="1" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="boothFee">出店料 <span class="unit">（円）</span></label>
+        <input type="number" id="boothFee" value="3000" min="0" step="100" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="feeRate">販売手数料 <span class="unit">（％：売上の○％を主催者に払う場合）</span></label>
+        <input type="number" id="feeRate" value="10" min="0" max="100" step="1" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="transport">交通費 <span class="unit">（円）</span></label>
+        <input type="number" id="transport" value="1000" min="0" step="100" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="supplies">備品費・その他経費 <span class="unit">（円：袋・POP・消耗品など）</span></label>
+        <input type="number" id="supplies" value="2000" min="0" step="100" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="result" id="profitResult" aria-live="polite">
+      <div class="cap">手取り（利益）の見込み</div>
+      <div class="big"><span id="profitVal">—</span> <small>円</small></div>
+      <div class="recommend" id="profitRecommend"></div>
+      <div class="formula" id="profitFormula"></div>
+      <div class="guide" id="profitGuide"></div>
+    </div>
+
+    <table aria-label="収支の内訳">
+      <thead>
+        <tr><th>項目</th><th>金額（円）</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="size-name">売上見込み</td><td class="num" id="bdSales">—</td></tr>
+        <tr><td class="size-name">原価（売上 × 原価率）</td><td class="num" id="bdCost">—</td></tr>
+        <tr><td class="size-name">販売手数料（売上 × 手数料率）</td><td class="num" id="bdCommission">—</td></tr>
+        <tr><td class="size-name">出店料</td><td class="num" id="bdBooth">—</td></tr>
+        <tr><td class="size-name">交通費</td><td class="num" id="bdTransport">—</td></tr>
+        <tr><td class="size-name">備品費・その他経費</td><td class="num" id="bdSupplies">—</td></tr>
+        <tr class="total"><td class="size-name">手取り（利益）</td><td class="num" id="bdProfit">—</td></tr>
+      </tbody>
+    </table>
+
+    <div class="result" aria-live="polite">
+      <div class="cap">損益分岐点（これだけ売れば黒字になる売上）</div>
+      <div class="big"><span id="beVal">—</span> <small>円</small></div>
+      <div class="formula" id="beFormula"></div>
+    </div>
+  </section>
+
+  <!-- ============ 売上が変わった場合 ============ -->
+  <section aria-labelledby="h-scenario">
+    <h2 id="h-scenario">2. 売上が変わったらどうなる？</h2>
+    <p class="sec-lead">売上見込みが上下した場合の手取りです。当日の天気や客足で売上が振れたときの目安にどうぞ（原価率・手数料・経費は上の入力と同じ条件）。</p>
+    <table>
+      <thead>
+        <tr><th>売上の想定</th><th>売上（円）</th><th>手取り（円）</th></tr>
+      </thead>
+      <tbody id="scenarioBody"></tbody>
+    </table>
+  </section>
+
+  <div class="note">
+    <strong>ご注意：</strong>このツールの数値はすべて<strong>目安</strong>です。実際の収支は、当日の売上・天候・客層・追加で発生する経費（人件費、駐車場代、決済手数料など）によって変わります。出店条件（出店料・販売手数料・キャンセル規定など）は、<strong>主催者の募集要項を必ずご確認ください</strong>。
+  </div>
+
+</main>
+
+<!-- ============================================================
+     広告枠（忍者AdMax）
+     忍者AdMaxの広告タグをここに貼る（このページ用に発行されたタグに差し替え）
+     発行された広告タグ（script）を下の div#admax-slot の中に貼り付ける。
+     ============================================================ -->
+<div id="admax-slot" style="text-align:center; margin: 1.5rem auto; max-width: 728px;">
+  <!-- admax -->
+  <!-- admax -->
+</div>
+
+<footer>マルシェ出店 収支シミュレーター｜ひすプロ</footer>
+
+<script>
+/*CALC-START*/
+/* ===== マルシェ出店 収支計算 =====
+   原価       ＝ 売上 × 原価率
+   販売手数料 ＝ 売上 × 手数料率
+   固定費     ＝ 出店料 ＋ 交通費 ＋ 備品費
+   手取り     ＝ 売上 − 原価 − 販売手数料 − 固定費
+   損益分岐点 ＝ 固定費 ÷（1 − 原価率 − 手数料率） */
+function calcProfit(sales, costRatePct, feeRatePct, boothFee, transport, supplies) {
+  const cost = Math.round(sales * costRatePct / 100);
+  const commission = Math.round(sales * feeRatePct / 100);
+  const fixed = boothFee + transport + supplies;
+  const profit = sales - cost - commission - fixed;
+  return { cost: cost, commission: commission, fixed: fixed, profit: profit };
+}
+
+/* 損益分岐点の売上（円・切り上げ）。原価率＋手数料率が100％以上だと黒字化できないので Infinity を返す */
+function breakEvenSales(fixed, costRatePct, feeRatePct) {
+  const margin = 1 - (costRatePct + feeRatePct) / 100;
+  if (margin <= 0) return Infinity;
+  return Math.ceil(fixed / margin);
+}
+
+/* 利益率（％） */
+function profitRate(profit, sales) {
+  if (!sales || sales <= 0) return 0;
+  return profit / sales * 100;
+}
+/*CALC-END*/
+
+/* ===== 画面まわり ===== */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const SCENARIOS = [0.5, 0.8, 1.0, 1.2, 1.5];
+
+  function fmt(n) {
+    return n.toLocaleString("ja-JP");
+  }
+
+  function readInputs() {
+    return {
+      sales: parseFloat($("sales").value),
+      costRate: parseFloat($("costRate").value),
+      boothFee: parseFloat($("boothFee").value),
+      feeRate: parseFloat($("feeRate").value),
+      transport: parseFloat($("transport").value),
+      supplies: parseFloat($("supplies").value)
+    };
+  }
+
+  function isValid(v) {
+    return [v.sales, v.costRate, v.boothFee, v.feeRate, v.transport, v.supplies]
+      .every((n) => isFinite(n) && n >= 0) && v.sales > 0;
+  }
+
+  function update() {
+    const v = readInputs();
+    if (!isValid(v)) {
+      $("profitVal").textContent = "—";
+      $("profitRecommend").textContent = "";
+      $("profitFormula").textContent = "";
+      $("profitGuide").textContent = "金額と割合を入力してください（売上は1円以上）。";
+      $("profitGuide").classList.remove("warn");
+      $("profitResult").classList.remove("loss");
+      $("beVal").textContent = "—";
+      $("beFormula").textContent = "";
+      ["bdSales","bdCost","bdCommission","bdBooth","bdTransport","bdSupplies","bdProfit"]
+        .forEach((id) => { $(id).textContent = "—"; });
+      $("scenarioBody").innerHTML = "";
+      return;
+    }
+
+    const r = calcProfit(v.sales, v.costRate, v.feeRate, v.boothFee, v.transport, v.supplies);
+    const be = breakEvenSales(r.fixed, v.costRate, v.feeRate);
+    const rate = profitRate(r.profit, v.sales);
+
+    /* 手取り */
+    $("profitVal").textContent = fmt(r.profit);
+    $("profitResult").classList.toggle("loss", r.profit < 0);
+    $("profitRecommend").textContent = "利益率 " + rate.toFixed(1) + "％（手取り ÷ 売上）";
+    $("profitFormula").textContent =
+      "計算式：売上 " + fmt(v.sales) + " − 原価 " + fmt(r.cost) +
+      " − 手数料 " + fmt(r.commission) + " − 経費 " + fmt(r.fixed);
+
+    const guide = $("profitGuide");
+    if (be === Infinity) {
+      guide.textContent = "原価率と販売手数料の合計が100％以上になっています。この条件では、いくら売っても黒字になりません。原価率の見直しか、手数料のない（または安い）イベントを選ぶ必要があります。";
+      guide.classList.add("warn");
+    } else if (r.profit < 0) {
+      guide.textContent = "この売上見込みだと " + fmt(-r.profit) + " 円の赤字です。黒字にするには、あと " + fmt(be - v.sales) + " 円の売上が必要です。単価アップ・ついで買い商品の追加・経費の見直しを検討してみてください。";
+      guide.classList.add("warn");
+    } else if (rate < 10) {
+      guide.textContent = "黒字ではありますが、利益率は低めです。当日の売上が少し落ちると赤字に転落します。損益分岐点との差を意識して臨んでください。";
+      guide.classList.remove("warn");
+    } else {
+      guide.textContent = "黒字の見込みです。売上見込みが分岐点を大きく上回るほど、当日の変動にも耐えやすくなります。";
+      guide.classList.remove("warn");
+    }
+
+    /* 内訳表 */
+    $("bdSales").textContent = fmt(v.sales);
+    $("bdCost").textContent = "−" + fmt(r.cost);
+    $("bdCommission").textContent = "−" + fmt(r.commission);
+    $("bdBooth").textContent = "−" + fmt(v.boothFee);
+    $("bdTransport").textContent = "−" + fmt(v.transport);
+    $("bdSupplies").textContent = "−" + fmt(v.supplies);
+    const bp = $("bdProfit");
+    bp.textContent = fmt(r.profit);
+    bp.classList.toggle("neg", r.profit < 0);
+
+    /* 損益分岐点 */
+    if (be === Infinity) {
+      $("beVal").textContent = "計算できません";
+      $("beFormula").textContent = "原価率＋手数料率が100％以上のため、損益分岐点は存在しません。";
+    } else {
+      $("beVal").textContent = fmt(be);
+      $("beFormula").textContent =
+        "計算式：経費 " + fmt(r.fixed) + " ÷（1 − 原価率 " + v.costRate + "％ − 手数料 " + v.feeRate + "％）";
+    }
+
+    /* シナリオ表 */
+    const tbody = $("scenarioBody");
+    tbody.innerHTML = "";
+    SCENARIOS.forEach((m) => {
+      const s = Math.round(v.sales * m);
+      const rr = calcProfit(s, v.costRate, v.feeRate, v.boothFee, v.transport, v.supplies);
+      const tr = document.createElement("tr");
+      const pct = Math.round(m * 100);
+      tr.innerHTML = "<td class='size-name'>見込みの" + pct + "％</td><td>" + fmt(s) +
+        "</td><td class='" + (rr.profit < 0 ? "neg" : "") + "'><strong>" + fmt(rr.profit) + "</strong></td>";
+      tbody.appendChild(tr);
+    });
+  }
+
+  ["sales", "costRate", "boothFee", "feeRate", "transport", "supplies"].forEach((id) => {
+    $(id).addEventListener("input", update);
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
