@@ -2199,7 +2199,7 @@
       if (isNaN(bgmVol)) bgmVol = 50;
 
       var bgmCtx = null, bgmMaster = null, bgmTimer = null;
-      var bgmPlaying = false, bgmTrackIdx = 0, bgmLoopsInTrack = 0, bgmNextStart = 0;
+      var bgmPlaying = false, bgmStartPending = false, bgmTrackIdx = 0, bgmLoopsInTrack = 0, bgmNextStart = 0;
 
       var bgmBtn = document.getElementById('bgmToggleBtn');
       var bgmVolInput = document.getElementById('bgmVol');
@@ -2270,16 +2270,37 @@
         var delay = Math.max(30, (bgmNextStart - bgmCtx.currentTime - 0.2) * 1000);
         bgmTimer = setTimeout(bgmScheduleNext, delay);
       }
-      function bgmStart() {
-        if (bgmPlaying || !bgmOn) return;
-        bgmEnsureCtx();
+      function bgmBeginSchedule() {
+        if (bgmPlaying || !bgmOn || !bgmCtx) return;
         bgmPlaying = true;
         bgmTrackIdx = 0; bgmLoopsInTrack = 0;
         bgmNextStart = bgmCtx.currentTime + 0.08;
         bgmScheduleNext();
       }
+      function bgmStart() {
+        if (bgmPlaying || bgmStartPending || !bgmOn) return;
+        bgmEnsureCtx();
+        if (!bgmCtx) return;
+        if (bgmCtx.state === 'running') { bgmBeginSchedule(); return; }
+        // suspended のままではスケジューリングしない（基準時刻がずれるため）。
+        // running になるまで resume を再試行し、なってから開始する。
+        bgmStartPending = true;
+        var tries = 0;
+        (function bgmWaitRunning() {
+          if (!bgmStartPending) return; // bgmStop等でキャンセル済み
+          if (bgmCtx && bgmCtx.state === 'running') {
+            bgmStartPending = false;
+            bgmBeginSchedule();
+            return;
+          }
+          if (bgmCtx && bgmCtx.state === 'suspended') { try { bgmCtx.resume(); } catch (e) {} }
+          if (++tries < 40) setTimeout(bgmWaitRunning, 250);
+          else bgmStartPending = false;
+        })();
+      }
       function bgmStop() {
         bgmPlaying = false;
+        bgmStartPending = false;
         if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
         if (bgmCtx) { var c = bgmCtx; bgmCtx = null; bgmMaster = null; c.close(); }
       }
@@ -2297,15 +2318,27 @@
       });
 
       // 自動再生ポリシー対策：最初の操作で開始（BGMボタン/音量は除外）
+      // アプリ内WebView等では pointerdown だけでは AudioContext が
+      // running にならないことがあるため、トリガーを複数用意し、
+      // running を確認できるまではリスナーを解除せず次の操作で再試行する。
+      var BGM_KICK_EVENTS = ['pointerdown', 'click', 'touchend', 'keydown'];
+      function bgmKickRemove() {
+        for (var i = 0; i < BGM_KICK_EVENTS.length; i++) document.removeEventListener(BGM_KICK_EVENTS[i], bgmKick);
+      }
       function bgmKick(e) {
         if (e && e.target && (e.target.id === 'bgmToggleBtn' || e.target.id === 'bgmVol')) return;
-        document.removeEventListener('pointerdown', bgmKick);
-        document.removeEventListener('keydown', bgmKick);
+        if (!bgmOn) { bgmKickRemove(); return; }
         bgmStart();
+        if (bgmCtx && bgmCtx.state === 'running') { bgmKickRemove(); return; }
+        var tries = 0;
+        (function bgmKickCheck() {
+          if (bgmCtx && bgmCtx.state === 'running') { bgmKickRemove(); return; }
+          if (!bgmOn) { bgmKickRemove(); return; }
+          if (++tries < 12) setTimeout(bgmKickCheck, 250);
+        })();
       }
       if (bgmOn) {
-        document.addEventListener('pointerdown', bgmKick);
-        document.addEventListener('keydown', bgmKick);
+        for (var j = 0; j < BGM_KICK_EVENTS.length; j++) document.addEventListener(BGM_KICK_EVENTS[j], bgmKick);
       }
     })();
   </script>
