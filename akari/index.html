@@ -35,7 +35,7 @@
     border-radius:999px;padding:8px 22px;font-size:15px;letter-spacing:.15em}
   .scroll-hint{margin-top:44px;font-size:12px;color:var(--muted);letter-spacing:.3em}
   .scroll-hint::after{content:"";display:block;width:1px;height:44px;margin:10px auto 0;background:linear-gradient(var(--accent),transparent)}
-  section{max-width:880px;margin:0 auto;padding:64px 20px}
+  section{max-width:880px;margin:0 auto;padding:64px 20px;scroll-margin-top:56px}
   h2{font-size:24px;letter-spacing:.18em;text-align:center;margin-bottom:8px}
   h2::after{content:"";display:block;width:48px;height:2px;background:var(--accent);margin:14px auto 0}
   .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:32px}
@@ -43,10 +43,11 @@
   @media(max-width:560px){.menu-grid{grid-template-columns:1fr}}
   .menu-group{font-size:15px;letter-spacing:.12em;color:var(--accent);margin:26px 0 12px}
   .menu-group:first-of-type{margin-top:0}
-  .menu-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-  .menu-card h3{font-size:16px;margin-bottom:4px}
-  .menu-card p{font-size:13px;color:var(--muted)}
-  .menu-card .price{float:right;color:var(--accent);font-weight:700}
+  .menu-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+  .menu-card h3{font-size:16px;margin-bottom:4px;flex:1 1 auto}
+  .menu-card p{font-size:13px;color:var(--muted);flex-basis:100%}
+  .menu-card .price{color:var(--accent);font-weight:700;white-space:nowrap;margin-left:auto}
   .limited-item{display:flex;justify-content:space-between;gap:12px;background:var(--card);
     border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}
   .limited-item .tag{font-size:11px;color:var(--accent);border:1px solid var(--accent);
@@ -55,7 +56,7 @@
   .limited-item small{display:block;color:var(--muted);font-size:12px}
   .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
   .cal-head button{background:var(--card);color:var(--ink);border:1px solid var(--line);
-    border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px}
+    border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px;min-height:44px;min-width:44px}
   .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px}
   .cal-grid .dow{color:var(--muted);font-size:12px;padding:6px 0}
   .cal-grid .day{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:64px;padding:6px 2px}
@@ -77,6 +78,23 @@
     border-radius:12px;padding:14px;font-weight:700;text-decoration:none;font-size:16px}
   footer{text-align:center;color:var(--muted);font-size:12px;padding:32px 20px 48px;border-top:1px solid var(--line)}
   .note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
+  /* ページ内ジャンプナビ（スティッキー） */
+  .quicknav{position:sticky;top:0;z-index:50;display:flex;gap:8px;overflow-x:auto;
+    padding:10px 12px;background:rgba(20,16,12,.94);border-bottom:1px solid var(--line);
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .quicknav::-webkit-scrollbar{display:none}
+  .quicknav a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:40px;
+    padding:6px 16px;background:var(--card);border:1px solid var(--line);border-radius:999px;
+    color:var(--ink);text-decoration:none;font-size:13px;letter-spacing:.06em}
+  .quicknav a:hover,.quicknav a:active{border-color:var(--accent);color:var(--accent)}
+  .sub strong{color:var(--accent)}
+  @media(max-width:560px){
+    section{padding:48px 16px}
+    .sub{font-size:13.5px}
+    .menu-card h3{font-size:16.5px}
+    .limited-item{padding:16px}
+    .cal-grid{font-size:12.5px}
+  }
 </style>
 </head>
 <body>
@@ -89,6 +107,17 @@
   <span class="all500">ドリンク・フード ALL 500円</span>
   <div class="scroll-hint">SCROLL</div>
 </header>
+
+<!-- ページ内ジャンプナビ -->
+<nav class="quicknav" aria-label="ページ内メニュー">
+  <a href="#today">本日のメニュー</a>
+  <a href="#menu">定番メニュー</a>
+  <a href="#drinks">お酒</a>
+  <a href="#limited">期間限定</a>
+  <a href="#calendar">営業日</a>
+  <a href="#access">アクセス</a>
+  <a href="#sns">SNS</a>
+</nav>
 
 <!-- 本日のメニュー（スプレッドシート連動） -->
 <section id="today">
@@ -105,41 +134,49 @@
   <!-- 定番メニューはここに直書き。2026-11-30 店内ホワイトボードの写真から反映 -->
   <h3 class="menu-group">おつまみ・ごはん — 各¥300</h3>
   <div class="menu-grid">
-    <div class="menu-card"><span class="price">¥300</span><h3>ごはん</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>塩むすび</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>梅なんこつ</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>冷奴</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>枝豆</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>チャンジャ</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>らっきょう</h3></div>
-    <div class="menu-card"><span class="price">¥300</span><h3>たまりにんにく</h3></div>
+    <div class="menu-card"><h3>ごはん</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>塩むすび</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>梅なんこつ</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>冷奴</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>枝豆</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>チャンジャ</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>らっきょう</h3><span class="price">¥300</span></div>
+    <div class="menu-card"><h3>たまりにんにく</h3><span class="price">¥300</span></div>
   </div>
   <h3 class="menu-group">揚げもの・麺 — 各¥500</h3>
   <div class="menu-grid">
-    <div class="menu-card"><span class="price">¥500</span><h3>フライドポテト</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>チーズフライ</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>エビフライ</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>カキフライ</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>かけうどん</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>そば</h3></div>
-    <div class="menu-card"><span class="price">¥500</span><h3>袋ラーメン</h3></div>
+    <div class="menu-card"><h3>フライドポテト</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>チーズフライ</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>エビフライ</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>カキフライ</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>かけうどん</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>そば</h3><span class="price">¥500</span></div>
+    <div class="menu-card"><h3>袋ラーメン</h3><span class="price">¥500</span></div>
   </div>
   <h3 class="menu-group">各¥800</h3>
   <div class="menu-grid">
-    <div class="menu-card"><span class="price">¥800</span><h3>ごぼ天うどん・そば</h3></div>
-    <div class="menu-card"><span class="price">¥800</span><h3>うどん・そば</h3></div>
-    <div class="menu-card"><span class="price">¥800</span><h3>たこの唐揚げ</h3></div>
-    <div class="menu-card"><span class="price">¥800</span><h3>とりはらみ</h3></div>
+    <div class="menu-card"><h3>ごぼ天うどん・そば</h3><span class="price">¥800</span></div>
+    <div class="menu-card"><h3>うどん・そば</h3><span class="price">¥800</span></div>
+    <div class="menu-card"><h3>たこの唐揚げ</h3><span class="price">¥800</span></div>
+    <div class="menu-card"><h3>とりはらみ</h3><span class="price">¥800</span></div>
   </div>
   <h3 class="menu-group">しっかり食べたい日に</h3>
   <div class="menu-grid">
-    <div class="menu-card"><span class="price">¥1,000</span><h3>肉うどん</h3></div>
-    <div class="menu-card"><span class="price">¥2,000</span><h3>うなぎ</h3></div>
+    <div class="menu-card"><h3>肉うどん</h3><span class="price">¥1,000</span></div>
+    <div class="menu-card"><h3>うなぎ</h3><span class="price">¥2,000</span></div>
   </div>
   <h3 class="menu-group">デザート</h3>
   <div class="menu-grid">
-    <div class="menu-card"><span class="price">¥300</span><h3>デザートアイス</h3><p>バニラ・いちご・チョコ・抹茶・ピスタチオ</p></div>
+    <div class="menu-card"><h3>デザートアイス</h3><span class="price">¥300</span><p>バニラ・いちご・チョコ・抹茶・ピスタチオ</p></div>
   </div>
+</section>
+
+<!-- お酒（価格は全品¥500で確定。品目は後日反映） -->
+<section id="drinks">
+  <h2>お酒</h2>
+  <p class="sub">お酒も <strong>全品 ¥500</strong> です</p>
+  <div id="drinks-list"></div>
+  <p class="note" id="drinks-note"></p>
 </section>
 
 <!-- 期間限定メニュー（スプレッドシート＋GASで更新） -->
@@ -206,6 +243,15 @@ const FALLBACK = {
   calendar: [] // {date:"2026-12-05", open:true, hours:"19:00–24:00", note:""} の配列
 };
 
+/* ===== お酒リスト =====
+   価格は全品 ¥500 で確定（2026-12-01 社長確認）。品目が届いたら下の配列に
+   { name:"…", price:"¥500", note:"" } の形で追加するだけで表示されます。
+   将来 GAS に「お酒」タブを追加して doGet が drinks を返すようになれば、
+   そちらが自動で優先されます（gas-code.gs 側の変更・再デプロイが必要）。 */
+const DRINKS = [
+  // 例: { name: "生ビール", price: "¥500", note: "" },
+];
+
 let calData = {};
 let viewYear, viewMonth;
 
@@ -213,6 +259,7 @@ let viewYear, viewMonth;
    ここでは本日のメニュー・期間限定メニューと営業日カレンダーの取得だけを行う */
 async function loadData(){
   if(!GAS_URL){
+    renderDrinks(DRINKS);
     renderToday(FALLBACK.today);
     renderLimited(FALLBACK.limited);
     renderCalendar(FALLBACK.calendar);
@@ -223,15 +270,30 @@ async function loadData(){
   try{
     const res = await fetch(GAS_URL);
     const data = await res.json();
+    renderDrinks(Array.isArray(data.drinks) ? data.drinks : DRINKS);
     renderToday(data.today || []);
     renderLimited(data.limited || []);
     renderCalendar(data.calendar || []);
   }catch(e){
+    renderDrinks(DRINKS);
     renderToday(FALLBACK.today);
     renderLimited(FALLBACK.limited);
     renderCalendar(FALLBACK.calendar);
     document.getElementById("limited-note").textContent = "※ 読み込みに失敗しました。しばらくしてからご確認ください。";
   }
+}
+
+function renderDrinks(items){
+  const box = document.getElementById("drinks-list");
+  if(!items.length){
+    box.innerHTML = '<p class="note">お酒のメニューは準備中です。価格は全品 ¥500 です。</p>';
+    return;
+  }
+  box.innerHTML = items.map(it =>
+    `<div class="limited-item"><div><strong>${esc(it.name)}</strong>` +
+    (it.note ? `<small>${esc(it.note)}</small>` : "") +
+    `</div><span class="price">${esc(it.price || "¥500")}</span></div>`
+  ).join("");
 }
 
 function renderToday(items){
