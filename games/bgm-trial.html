@@ -105,8 +105,8 @@ function noiseHit(t, dur, vol) {
 }
 
 function playTrack(track, btnId) {
-  ensureCtx();
   stopTrack();
+  ensureCtx();
   const spb = 60 / track.bpm;
   const totalBeats = track.lead.reduce((a, n) => a + n[1], 0);
   const startAt = ctx.currentTime + 0.06;
