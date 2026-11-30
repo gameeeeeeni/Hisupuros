@@ -710,6 +710,21 @@
       width: 70px;
       vertical-align: middle;
     }
+    .bgm-mode-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.72rem;
+    }
+    .bgm-mode-select {
+      font-family: inherit;
+      font-size: 0.72rem;
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 2px solid var(--text-muted);
+      padding: 3px 2px;
+      max-width: 180px;
+    }
   </style>
 </head>
 <body>
@@ -725,8 +740,10 @@
       </div>
       <div class="top-controls">
         <button id="soundToggleBtn" class="mini-btn">🔊 効果音: ON</button>
+        <span class="bgm-vol-wrap">🔊<input type="range" id="seVol" class="bgm-vol" min="0" max="100" value="100"></span>
         <button id="bgmToggleBtn" class="mini-btn">🎵 BGM: ON</button>
         <span class="bgm-vol-wrap">🔊<input type="range" id="bgmVol" class="bgm-vol" min="0" max="100" value="50"></span>
+        <span class="bgm-mode-wrap">🎼<select id="bgmModeSelect" class="bgm-mode-select"></select></span>
         <button id="notationToggleBtn" class="mini-btn">🔢 表記: 万・億・兆</button>
         <button id="saveNowBtn" class="mini-btn">💾 手動セーブ</button>
         <button id="resetAllBtn" class="mini-btn">🗑️ 全データ初期化</button>
@@ -959,15 +976,29 @@
 
     const SoundEngine = {
       ctx: null,
+      master: null,
+      volume: 100,
       enabled: true,
 
       init() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (AudioCtx) this.ctx = new AudioCtx();
+          if (this.ctx) {
+            this.master = this.ctx.createGain();
+            this.master.gain.value = this.volume / 100;
+            this.master.connect(this.ctx.destination);
+          }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume();
+        }
+      },
+
+      setVolume(v) {
+        this.volume = Math.max(0, Math.min(100, v));
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(this.volume / 100, this.ctx.currentTime, 0.02);
         }
       },
 
@@ -988,7 +1019,7 @@
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.master || this.ctx.destination);
         osc.start(now);
         osc.stop(now + 0.24);
       },
@@ -1010,7 +1041,7 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.18);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(this.master || this.ctx.destination);
           osc.start(now + idx * 0.045);
           osc.stop(now + idx * 0.045 + 0.18);
         });
@@ -1033,7 +1064,7 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.22);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(this.master || this.ctx.destination);
           osc.start(now + idx * 0.05);
           osc.stop(now + idx * 0.05 + 0.22);
         });
@@ -1056,7 +1087,7 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.28);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(this.master || this.ctx.destination);
           osc.start(now + idx * 0.07);
           osc.stop(now + idx * 0.07 + 0.28);
         });
@@ -2145,13 +2176,15 @@
     // BGMモジュール（独立追加）：チップチューン編曲2曲ループ再生
     // 試作v2（games/bgm-trial.html・社長承認済み）から楽曲データと
     // 再生ロジックを移植。ゲーム本体の状態・セーブには一切触れない。
-    // 再生順：Bad Apple!!（2ループ）→ U.N.オーエン（2ループ）→ 繰り返し
+    // 再生順（全曲ループ時）：Bad Apple!!（2ループ）→ U.N.オーエン（2ループ）→ 繰り返し。
+    // 設定で「1曲だけ」も選べる。効果音／BGMは個別に音量調整でき、設定は localStorage 保存。
     // 自動再生対策：設定ONのとき、最初のクリック/タップで開始する。
     // =========================================================
     (function () {
       'use strict';
       var BGM_TRACKS = [
         {
+  name: 'Bad Apple!!',
   bpm: 138,
   lead: [
     [75,0.5],[77,0.5],[78,0.5],[80,0.5],[82,1],[75,0.5],[85,0.5],[82,1],
@@ -2165,6 +2198,7 @@
   bassRoots: [39, 39, 35, 44, 39, 39, 35, 44] // Ebm系
 },
         {
+  name: 'U.N.オーエンは彼女なのか？',
   bpm: 155,
   lead: [
     [77,0.5],[0,0.5],[73,0.5],[0,0.5],[76,0.5],[0,0.5],[72,0.5],[0,0.5],
@@ -2193,10 +2227,18 @@
       var BGM_LOOPS_PER_TRACK = 2;
       var BGM_ON_KEY = 'toho_saisen_bgm_on';
       var BGM_VOL_KEY = 'toho_saisen_bgm_vol';
+      var BGM_MODE_KEY = 'toho_saisen_bgm_mode';
+      var BGM_TRACK_KEY = 'toho_saisen_bgm_track';
+      var SE_VOL_KEY = 'toho_saisen_se_vol';
 
       var bgmOn = localStorage.getItem(BGM_ON_KEY) !== '0';
       var bgmVol = parseInt(localStorage.getItem(BGM_VOL_KEY), 10);
       if (isNaN(bgmVol)) bgmVol = 50;
+      var bgmMode = localStorage.getItem(BGM_MODE_KEY) === 'single' ? 'single' : 'all';
+      var bgmSelTrack = parseInt(localStorage.getItem(BGM_TRACK_KEY), 10);
+      if (isNaN(bgmSelTrack) || bgmSelTrack < 0 || bgmSelTrack >= BGM_TRACKS.length) bgmSelTrack = 0;
+      var seVol = parseInt(localStorage.getItem(SE_VOL_KEY), 10);
+      if (isNaN(seVol) || seVol < 0 || seVol > 100) seVol = 100;
 
       var bgmCtx = null, bgmMaster = null, bgmTimer = null;
       var bgmPlaying = false, bgmStartPending = false, bgmTrackIdx = 0, bgmLoopsInTrack = 0, bgmNextStart = 0;
@@ -2263,7 +2305,10 @@
         var loopSec = bgmScheduleLoop(BGM_TRACKS[bgmTrackIdx], bgmNextStart);
         bgmNextStart += loopSec;
         bgmLoopsInTrack++;
-        if (bgmLoopsInTrack >= BGM_LOOPS_PER_TRACK) {
+        if (bgmMode === 'single') {
+          bgmTrackIdx = bgmSelTrack;
+          bgmLoopsInTrack = 0;
+        } else if (bgmLoopsInTrack >= BGM_LOOPS_PER_TRACK) {
           bgmTrackIdx = (bgmTrackIdx + 1) % BGM_TRACKS.length;
           bgmLoopsInTrack = 0;
         }
@@ -2273,7 +2318,7 @@
       function bgmBeginSchedule() {
         if (bgmPlaying || !bgmOn || !bgmCtx) return;
         bgmPlaying = true;
-        bgmTrackIdx = 0; bgmLoopsInTrack = 0;
+        bgmTrackIdx = bgmMode === 'single' ? bgmSelTrack : 0; bgmLoopsInTrack = 0;
         bgmNextStart = bgmCtx.currentTime + 0.08;
         bgmScheduleNext();
       }
@@ -2317,6 +2362,50 @@
         if (bgmMaster) bgmMaster.gain.value = bgmVol / 100 * 0.5;
       });
 
+      // BGM再生モード選択（全曲ループ／1曲だけ）。選択肢は BGM_TRACKS から生成し、
+      // 曲が増えても自動で選択肢が増えるようにする。再生中の変更は次のループから反映。
+      var bgmModeSelect = document.getElementById('bgmModeSelect');
+      if (bgmModeSelect) {
+        var allOpt = document.createElement('option');
+        allOpt.value = 'all';
+        allOpt.textContent = '🎼 全曲ループ';
+        bgmModeSelect.appendChild(allOpt);
+        for (var ti = 0; ti < BGM_TRACKS.length; ti++) {
+          var tOpt = document.createElement('option');
+          tOpt.value = 'single:' + ti;
+          tOpt.textContent = '🎵 ' + (BGM_TRACKS[ti].name || ('曲' + (ti + 1))) + ' だけ';
+          bgmModeSelect.appendChild(tOpt);
+        }
+        bgmModeSelect.value = bgmMode === 'single' ? 'single:' + bgmSelTrack : 'all';
+        bgmModeSelect.addEventListener('change', function () {
+          var v = bgmModeSelect.value;
+          if (v === 'all') {
+            bgmMode = 'all';
+          } else {
+            bgmMode = 'single';
+            bgmSelTrack = parseInt(v.split(':')[1], 10) || 0;
+          }
+          try {
+            localStorage.setItem(BGM_MODE_KEY, bgmMode);
+            localStorage.setItem(BGM_TRACK_KEY, String(bgmSelTrack));
+          } catch (e) {}
+          bgmLoopsInTrack = 0; // 現在の曲の残りループを数え直し、切替を早める
+        });
+      }
+
+      // 効果音の音量スライダー：SoundEngine のマスターゲインへ反映し、設定を保存する
+      var seVolInput = document.getElementById('seVol');
+      if (typeof SoundEngine !== 'undefined') SoundEngine.setVolume(seVol);
+      if (seVolInput) {
+        seVolInput.value = seVol;
+        seVolInput.addEventListener('input', function () {
+          seVol = parseInt(seVolInput.value, 10);
+          if (isNaN(seVol)) seVol = 100;
+          try { localStorage.setItem(SE_VOL_KEY, String(seVol)); } catch (e) {}
+          if (typeof SoundEngine !== 'undefined') SoundEngine.setVolume(seVol);
+        });
+      }
+
       // 自動再生ポリシー対策：最初の操作で開始（BGMボタン/音量は除外）
       // アプリ内WebView等では pointerdown だけでは AudioContext が
       // running にならないことがあるため、トリガーを複数用意し、
@@ -2326,7 +2415,7 @@
         for (var i = 0; i < BGM_KICK_EVENTS.length; i++) document.removeEventListener(BGM_KICK_EVENTS[i], bgmKick);
       }
       function bgmKick(e) {
-        if (e && e.target && (e.target.id === 'bgmToggleBtn' || e.target.id === 'bgmVol')) return;
+        if (e && e.target && (e.target.id === 'bgmToggleBtn' || e.target.id === 'bgmVol' || e.target.id === 'seVol' || e.target.id === 'bgmModeSelect')) return;
         if (!bgmOn) { bgmKickRemove(); return; }
         bgmStart();
         if (bgmCtx && bgmCtx.state === 'running') { bgmKickRemove(); return; }
