@@ -739,6 +739,134 @@
       padding: 3px 2px;
       max-width: 180px;
     }
+
+    /* ==== デザイン刷新フェーズ1（2026-12-01）：HUD・箱庭・演出 ==== */
+    img { image-rendering: pixelated; }
+
+    .score-value, .sub-stats, .extra-stats, .header-meta, .gauge-header {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-value {
+      letter-spacing: 0.03em;
+      text-shadow: 2px 2px 0 #000, 0 0 14px rgba(230, 180, 34, 0.35);
+    }
+
+    /* ヘッダーメタをチップ状に整理（HUD） */
+    .header-meta > span {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid #4e3c54;
+      padding: 2px 7px;
+    }
+
+    /* 倍率HUDパネル */
+    .extra-stats {
+      background: rgba(0, 0, 0, 0.34);
+      border: 2px solid #4e3c54;
+      padding: 5px 8px;
+    }
+
+    .mult-val {
+      color: var(--border-gold);
+      font-weight: bold;
+      display: inline-block;
+    }
+
+    @keyframes multPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.5); filter: brightness(1.9) drop-shadow(0 0 7px rgba(255, 217, 77, 0.95)); }
+      100% { transform: scale(1); }
+    }
+
+    .mult-pop { animation: multPop 0.45s ease-out; }
+
+    /* 神社ステージの箱庭背景（星空＋境内の地面） */
+    .stage {
+      background-image:
+        radial-gradient(circle, rgba(255, 244, 190, 0.5) 1.2px, transparent 1.8px),
+        radial-gradient(circle, rgba(190, 200, 255, 0.35) 1px, transparent 1.6px),
+        linear-gradient(180deg, rgba(74, 48, 110, 0.5) 0%, rgba(35, 27, 38, 0) 38%),
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 16px, rgba(255, 255, 255, 0.03) 16px 17px, transparent 17px 34px),
+        linear-gradient(0deg, rgba(24, 14, 20, 0.55), rgba(24, 14, 20, 0));
+      background-size: 110px 110px, 170px 170px, 100% 100%, 100% 20px, 100% 46px;
+      background-position: 0 0, 40px 30px, 0 0, 0 100%, 0 100%;
+      background-repeat: repeat, repeat, no-repeat, repeat-x, no-repeat;
+    }
+
+    body.fever-active .stage {
+      background-image:
+        radial-gradient(circle, rgba(255, 220, 150, 0.65) 1.2px, transparent 1.8px),
+        radial-gradient(circle, rgba(255, 190, 120, 0.4) 1px, transparent 1.6px),
+        linear-gradient(180deg, rgba(140, 62, 40, 0.5) 0%, rgba(35, 27, 38, 0) 38%),
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 16px, rgba(255, 255, 255, 0.03) 16px 17px, transparent 17px 34px),
+        linear-gradient(0deg, rgba(24, 14, 20, 0.55), rgba(24, 14, 20, 0));
+    }
+
+    /* 参拝客の待機アニメ（上下の小さな揺れ） */
+    .visitor-sprite {
+      display: inline-block;
+      animation: visitorBob 1.15s ease-in-out infinite alternate;
+    }
+
+    @keyframes visitorBob {
+      from { transform: translateY(0); }
+      to { transform: translateY(-3.5px); }
+    }
+
+    /* 鈴紐のゆらゆら */
+    .rope-deco {
+      transform-origin: 50% 0;
+      animation: ropeSway 3.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes ropeSway {
+      from { transform: rotate(-2.4deg); }
+      to { transform: rotate(2.4deg); }
+    }
+
+    /* バナースプライト台座の浮遊感 */
+    .banner-sprite-box {
+      animation: spriteBob 2.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes spriteBob {
+      from { transform: translateY(0); }
+      to { transform: translateY(-3px); }
+    }
+
+    /* お賽銭箱のぷるんバウンド */
+    @keyframes saisenBounce {
+      0% { transform: scale(1, 1); }
+      30% { transform: scale(0.9, 0.82) translateY(5px); }
+      55% { transform: scale(1.05, 1.1) translateY(-3px); }
+      75% { transform: scale(0.98, 0.97) translateY(1px); }
+      100% { transform: scale(1, 1); }
+    }
+
+    .saisen-box.bounce { animation: saisenBounce 0.38s ease-out; }
+
+    /* 小銭パーティクル */
+    .coin-particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #ffd94d;
+      border: 2px solid #a8741a;
+      box-shadow: 0 0 4px rgba(255, 217, 77, 0.8);
+      pointer-events: none;
+      z-index: 19;
+      animation: coinPop 0.62s ease-out forwards;
+    }
+
+    @keyframes coinPop {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      55% { opacity: 1; transform: translate(calc(var(--dx, 0px) * 0.7), calc(var(--up, 60px) * -1)) scale(1.05); }
+      100% { opacity: 0; transform: translate(var(--dx, 0px), 14px) scale(0.7); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .visitor-sprite, .rope-deco, .banner-sprite-box { animation: none; }
+    }
   </style>
 </head>
 <body>
@@ -778,10 +906,11 @@
         <span>自動収入: +<span id="cpsDisplay">0</span> 円/秒</span>
       </div>
       <div class="extra-stats">
-        <span>参拝客: <strong id="visitorCountDisplay">0</strong>人（賑わい <strong id="buzzDisplay">1.00</strong>x）</span>
+        <span>参拝客: <strong id="visitorCountDisplay">0</strong>人（賑わい <strong id="buzzDisplay" class="mult-val">1.00</strong>x）</span>
         <span>オフライン: <strong id="offlineRateDisplay">20%</strong></span>
-        <span>全員育成: <strong id="synergyDisplay">x1.00</strong></span>
-        <span>札束倍率: <strong id="spellMultDisplay">x1.00</strong></span>
+        <span>全員育成: <strong id="synergyDisplay" class="mult-val">x1.00</strong></span>
+        <span>札束倍率: <strong id="spellMultDisplay" class="mult-val">x1.00</strong></span>
+        <span>フィーバー: <strong id="feverMultDisplay" class="mult-val">x1.00</strong></span>
       </div>
 
       <!-- 境内の参拝客表示 -->
@@ -1741,6 +1870,7 @@
       return formatNumber(num, gameState.notation);
     }
 
+    let visitorsStripCache = null;
     function renderVisitorsStrip() {
       const visitors = getVisitorCount();
       const buzz = getBuzzMultiplier();
@@ -1749,19 +1879,26 @@
 
       const iconsEl = document.getElementById('visitorsIcons');
       if (visitors <= 0) {
-        iconsEl.textContent = '（まだ参拝客は少なめ・施設を増やそう）';
+        if (visitorsStripCache !== 'empty') {
+          visitorsStripCache = 'empty';
+          iconsEl.textContent = '（まだ参拝客は少なめ・施設を増やそう）';
+        }
         return;
       }
       const shown = Math.min(visitors, BALANCE_TABLE.maxDisplayedVisitors);
+      const cacheKey = `${shown}/${visitors}`;
+      if (visitorsStripCache === cacheKey) return;
+      visitorsStripCache = cacheKey;
       const guestIcons = ['🚶', '🧑', '👩', '🧔', '👵'];
-      let str = '';
+      let html = '';
       for (let i = 0; i < shown; i++) {
-        str += guestIcons[i % guestIcons.length];
+        const delay = -((i % 7) * 0.16);
+        html += `<span class="visitor-sprite" style="animation-delay:${delay.toFixed(2)}s">${guestIcons[i % guestIcons.length]}</span>`;
       }
       if (visitors > shown) {
-        str += ` ＋他${fmt(visitors - shown)}人`;
+        html += ` ＋他${fmt(visitors - shown)}人`;
       }
-      iconsEl.textContent = str;
+      iconsEl.innerHTML = html;
     }
 
     function renderFeverAndIncident() {
@@ -1832,6 +1969,7 @@
       document.getElementById('offlineRateDisplay').textContent = `${Math.round(getOfflineRate() * 100)}%`;
       document.getElementById('synergyDisplay').textContent = `x${getPartySynergyMult().toFixed(2)}`;
       document.getElementById('spellMultDisplay').textContent = `x${getSpellMult().toFixed(2)}`;
+      document.getElementById('feverMultDisplay').textContent = `x${getFeverMult().toFixed(2)}`;
 
       renderVisitorsStrip();
       updateBanner();
@@ -1976,6 +2114,56 @@
 
       document.getElementById('nextModeText').textContent =
         `${nextCfg.label}（現在の挑戦難易度: ${modeCfg.label}）`;
+
+      checkMultPop();
+    }
+
+    // 倍率ポップ演出（見た目のみ。状態は保存せず、描画のたびに前回値と比較する）
+    const multPopState = { buzz: null, synergy: null, spell: null, fever: null, lastPopAt: 0 };
+    function checkMultPop() {
+      const cur = {
+        buzz: getBuzzMultiplier(),
+        synergy: getPartySynergyMult(),
+        spell: getSpellMult(),
+        fever: getFeverMult()
+      };
+      const els = { buzz: 'buzzDisplay', synergy: 'synergyDisplay', spell: 'spellMultDisplay', fever: 'feverMultDisplay' };
+      const now = performance.now();
+      Object.keys(cur).forEach(k => {
+        const prev = multPopState[k];
+        multPopState[k] = cur[k];
+        if (prev === null || prev === undefined) return;
+        const jumped = cur[k] > prev + 0.005 && (cur[k] - prev) / Math.max(prev, 0.01) >= 0.01;
+        if (jumped && now - multPopState.lastPopAt > 250) {
+          multPopState.lastPopAt = now;
+          const el = document.getElementById(els[k]);
+          if (el) {
+            el.classList.remove('mult-pop');
+            void el.offsetWidth;
+            el.classList.add('mult-pop');
+          }
+        }
+      });
+    }
+
+    // 小銭パーティクル（軽量：同時18個まで・transform/opacityのみ）
+    function spawnCoinParticles(x, y) {
+      const stage = document.getElementById('stageArea');
+      if (!stage || stage.querySelectorAll('.coin-particle').length > 18) return;
+      const rect = stage.getBoundingClientRect();
+      const baseX = x ? (x - rect.left) : rect.width / 2;
+      const baseY = y ? (y - rect.top) : rect.height / 2;
+      const n = 4 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        const p = document.createElement('div');
+        p.className = 'coin-particle';
+        p.style.left = `${baseX + (Math.random() * 24 - 12)}px`;
+        p.style.top = `${baseY - 6}px`;
+        p.style.setProperty('--dx', `${(Math.random() * 90 - 45).toFixed(0)}px`);
+        p.style.setProperty('--up', `${(46 + Math.random() * 42).toFixed(0)}px`);
+        stage.appendChild(p);
+        setTimeout(() => p.remove(), 650);
+      }
     }
 
     function spawnFloatText(x, y, amount) {
@@ -2145,6 +2333,13 @@
       const clientX = e.clientX || (e.touches && e.touches[0] && e.touches[0].clientX);
       const clientY = e.clientY || (e.touches && e.touches[0] && e.touches[0].clientY);
       spawnFloatText(clientX, clientY, gain);
+
+      const saisenBtnEl = document.getElementById('saisenBtn');
+      saisenBtnEl.classList.remove('bounce');
+      void saisenBtnEl.offsetWidth;
+      saisenBtnEl.classList.add('bounce');
+      spawnCoinParticles(clientX, clientY);
+
       renderAllUI();
     });
 
