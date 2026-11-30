@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>BGM試作 | ひすプロ</title>
+<style>
+  body { background:#161118; color:#f8f4e6; font-family:"Hiragino Kaku Gothic ProN","Meiryo",sans-serif; margin:0; padding:24px 14px 48px; display:flex; flex-direction:column; align-items:center; }
+  h1 { font-size:1.15rem; color:#e6b422; letter-spacing:.06em; text-align:center; }
+  .note { font-size:.8rem; color:#b8aec8; max-width:520px; line-height:1.7; text-align:center; }
+  .card { background:#231b26; border:3px solid #d9383a; border-radius:6px; padding:18px; margin-top:18px; width:100%; max-width:520px; box-sizing:border-box; }
+  .card h2 { font-size:1rem; margin:0 0 4px; color:#ffe869; }
+  .card p { font-size:.78rem; color:#b8aec8; margin:0 0 12px; line-height:1.6; }
+  button { background:#c92a2a; color:#fff; border:2px solid #e6b422; padding:10px 22px; font-size:.95rem; font-weight:bold; cursor:pointer; font-family:inherit; border-radius:4px; }
+  button.stop { background:#473952; border-color:#6a5878; }
+  .vol { margin-top:22px; font-size:.8rem; color:#b8aec8; }
+  input[type=range] { width:200px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<h1>🎵 BGM試作（チップチューン編曲）</h1>
+<p class="note">メグシステム自前編曲の試作です。原曲（ZUN）をベースに、矩形波＋三角波＋ノイズの8bit風アレンジにしています。メロディの正確さは社長の耳で判定してください。合ってなければ直します。</p>
+
+<div class="card">
+  <h2>Bad Apple!!（チップチューン編曲・試作）</h2>
+  <p>原曲：東方幻想郷より。テンポ138、ループ再生。</p>
+  <button id="btnBad">▶ 再生</button>
+</div>
+
+<div class="card">
+  <h2>U.N.オーエンは彼女なのか？（チップチューン編曲・試作）</h2>
+  <p>原曲：東方紅魔郷より。テンポ155、ループ再生。</p>
+  <button id="btnOwen">▶ 再生</button>
+</div>
+
+<div class="vol">音量 <input type="range" id="vol" min="0" max="100" value="50"></div>
+
+<script>
+let ctx = null, master = null, timer = null, current = null;
+
+function ensureCtx() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = document.getElementById('vol').value / 100 * 0.5;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+document.getElementById('vol').addEventListener('input', e => {
+  if (master) master.gain.value = e.target.value / 100 * 0.5;
+});
+
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+
+// [midi, beats] の並び。0.5 = 8分音符
+const BAD_APPLE = {
+  bpm: 138,
+  lead: [
+    [74,.5],[77,.5],[76,.5],[74,.5],[72,.5],[74,.5],[76,.5],[77,.5],
+    [76,.5],[74,.5],[72,.5],[74,.5],[76,1],[72,.5],[69,.5],
+    [74,.5],[77,.5],[76,.5],[74,.5],[72,.5],[74,.5],[76,.5],[77,.5],
+    [79,.5],[77,.5],[76,.5],[74,.5],[76,.5],[73,.5],[74,1],
+    [77,.5],[81,.5],[79,.5],[77,.5],[76,.5],[77,.5],[79,.5],[81,.5],
+    [79,.5],[77,.5],[76,.5],[77,.5],[76,1],[72,.5],[74,.5],
+    [76,.5],[77,.5],[79,.5],[77,.5],[76,.5],[74,.5],[72,.5],[74,.5],
+    [76,1.5],[73,.5],[74,2]
+  ],
+  bassRoots: [38, 46, 41, 48, 38, 46, 48, 45] // Dm Bb F C Dm Bb C A
+};
+const UN_OWEN = {
+  bpm: 155,
+  lead: [
+    [74,.5],[77,.5],[81,.5],[86,.5],[84,.5],[81,.5],[77,.5],[74,.5],
+    [76,.5],[77,.5],[79,.5],[77,.5],[76,.5],[74,.5],[73,.5],[74,.5],
+    [74,.5],[77,.5],[81,.5],[86,.5],[84,.5],[81,.5],[79,.5],[77,.5],
+    [76,.5],[77,.5],[76,.5],[73,.5],[74,2],
+    [81,.5],[79,.5],[77,.5],[76,.5],[77,.5],[79,.5],[81,.5],[79,.5],
+    [77,.5],[76,.5],[74,.5],[76,.5],[77,1],[73,.5],[74,.5],
+    [86,.5],[84,.5],[81,.5],[77,.5],[79,.5],[81,.5],[79,.5],[77,.5],
+    [76,1],[73,1],[74,2]
+  ],
+  bassRoots: [38, 38, 38, 45, 38, 45, 38, 45] // Dm ... A ...
+};
+
+function tone(freq, t, dur, type, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.95);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur);
+}
+function noiseHit(t, dur, vol) {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = vol;
+  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000;
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t);
+}
+
+function playTrack(track, btnId) {
+  ensureCtx();
+  stopTrack();
+  const spb = 60 / track.bpm;
+  const totalBeats = track.lead.reduce((a, n) => a + n[1], 0);
+  const startAt = ctx.currentTime + 0.06;
+  let step = 0; // 8分音符グリッド
+  function scheduleLoop(loopStart) {
+    let t = 0;
+    for (const [midi, beats] of track.lead) {
+      tone(mf(midi), loopStart + t * spb, beats * spb, 'square', 0.16);
+      t += beats;
+    }
+    const barBeats = 4;
+    const bars = Math.round(totalBeats / barBeats);
+    for (let b = 0; b < bars; b++) {
+      const root = track.bassRoots[b % track.bassRoots.length];
+      for (let q = 0; q < 4; q++) {
+        const bt = loopStart + (b * barBeats + q) * spb;
+        tone(mf(root), bt, spb * 0.9, 'triangle', 0.22);
+        if (q % 2 === 0) tone(mf(root - 12), bt, spb * 0.5, 'sine', 0.30); // キック代わり
+        noiseHit(bt + spb * 0.5, 0.03, 0.05); // ハット
+      }
+    }
+  }
+  scheduleLoop(startAt);
+  const loopSec = totalBeats * spb;
+  let loopsDone = 1;
+  timer = setInterval(() => {
+    scheduleLoop(startAt + loopsDone * loopSec);
+    loopsDone++;
+  }, loopSec * 1000);
+  current = btnId;
+  const btn = document.getElementById(btnId);
+  btn.textContent = '⏹ 停止'; btn.classList.add('stop');
+}
+function stopTrack() {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (current) {
+    const b = document.getElementById(current);
+    b.textContent = '▶ 再生'; b.classList.remove('stop');
+    current = null;
+  }
+  if (ctx) { const c = ctx; ctx = null; master = null; c.close(); }
+}
+function toggle(track, btnId) {
+  if (current === btnId) stopTrack(); else playTrack(track, btnId);
+}
+document.getElementById('btnBad').addEventListener('click', () => toggle(BAD_APPLE, 'btnBad'));
+document.getElementById('btnOwen').addEventListener('click', () => toggle(UN_OWEN, 'btnOwen'));
+</script>
+</body>
+</html>
