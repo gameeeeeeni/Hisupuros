@@ -924,15 +924,15 @@
       maxOfflineRate: 0.85,
 
       // 異変解決（転生）バランス
-      calmFirstTarget: 60000,       // 「穏やか」初回（0周目）目標賽銭
-      calmLoopScale: 2.0,           // 周回ごとの目標増加倍率（2.0倍維持）
-      incidentModeTargetMult: 5.0,  // 「異変級」目標倍率（2.6 → 5.0へ引き上げ）
+      calmFirstTarget: 100000,       // 「穏やか」初回（0周目）目標賽銭
+      calmLoopScale: 2.2,           // 周回ごとの目標増加倍率（2.0倍維持）
+      incidentModeTargetMult: 6.5,  // 「異変級」目標倍率（2.6 → 5.0へ引き上げ）
       incidentModeRewardMult: 2.5,  // 「異変級」解決pt報酬倍率
 
       // 参拝客＆賑わいシステム
       visitorsPerFacilityUnit: [2, 5, 11, 20], // 各施設の1個あたり参拝客目安
       maxDisplayedVisitors: 36,              // 境内に並べる最大アイコン数
-      buzzPerVisitor: 0.004,                 // 参拝客1人あたりの賑わい倍率加算
+      buzzPerVisitor: 0.0025,                 // 参拝客1人あたりの賑わい倍率加算
 
       // 奉納フィーバーシステム
       feverChargePerTap: 6,     // 1タップあたりのフィーバーゲージ上昇量(%)
@@ -940,8 +940,8 @@
       feverIncomeMult: 1.8,     // フィーバー中の収入倍率
 
       // 全員育成シナジー＆推しLv強化
-      partySynergyPerLv: 0.03,  // 全員合計Lv1あたりの全生産倍率加算(+3%)
-      oshiMultPerLv: 0.06       // 推しLv1あたりの個別キャラ効果倍率加算(+6%)
+      partySynergyPerLv: 0.02,  // 全員合計Lv1あたりの全生産倍率加算(+3%)
+      oshiMultPerLv: 0.05       // 推しLv1あたりの個別キャラ効果倍率加算(+6%)
     };
 
     const SoundEngine = {
@@ -1083,7 +1083,7 @@
         icon: '🍄',
         desc: '怪しい商売で毎秒 +9 円',
         baseCost: 140,
-        costRate: 1.32,
+        costRate: 1.35,
         baseSps: 9,
         visitorPerUnit: BALANCE_TABLE.visitorsPerFacilityUnit[1]
       },
@@ -1093,8 +1093,8 @@
         icon: '☕',
         desc: '優雅なお茶会で毎秒 +34 円',
         baseCost: 1100,
-        costRate: 1.42,
-        baseSps: 34,
+        costRate: 1.46,
+        baseSps: 28,
         visitorPerUnit: BALANCE_TABLE.visitorsPerFacilityUnit[2]
       },
       {
@@ -1103,8 +1103,8 @@
         icon: '🌀',
         desc: '境界の通行料で毎秒 +110 円',
         baseCost: 6800,
-        costRate: 1.55,
-        baseSps: 110,
+        costRate: 1.60,
+        baseSps: 85,
         visitorPerUnit: BALANCE_TABLE.visitorsPerFacilityUnit[3]
       }
     ];
