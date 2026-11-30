@@ -83,15 +83,17 @@
   footer{text-align:center;color:var(--muted);font-size:12px;padding:32px 20px 48px;border-top:1px solid var(--line)}
   .to-top{display:inline-block;margin-bottom:14px;font-size:13px}
   .note{font-size:12px;color:var(--muted);text-align:center;margin-top:16px}
-  /* ページ内ジャンプナビ（スティッキー） */
-  .quicknav{position:sticky;top:0;z-index:50;display:flex;gap:8px;overflow-x:auto;
+  /* メニューカテゴリ切替タブ（スティッキー）。選んだカテゴリだけを表示する */
+  .menutabs{position:sticky;top:0;z-index:50;display:flex;gap:8px;overflow-x:auto;
     padding:10px 12px;background:rgba(20,16,12,.94);border-bottom:1px solid var(--line);
     scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .quicknav::-webkit-scrollbar{display:none}
-  .quicknav a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:40px;
-    padding:6px 16px;background:var(--card);border:1px solid var(--line);border-radius:999px;
-    color:var(--ink);text-decoration:none;font-size:13px;letter-spacing:.06em}
-  .quicknav a:hover,.quicknav a:active{border-color:var(--accent);color:var(--accent)}
+  .menutabs::-webkit-scrollbar{display:none}
+  .menutabs button{flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;
+    padding:6px 18px;background:var(--card);border:1px solid var(--line);border-radius:999px;
+    color:var(--ink);font-size:13.5px;letter-spacing:.06em;cursor:pointer;font-family:inherit}
+  .menutabs button:hover{border-color:var(--accent);color:var(--accent)}
+  .menutabs button.active{background:var(--accent);border-color:var(--accent);color:#241a08;font-weight:700}
+  .menu-panel[hidden]{display:none}
   .sub strong{color:var(--accent)}
   @media(max-width:560px){
     section{padding:48px 16px}
@@ -114,19 +116,16 @@
   <div class="scroll-hint">SCROLL</div>
 </header>
 
-<!-- ページ内ジャンプナビ -->
-<nav class="quicknav" aria-label="ページ内メニュー">
-  <a href="#today">本日のメニュー</a>
-  <a href="#menu">定番メニュー</a>
-  <a href="#drinks">お酒</a>
-  <a href="#limited">期間限定</a>
-  <a href="#calendar">営業日</a>
-  <a href="#access">アクセス</a>
-  <a href="#sns">SNS</a>
+<!-- メニューカテゴリ切替タブ（選んだカテゴリだけ表示。営業日・アクセス・SNSは下部に常時表示） -->
+<nav class="menutabs" role="tablist" aria-label="メニューのカテゴリ">
+  <button type="button" role="tab" data-tab="today" class="active" aria-selected="true">本日のメニュー</button>
+  <button type="button" role="tab" data-tab="menu" aria-selected="false">定番メニュー</button>
+  <button type="button" role="tab" data-tab="drinks" aria-selected="false">お酒</button>
+  <button type="button" role="tab" data-tab="limited" aria-selected="false">期間限定</button>
 </nav>
 
 <!-- 本日のメニュー（スプレッドシート連動） -->
-<section id="today">
+<section id="today" class="menu-panel" data-panel="today">
   <h2>本日のメニュー</h2>
   <p class="sub">日替わりメニューです（店内のホワイトボードと同じ内容です）</p>
   <div id="today-list"></div>
@@ -134,7 +133,7 @@
 </section>
 
 <!-- 固定メニュー -->
-<section id="menu">
+<section id="menu" class="menu-panel" data-panel="menu" hidden>
   <h2>定番メニュー</h2>
   <p class="sub">いつもあるメニューです</p>
   <!-- 定番メニューはここに直書き。2026-11-30 店内ホワイトボードの写真から反映 -->
@@ -178,7 +177,7 @@
 </section>
 
 <!-- お酒（価格は全品¥500で確定。品目は後日反映） -->
-<section id="drinks">
+<section id="drinks" class="menu-panel" data-panel="drinks" hidden>
   <h2>お酒</h2>
   <p class="sub">お酒も <strong>全品 ¥500</strong> です</p>
   <div id="drinks-list"></div>
@@ -186,7 +185,7 @@
 </section>
 
 <!-- 期間限定メニュー（スプレッドシート＋GASで更新） -->
-<section id="limited">
+<section id="limited" class="menu-panel" data-panel="limited" hidden>
   <h2>期間限定メニュー</h2>
   <p class="sub">スプレッドシートから更新できます（反映は自動）</p>
   <div id="limited-list"></div>
@@ -390,6 +389,25 @@ function drawCalendar(){
 }
 
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* メニューカテゴリ切替：選んだカテゴリのパネルだけを表示する（初期表示は「本日のメニュー」） */
+function switchMenuTab(name){
+  document.querySelectorAll(".menutabs button").forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll(".menu-panel").forEach(p => {
+    p.hidden = p.dataset.panel !== name;
+  });
+}
+document.querySelectorAll(".menutabs button").forEach(b => {
+  b.addEventListener("click", () => {
+    switchMenuTab(b.dataset.tab);
+    /* 切替後はメニュー先頭が見える位置まで戻す（タブバーのスティッキー位置） */
+    document.querySelector(".menutabs").scrollIntoView({ block: "start" });
+  });
+});
 
 document.getElementById("cal-prev").addEventListener("click", () => {
   viewMonth--; if(viewMonth < 0){ viewMonth = 11; viewYear--; } drawCalendar();
