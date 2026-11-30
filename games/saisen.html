@@ -145,6 +145,20 @@
       transform: translateY(2px);
     }
 
+    .buy-qty-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .buy-qty-btn.active {
+      background: #3b2942;
+      color: var(--border-gold);
+      border-color: var(--border-gold);
+    }
+
     /* ステータス＆お賽銭ステージ */
     .stage {
       padding: 16px 12px;
@@ -745,6 +759,12 @@
         <span class="bgm-vol-wrap">🔊<input type="range" id="bgmVol" class="bgm-vol" min="0" max="100" value="50"></span>
         <span class="bgm-mode-wrap">🎼<select id="bgmModeSelect" class="bgm-mode-select"></select></span>
         <button id="notationToggleBtn" class="mini-btn">🔢 表記: 万・億・兆</button>
+        <span class="buy-qty-wrap">🛒 まとめ買い
+          <button class="mini-btn buy-qty-btn active" data-buy-qty="1">×1</button>
+          <button class="mini-btn buy-qty-btn" data-buy-qty="10">×10</button>
+          <button class="mini-btn buy-qty-btn" data-buy-qty="100">×100</button>
+          <button class="mini-btn buy-qty-btn" data-buy-qty="max">MAX</button>
+        </span>
         <button id="saveNowBtn" class="mini-btn">💾 手動セーブ</button>
         <button id="resetAllBtn" class="mini-btn">🗑️ 全データ初期化</button>
       </div>
@@ -1501,6 +1521,49 @@
       return def.baseCost + lv * def.costStep;
     }
 
+    // ===========================
+    // まとめ買い（購入個数切替：×1 / ×10 / ×100 / MAX）
+    // ===========================
+    const BUY_QTY_KEY = 'toho_saisen_buy_qty';
+    const BUY_QTY_HARD_CAP = 100000;
+    let buyQtyMode = (() => {
+      try {
+        const v = localStorage.getItem(BUY_QTY_KEY);
+        return (v === '10' || v === '100' || v === 'max') ? v : '1';
+      } catch (e) { return '1'; }
+    })();
+
+    function getBuyQtyWant() {
+      return buyQtyMode === 'max' ? BUY_QTY_HARD_CAP : parseInt(buyQtyMode, 10);
+    }
+
+    // 開始レベル start から最大 want 個まで、単品価格（既存の価格関数）を1個ずつ積み上げ、
+    // 所持金 money の範囲で買える個数と合計価格を返す。
+    // 単品価格は個ごとに floor されるため、閉形式の等比数列の和ではなく積み上げで計算し、
+    // 従来の1個買いを繰り返した場合と完全一致させる（線形価格のスペルでも同じ仕組みで正確）。
+    function calcBulkPurchase(costFn, def, start, want, money) {
+      let total = 0;
+      let n = 0;
+      const limit = Math.min(want, BUY_QTY_HARD_CAP);
+      while (n < limit) {
+        const c = costFn(def, start + n);
+        if (total + c > money) break;
+        total += c;
+        n++;
+      }
+      return { count: n, total: total };
+    }
+
+    function calcBulkFor(costFn, def, start, money) {
+      return calcBulkPurchase(costFn, def, start, getBuyQtyWant(), money);
+    }
+
+    function updateBuyQtyButtons() {
+      document.querySelectorAll('.buy-qty-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-buy-qty') === buyQtyMode);
+      });
+    }
+
     function getOshiPowerMult(oshiLv) {
       return 1 + (oshiLv || 0) * BALANCE_TABLE.oshiMultPerLv;
     }
@@ -1763,8 +1826,8 @@
       // 施設リスト
       document.getElementById('facilityList').innerHTML = FACILITY_DEFS.map(f => {
         const count = gameState.facilities[f.id] || 0;
-        const cost = getFacilityCost(f, count);
-        const canAfford = gameState.saisen >= cost;
+        const bulk = calcBulkFor(getFacilityCost, f, count, gameState.saisen);
+        const canAfford = bulk.count > 0;
         return `
           <div class="card-row ${canAfford ? 'affordable' : ''}">
             <div class="item-icon">${f.icon}</div>
@@ -1777,7 +1840,7 @@
               <div class="item-desc">${f.desc}</div>
             </div>
             <button class="action-btn" ${canAfford ? '' : 'disabled'} onclick="buyFacility('${f.id}')">
-              ${fmt(cost)} 円
+              購入 ×${bulk.count}（合計${fmt(bulk.total)} 円）
             </button>
           </div>
         `;
@@ -1786,8 +1849,8 @@
       // クリック強化リスト
       document.getElementById('upgradeList').innerHTML = UPGRADE_DEFS.map(u => {
         const lv = gameState.upgrades[u.id] || 0;
-        const cost = getUpgradeCost(u, lv);
-        const canAfford = gameState.saisen >= cost;
+        const bulk = calcBulkFor(getUpgradeCost, u, lv, gameState.saisen);
+        const canAfford = bulk.count > 0;
         return `
           <div class="card-row ${canAfford ? 'affordable' : ''}">
             <div class="item-icon">${u.icon}</div>
@@ -1799,7 +1862,7 @@
               <div class="item-desc">${u.desc}</div>
             </div>
             <button class="action-btn" ${canAfford ? '' : 'disabled'} onclick="buyUpgrade('${u.id}')">
-              ${fmt(cost)} 円
+              購入 ×${bulk.count}（合計${fmt(bulk.total)} 円）
             </button>
           </div>
         `;
@@ -1808,9 +1871,9 @@
       // 仲間キャラ・お手伝い＆推し育成リスト
       document.getElementById('charaList').innerHTML = CHARA_DEFS.map(c => {
         const st = gameState.charas[c.id] || { unlocked: false, oshiLv: 0 };
-        const oshiCost = getOshiCost(c, st.oshiLv);
+        const oshiBulk = calcBulkFor(getOshiCost, c, st.oshiLv || 0, gameState.saisen);
         const canUnlock = !st.unlocked && gameState.saisen >= c.unlockCost;
-        const canOshi = st.unlocked && gameState.saisen >= oshiCost;
+        const canOshi = st.unlocked && oshiBulk.count > 0;
         const quote = c.quotes[(st.oshiLv || 0) % c.quotes.length];
         const oshiMult = getOshiPowerMult(st.oshiLv);
 
@@ -1831,7 +1894,7 @@
               ${!st.unlocked
                 ? `<button class="action-btn" ${canUnlock ? '' : 'disabled'} onclick="unlockChara('${c.id}')">加入 ${fmt(c.unlockCost)}円</button>`
                 : `
-                  <button class="action-btn" ${canOshi ? '' : 'disabled'} onclick="levelUpOshi('${c.id}')">推し強化 ${fmt(oshiCost)}円</button>
+                  <button class="action-btn" ${canOshi ? '' : 'disabled'} onclick="levelUpOshi('${c.id}')">推し強化 ×${oshiBulk.count}（合計${fmt(oshiBulk.total)}円）</button>
                   <button class="action-btn sub-btn" onclick="selectSpeaker('${c.id}')">セリフ担当にする</button>
                 `
               }
@@ -1843,8 +1906,8 @@
       // スペルカードリスト
       document.getElementById('spellList').innerHTML = SPELL_DEFS.map(sp => {
         const lv = gameState.spells[sp.id] || 0;
-        const cost = getSpellCost(sp, lv);
-        const canBuy = gameState.incidentPt >= cost;
+        const bulk = calcBulkFor(getSpellCost, sp, lv, gameState.incidentPt);
+        const canBuy = bulk.count > 0;
         return `
           <div class="card-row ${canBuy ? 'affordable' : ''}">
             <div class="item-icon">${sp.icon}</div>
@@ -1856,7 +1919,7 @@
               <div class="item-desc">${sp.desc}</div>
             </div>
             <button class="action-btn" ${canBuy ? '' : 'disabled'} onclick="buySpell('${sp.id}')">
-              ${cost} 解決pt
+              購入 ×${bulk.count}（合計${bulk.total} 解決pt）
             </button>
           </div>
         `;
@@ -1935,11 +1998,11 @@
       const def = FACILITY_DEFS.find(f => f.id === id);
       if (!def) return;
       const count = gameState.facilities[id] || 0;
-      const cost = getFacilityCost(def, count);
-      if (gameState.saisen < cost) return;
+      const bulk = calcBulkFor(getFacilityCost, def, count, gameState.saisen);
+      if (bulk.count <= 0) return;
 
-      gameState.saisen -= cost;
-      gameState.facilities[id] = count + 1;
+      gameState.saisen -= bulk.total;
+      gameState.facilities[id] = count + bulk.count;
       SoundEngine.playBuy();
       renderAllUI();
     };
@@ -1948,11 +2011,11 @@
       const def = UPGRADE_DEFS.find(u => u.id === id);
       if (!def) return;
       const lv = gameState.upgrades[id] || 0;
-      const cost = getUpgradeCost(def, lv);
-      if (gameState.saisen < cost) return;
+      const bulk = calcBulkFor(getUpgradeCost, def, lv, gameState.saisen);
+      if (bulk.count <= 0) return;
 
-      gameState.saisen -= cost;
-      gameState.upgrades[id] = lv + 1;
+      gameState.saisen -= bulk.total;
+      gameState.upgrades[id] = lv + bulk.count;
       SoundEngine.playBuy();
       renderAllUI();
     };
@@ -1976,11 +2039,11 @@
       if (!def) return;
       const st = gameState.charas[id];
       if (!st || !st.unlocked) return;
-      const cost = getOshiCost(def, st.oshiLv || 0);
-      if (gameState.saisen < cost) return;
+      const bulk = calcBulkFor(getOshiCost, def, st.oshiLv || 0, gameState.saisen);
+      if (bulk.count <= 0) return;
 
-      gameState.saisen -= cost;
-      st.oshiLv = (st.oshiLv || 0) + 1;
+      gameState.saisen -= bulk.total;
+      st.oshiLv = (st.oshiLv || 0) + bulk.count;
       gameState.selectedSpeakerId = id;
       SoundEngine.playBuy();
       renderAllUI();
@@ -1998,11 +2061,11 @@
       const def = SPELL_DEFS.find(s => s.id === id);
       if (!def) return;
       const lv = gameState.spells[id] || 0;
-      const cost = getSpellCost(def, lv);
-      if (gameState.incidentPt < cost) return;
+      const bulk = calcBulkFor(getSpellCost, def, lv, gameState.incidentPt);
+      if (bulk.count <= 0) return;
 
-      gameState.incidentPt -= cost;
-      gameState.spells[id] = lv + 1;
+      gameState.incidentPt -= bulk.total;
+      gameState.spells[id] = lv + bulk.count;
       SoundEngine.playBuy();
       saveGame(true);
       renderAllUI();
@@ -2084,6 +2147,17 @@
       saveGame();
       renderAllUI();
     });
+
+    document.querySelectorAll('.buy-qty-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        buyQtyMode = btn.getAttribute('data-buy-qty') || '1';
+        try { localStorage.setItem(BUY_QTY_KEY, buyQtyMode); } catch (e) {}
+        SoundEngine.playCoin();
+        updateBuyQtyButtons();
+        renderAllUI();
+      });
+    });
+    updateBuyQtyButtons();
 
     document.getElementById('saveNowBtn').addEventListener('click', () => {
       saveGame(true);
