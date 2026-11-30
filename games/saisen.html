@@ -699,6 +699,17 @@
     .save-toast.show {
       opacity: 1;
     }
+  
+    .bgm-vol-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.72rem;
+    }
+    .bgm-vol {
+      width: 70px;
+      vertical-align: middle;
+    }
   </style>
 </head>
 <body>
@@ -714,6 +725,8 @@
       </div>
       <div class="top-controls">
         <button id="soundToggleBtn" class="mini-btn">🔊 効果音: ON</button>
+        <button id="bgmToggleBtn" class="mini-btn">🎵 BGM: ON</button>
+        <span class="bgm-vol-wrap">🔊<input type="range" id="bgmVol" class="bgm-vol" min="0" max="100" value="50"></span>
         <button id="notationToggleBtn" class="mini-btn">🔢 表記: 万・億・兆</button>
         <button id="saveNowBtn" class="mini-btn">💾 手動セーブ</button>
         <button id="resetAllBtn" class="mini-btn">🗑️ 全データ初期化</button>
@@ -2126,6 +2139,175 @@
     setInterval(() => {
       saveGame(true);
     }, 10000);
+  </script>
+<script>
+    // =========================================================
+    // BGMモジュール（独立追加）：チップチューン編曲2曲ループ再生
+    // 試作v2（games/bgm-trial.html・社長承認済み）から楽曲データと
+    // 再生ロジックを移植。ゲーム本体の状態・セーブには一切触れない。
+    // 再生順：Bad Apple!!（2ループ）→ U.N.オーエン（2ループ）→ 繰り返し
+    // 自動再生対策：設定ONのとき、最初のクリック/タップで開始する。
+    // =========================================================
+    (function () {
+      'use strict';
+      var BGM_TRACKS = [
+        {
+  bpm: 138,
+  lead: [
+    [75,0.5],[77,0.5],[78,0.5],[80,0.5],[82,1],[75,0.5],[85,0.5],[82,1],
+    [75,1],[82,0.5],[80,0.5],[78,0.5],[77,0.5],[75,0.5],[77,0.5],[78,0.5],
+    [80,0.5],[82,1],[80,0.5],[78,0.5],[77,0.5],[70,0.5],[77,0.5],[78,0.5],
+    [77,0.5],[75,0.5],[74,0.5],[77,0.5],[75,0.5],[77,0.5],[78,0.5],[80,0.5],
+    [82,1],[80,0.5],[85,0.5],[87,1],[87,1],[89,1],[90,1],[87,0.5],
+    [89,0.5],[90,0.5],[92,0.5],[94,1],[92,0.5],[90,0.5],[92,1],[89,1],
+    [90,1],[92,1]
+  ],
+  bassRoots: [39, 39, 35, 44, 39, 39, 35, 44] // Ebm系
+},
+        {
+  bpm: 155,
+  lead: [
+    [77,0.5],[0,0.5],[73,0.5],[0,0.5],[76,0.5],[0,0.5],[72,0.5],[0,0.5],
+    [79,0.5],[0,0.5],[76,0.5],[0,0.5],[75,0.5],[0,0.5],[78,0.5],[0,0.5],
+    [77,0.5],[85,0.25],[0,0.25],[73,0.5],[85,0.25],[0,0.25],[76,0.5],[84,0.25],
+    [0,0.25],[72,0.5],[84,0.25],[0,0.25],[79,0.5],[88,0.25],[0,0.25],[76,0.5],
+    [88,0.25],[0,0.25],[75,0.5],[87,0.25],[0,0.75],[87,0.25],[0,0.25],[77,0.5],
+    [85,0.25],[0,0.25],[73,0.5],[85,0.25],[0,0.25],[76,0.5],[84,0.25],[0,0.25],
+    [72,0.5],[84,0.25],[0,0.25],[79,0.5],[88,0.25],[0,0.25],[76,0.5],[88,0.25],
+    [0,0.25],[75,0.5],[87,0.25],[0,0.25],[78,0.5],[87,0.25],[0,0.25],[77,0.5],
+    [85,0.25],[0,0.25],[73,0.5],[85,0.25],[0,0.25],[76,0.5],[84,0.25],[0,0.25],
+    [72,0.5],[84,0.25],[0,0.25],[91,0.5],[88,0.25],[0,0.25],[88,0.5],[88,0.25],
+    [0,0.25],[87,0.5],[87,1],[87,0.5],[82,0.5],[0,0.5],[89,0.5],[0,0.5],
+    [84,0.5],[0,0.5],[89,0.5],[0,0.5],[85,0.5],[0,0.5],[87,0.5],[89,0.5],
+    [87,0.5],[0,0.5],[91,0.5],[0,0.5],[94,0.5],[89,0.5],[96,0.5],[97,0.25],
+    [0,0.25],[96,0.5],[97,0.25],[96,0.25],[94,0.5],[92,0.25],[0,0.25],[89,0.5],
+    [92,0.25],[0,0.25],[87,0.5],[89,0.25],[0,0.25],[85,2],[82,0.5],[0,0.5],
+    [89,0.5],[0,0.5],[84,0.5],[0,0.5],[89,0.5],[0,0.5],[85,0.5],[0,0.5],
+    [87,0.5],[89,0.5],[87,0.5],[0,0.5],[91,0.5],[0,0.5],[94,0.5],[89,0.5],
+    [96,0.5],[97,0.25],[0,0.25],[96,0.5],[97,0.25],[96,0.25],[94,0.5],[92,0.25],
+    [0,0.25],[94,4]
+  ],
+  bassRoots: [34, 36, 34, 36, 34, 36, 34, 36, 42, 46, 42, 46, 42, 46, 42, 46] // Bbm系
+}
+      ];
+      var BGM_LOOPS_PER_TRACK = 2;
+      var BGM_ON_KEY = 'toho_saisen_bgm_on';
+      var BGM_VOL_KEY = 'toho_saisen_bgm_vol';
+
+      var bgmOn = localStorage.getItem(BGM_ON_KEY) !== '0';
+      var bgmVol = parseInt(localStorage.getItem(BGM_VOL_KEY), 10);
+      if (isNaN(bgmVol)) bgmVol = 50;
+
+      var bgmCtx = null, bgmMaster = null, bgmTimer = null;
+      var bgmPlaying = false, bgmTrackIdx = 0, bgmLoopsInTrack = 0, bgmNextStart = 0;
+
+      var bgmBtn = document.getElementById('bgmToggleBtn');
+      var bgmVolInput = document.getElementById('bgmVol');
+      function bgmUpdateBtn() {
+        if (bgmBtn) bgmBtn.textContent = bgmOn ? '🎵 BGM: ON' : '🎵 BGM: OFF';
+      }
+      if (bgmVolInput) bgmVolInput.value = bgmVol;
+      bgmUpdateBtn();
+
+      var bgmMf = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+
+      function bgmEnsureCtx() {
+        if (!bgmCtx) {
+          bgmCtx = new (window.AudioContext || window.webkitAudioContext)();
+          bgmMaster = bgmCtx.createGain();
+          bgmMaster.gain.value = bgmVol / 100 * 0.5;
+          bgmMaster.connect(bgmCtx.destination);
+        }
+        if (bgmCtx.state === 'suspended') bgmCtx.resume();
+      }
+      function bgmTone(freq, t, dur, type, vol) {
+        var o = bgmCtx.createOscillator(), g = bgmCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.95);
+        o.connect(g); g.connect(bgmMaster);
+        o.start(t); o.stop(t + dur);
+      }
+      function bgmNoiseHit(t, dur, vol) {
+        var len = Math.max(1, Math.floor(bgmCtx.sampleRate * dur));
+        var buf = bgmCtx.createBuffer(1, len, bgmCtx.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = bgmCtx.createBufferSource(); src.buffer = buf;
+        var g = bgmCtx.createGain(); g.gain.value = vol;
+        var f = bgmCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000;
+        src.connect(f); f.connect(g); g.connect(bgmMaster);
+        src.start(t);
+      }
+      function bgmScheduleLoop(track, loopStart) {
+        var spb = 60 / track.bpm;
+        var t = 0, i, b, q;
+        for (i = 0; i < track.lead.length; i++) {
+          if (track.lead[i][0] > 0) bgmTone(bgmMf(track.lead[i][0]), loopStart + t * spb, track.lead[i][1] * spb, 'square', 0.16);
+          t += track.lead[i][1];
+        }
+        var bars = Math.round(t / 4);
+        for (b = 0; b < bars; b++) {
+          var root = track.bassRoots[b % track.bassRoots.length];
+          for (q = 0; q < 4; q++) {
+            var bt = loopStart + (b * 4 + q) * spb;
+            bgmTone(bgmMf(root), bt, spb * 0.9, 'triangle', 0.22);
+            if (q % 2 === 0) bgmTone(bgmMf(root - 12), bt, spb * 0.5, 'sine', 0.30);
+            bgmNoiseHit(bt + spb * 0.5, 0.03, 0.05);
+          }
+        }
+        return t * spb;
+      }
+      function bgmScheduleNext() {
+        if (!bgmPlaying) return;
+        var loopSec = bgmScheduleLoop(BGM_TRACKS[bgmTrackIdx], bgmNextStart);
+        bgmNextStart += loopSec;
+        bgmLoopsInTrack++;
+        if (bgmLoopsInTrack >= BGM_LOOPS_PER_TRACK) {
+          bgmTrackIdx = (bgmTrackIdx + 1) % BGM_TRACKS.length;
+          bgmLoopsInTrack = 0;
+        }
+        var delay = Math.max(30, (bgmNextStart - bgmCtx.currentTime - 0.2) * 1000);
+        bgmTimer = setTimeout(bgmScheduleNext, delay);
+      }
+      function bgmStart() {
+        if (bgmPlaying || !bgmOn) return;
+        bgmEnsureCtx();
+        bgmPlaying = true;
+        bgmTrackIdx = 0; bgmLoopsInTrack = 0;
+        bgmNextStart = bgmCtx.currentTime + 0.08;
+        bgmScheduleNext();
+      }
+      function bgmStop() {
+        bgmPlaying = false;
+        if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+        if (bgmCtx) { var c = bgmCtx; bgmCtx = null; bgmMaster = null; c.close(); }
+      }
+
+      if (bgmBtn) bgmBtn.addEventListener('click', function () {
+        bgmOn = !bgmOn;
+        try { localStorage.setItem(BGM_ON_KEY, bgmOn ? '1' : '0'); } catch (e) {}
+        if (bgmOn) bgmStart(); else bgmStop();
+        bgmUpdateBtn();
+      });
+      if (bgmVolInput) bgmVolInput.addEventListener('input', function () {
+        bgmVol = parseInt(bgmVolInput.value, 10);
+        try { localStorage.setItem(BGM_VOL_KEY, String(bgmVol)); } catch (e) {}
+        if (bgmMaster) bgmMaster.gain.value = bgmVol / 100 * 0.5;
+      });
+
+      // 自動再生ポリシー対策：最初の操作で開始（BGMボタン/音量は除外）
+      function bgmKick(e) {
+        if (e && e.target && (e.target.id === 'bgmToggleBtn' || e.target.id === 'bgmVol')) return;
+        document.removeEventListener('pointerdown', bgmKick);
+        document.removeEventListener('keydown', bgmKick);
+        bgmStart();
+      }
+      if (bgmOn) {
+        document.addEventListener('pointerdown', bgmKick);
+        document.addEventListener('keydown', bgmKick);
+      }
+    })();
   </script>
 </body>
 </html>
