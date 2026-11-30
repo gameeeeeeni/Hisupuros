@@ -985,7 +985,8 @@
       buzzPerVisitor: 0.0025,                 // 参拝客1人あたりの賑わい倍率加算
 
       // 奉納フィーバーシステム
-      feverChargePerTap: 6,     // 1タップあたりのフィーバーゲージ上昇量(%)
+      feverChargePerTap: 2,     // 1タップあたりのフィーバーゲージ上昇量(%)（素の状態で満タンまで約50タップ）
+      feverChargePerTapMax: 2.5, // 1タップあたりのフィーバー蓄積上限(%)（強化を積んでも満タンまで最低約40タップ）
       feverDurationSec: 15,     // フィーバー継続時間(秒)
       feverIncomeMult: 1.8,     // フィーバー中の収入倍率
 
@@ -1178,21 +1179,21 @@
         id: 'gohei_polish',
         name: 'お祓い棒の磨き上げ',
         icon: '🪄',
-        desc: 'タップ獲得量 +2 円 ＆ フィーバー蓄積+1%',
+        desc: 'タップ獲得量 +2 円 ＆ フィーバー蓄積+0.1%',
         baseCost: 25,
         costRate: 1.48,
         power: 2,
-        feverBonus: 1
+        feverBonus: 0.1
       },
       {
         id: 'reimu_spirit',
         name: '巫女の気合注入',
         icon: '🎀',
-        desc: 'タップ獲得量 +10 円 ＆ フィーバー蓄積+2%',
+        desc: 'タップ獲得量 +10 円 ＆ フィーバー蓄積+0.2%',
         baseCost: 240,
         costRate: 1.58,
         power: 10,
-        feverBonus: 2
+        feverBonus: 0.2
       }
     ];
 
@@ -1555,7 +1556,20 @@
     }
 
     function calcBulkFor(costFn, def, start, money) {
-      return calcBulkPurchase(costFn, def, start, getBuyQtyWant(), money);
+      const want = getBuyQtyWant();
+      if (buyQtyMode === 'max') {
+        // MAX：所持金で買える最大個数（従来どおり）
+        const r = calcBulkPurchase(costFn, def, start, want, money);
+        return { count: r.count, total: r.total, showCount: r.count };
+      }
+      // 固定個数（×1 / ×10 / ×100）：端数買い不可。
+      // ちょうど want 個分の合計価格を払える時だけ購入可（払えなければ0個も買えない）。
+      // total には want 個分の合計をそのまま返し、買えない時もボタンに必要額を表示する。
+      // showCount はボタン表記用の個数（固定モードでは常に want）。
+      let total = 0;
+      for (let n = 0; n < want; n++) total += costFn(def, start + n);
+      const ok = total <= money;
+      return { count: ok ? want : 0, total: total, showCount: want };
     }
 
     function updateBuyQtyButtons() {
@@ -1840,7 +1854,7 @@
               <div class="item-desc">${f.desc}</div>
             </div>
             <button class="action-btn" ${canAfford ? '' : 'disabled'} onclick="buyFacility('${f.id}')">
-              購入 ×${bulk.count}（合計${fmt(bulk.total)} 円）
+              購入 ×${bulk.showCount}（合計${fmt(bulk.total)} 円）
             </button>
           </div>
         `;
@@ -1862,7 +1876,7 @@
               <div class="item-desc">${u.desc}</div>
             </div>
             <button class="action-btn" ${canAfford ? '' : 'disabled'} onclick="buyUpgrade('${u.id}')">
-              購入 ×${bulk.count}（合計${fmt(bulk.total)} 円）
+              購入 ×${bulk.showCount}（合計${fmt(bulk.total)} 円）
             </button>
           </div>
         `;
@@ -1894,7 +1908,7 @@
               ${!st.unlocked
                 ? `<button class="action-btn" ${canUnlock ? '' : 'disabled'} onclick="unlockChara('${c.id}')">加入 ${fmt(c.unlockCost)}円</button>`
                 : `
-                  <button class="action-btn" ${canOshi ? '' : 'disabled'} onclick="levelUpOshi('${c.id}')">推し強化 ×${oshiBulk.count}（合計${fmt(oshiBulk.total)}円）</button>
+                  <button class="action-btn" ${canOshi ? '' : 'disabled'} onclick="levelUpOshi('${c.id}')">推し強化 ×${oshiBulk.showCount}（合計${fmt(oshiBulk.total)}円）</button>
                   <button class="action-btn sub-btn" onclick="selectSpeaker('${c.id}')">セリフ担当にする</button>
                 `
               }
@@ -1919,7 +1933,7 @@
               <div class="item-desc">${sp.desc}</div>
             </div>
             <button class="action-btn" ${canBuy ? '' : 'disabled'} onclick="buySpell('${sp.id}')">
-              購入 ×${bulk.count}（合計${bulk.total} 解決pt）
+              購入 ×${bulk.showCount}（合計${bulk.total} 解決pt）
             </button>
           </div>
         `;
@@ -2123,6 +2137,7 @@
       UPGRADE_DEFS.forEach(u => {
         tapFever += (gameState.upgrades[u.id] || 0) * (u.feverBonus || 0);
       });
+      tapFever = Math.min(tapFever, BALANCE_TABLE.feverChargePerTapMax);
       addFeverCharge(tapFever);
 
       SoundEngine.playCoin();
