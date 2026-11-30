@@ -867,43 +867,264 @@
     @media (prefers-reduced-motion: reduce) {
       .visitor-sprite, .rope-deco, .banner-sprite-box { animation: none; }
     }
+
+    /* ==== デザイン刷新フェーズ2（2026-12-01）：1画面レイアウト＋設定タブ集約＋演出強化 ==== */
+    html, body { height: 100%; }
+    body {
+      min-height: 0;
+      height: 100dvh;
+      overflow: hidden;
+      padding: 0;
+      display: block;
+    }
+    .app {
+      height: 100dvh;
+      max-width: 600px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    /* HUD（常時表示） */
+    .hud { flex: 0 0 auto; padding: 8px 10px; position: relative; }
+    .hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px 10px;
+    }
+    .hud .header-meta { margin-top: 0; font-size: 0.68rem; gap: 5px; }
+    .score-block { margin-top: 2px; }
+    .hud .score-value { font-size: clamp(1.45rem, 6.2vw, 1.95rem); }
+    .hud .sub-stats { margin-bottom: 4px; font-size: 0.74rem; }
+    .hud .extra-stats { margin-bottom: 6px; font-size: 0.7rem; gap: 7px; padding: 4px 6px; }
+    .hud-gauges { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+    .hud-gauges .gauge-header { font-size: 0.72rem; }
+    .hud-gauges .progress-track { height: 10px; margin-top: 2px; }
+    .hud-gauges .incident-action-row { margin-top: 3px; font-size: 0.72rem; }
+    .hud-gauges .incident-btn { padding: 5px 10px; font-size: 0.74rem; }
+
+    /* フィーバーゲージの「熱」表現（--heat はJSが0..1で設定） */
+    .progress-fill-fever {
+      box-shadow: 0 0 calc(var(--heat, 0) * 9px) rgba(255, 159, 67, calc(var(--heat, 0) * 0.85));
+    }
+    body.fever-active .progress-fill-fever { box-shadow: 0 0 12px rgba(255, 190, 60, 0.95); }
+
+    /* ステージ（コンパクト化） */
+    .stage { flex: 0 0 auto; padding: 9px 10px; }
+    .stage .visitors-strip { padding: 4px 8px; margin-bottom: 7px; font-size: 0.7rem; }
+    .stage .visitors-icons { min-height: 20px; font-size: 0.88rem; }
+    .stage .chara-banner { padding: 6px 8px; margin-bottom: 6px; font-size: 0.73rem; }
+    .stage .banner-sprite-box { width: 38px; height: 38px; }
+    .rope-deco { animation-duration: var(--rope-dur, 3.2s); font-size: 1rem; margin-bottom: 2px; }
+    .saisen-box { width: 136px; height: 96px; }
+    .saisen-slats { width: 106px; height: 17px; margin-bottom: 7px; }
+    .saisen-slats span { height: 11px; }
+    .saisen-plate { font-size: 0.95rem; padding: 3px 13px; }
+    .saisen-wrapper { margin: 2px 0 3px; }
+    .tap-hint { font-size: 0.68rem; margin-top: 2px; }
+
+    /* ステージ上の仲間キャラ */
+    .stage-charas {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 8px;
+      min-height: 42px;
+      margin-bottom: 2px;
+    }
+    .stage-chara {
+      width: 40px;
+      height: 40px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 2px solid #4e3c54;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      font-family: inherit;
+      animation: spriteBob 2.4s ease-in-out infinite alternate;
+    }
+    .stage-chara.selected {
+      border-color: var(--border-gold);
+      box-shadow: 0 0 8px rgba(230, 180, 34, 0.55);
+    }
+
+    /* パネル領域（内部だけスクロール） */
+    .panel-area { flex: 1 1 auto; min-height: 0; display: flex; }
+    .tab-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px;
+    }
+
+    /* 下部タブバー */
+    .tabs.tabbar { flex: 0 0 auto; }
+    .tabbar .tab-btn { padding: 11px 4px; font-size: 0.76rem; }
+    .save-toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
+
+    /* 設定タブの行レイアウト */
+    .setting-ctl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .setting-ctl-row:first-child { margin-top: 0; }
+    .setting-ctl-label { font-size: 0.74rem; color: var(--text-muted); min-width: 5.4em; }
+    .version-box { font-size: 0.7rem; color: var(--text-muted); line-height: 1.6; }
+    .footer-note {
+      font-size: 0.68rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px 4px 2px;
+    }
+
+    /* 賽銭数字のバウンド＆桁繰り上がりバースト */
+    @keyframes scoreBump {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.07); }
+      100% { transform: scale(1); }
+    }
+    .score-value.bump { animation: scoreBump 0.22s ease-out; }
+    @keyframes scoreBurst {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.22); filter: brightness(1.8); }
+      100% { transform: scale(1); }
+    }
+    .score-value.burst { animation: scoreBurst 0.5s ease-out; }
+
+    /* フローティングテキストのバリエーション（フィーバー／大額） */
+    .float-text.fever {
+      color: #ffd21f;
+      font-size: 1.22rem;
+      text-shadow: 2px 2px 0 #9e1b1b, 0 0 10px rgba(255, 190, 40, 0.9);
+      animation: floatUpFever 0.85s ease-out forwards;
+    }
+    @keyframes floatUpFever {
+      0% { opacity: 1; transform: translate(0, 0) scale(1.15); }
+      55% { opacity: 1; transform: translate(10px, -40px) scale(1.25); }
+      100% { opacity: 0; transform: translate(-6px, -64px) scale(1.3); }
+    }
+    .float-text.big { font-size: 1.18rem; }
+
+    /* 「今買える」ボタンのパルス＆購入直後のフラッシュ */
+    .card-row.affordable .action-btn:not(:disabled) { animation: affordPulse 1.8s ease-in-out infinite; }
+    @keyframes affordPulse {
+      0%, 100% { box-shadow: 0 3px 0 #5e1112, 0 0 0 rgba(255, 217, 77, 0); }
+      50% { box-shadow: 0 3px 0 #5e1112, 0 0 11px rgba(255, 217, 77, 0.6); }
+    }
+    @keyframes buyFlash {
+      0% { background: #7a5c14; }
+      100% { background: var(--btn-bg); }
+    }
+    .card-row.just-bought { animation: buyFlash 0.55s ease-out; }
+
+    /* 参拝客：横移動ドリフト＋入場フェード（フェーズ1の visitorBob を置換） */
+    .visitor-sprite { animation: visitorWalk 1.9s ease-in-out infinite; }
+    @keyframes visitorWalk {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(2px, -3px); }
+      50% { transform: translate(4px, 0); }
+      75% { transform: translate(2px, -3.5px); }
+      100% { transform: translate(0, 0); }
+    }
+    .visitor-sprite.visitor-enter { animation: visitorEnter 0.45s ease-out, visitorWalk 1.9s ease-in-out infinite; }
+    @keyframes visitorEnter {
+      from { opacity: 0; transform: translateX(16px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* フィーバー発動時の解放フラッシュ */
+    .stage.fever-flash::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 42%, rgba(255, 214, 90, 0.5) 0%, rgba(255, 159, 67, 0.18) 45%, transparent 72%);
+      animation: feverFlashAnim 0.6s ease-out forwards;
+      pointer-events: none;
+      z-index: 15;
+    }
+    @keyframes feverFlashAnim {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    /* フィーバー時：暗いベースを残し、周囲に暖色グロー（フェーズ1の明るい背景を上書き） */
+    body.fever-active {
+      background-image:
+        radial-gradient(circle at 50% 25%, rgba(255, 159, 67, 0.13) 0%, transparent 50%),
+        radial-gradient(circle at 20% 80%, rgba(217, 56, 58, 0.10) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(230, 180, 34, 0.11) 0%, transparent 45%);
+    }
+    body.fever-active .stage {
+      box-shadow:
+        0 0 0 4px var(--bg-dark),
+        0 0 0 6px var(--border-gold),
+        inset 0 0 20px rgba(255, 159, 67, 0.22),
+        inset 0 0 46px rgba(255, 120, 40, 0.20);
+      background-image:
+        radial-gradient(circle, rgba(255, 220, 150, 0.5) 1.2px, transparent 1.8px),
+        radial-gradient(circle, rgba(255, 190, 120, 0.32) 1px, transparent 1.6px),
+        linear-gradient(180deg, rgba(120, 54, 34, 0.34) 0%, rgba(35, 27, 38, 0) 38%),
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 16px, rgba(255, 255, 255, 0.03) 16px 17px, transparent 17px 34px),
+        linear-gradient(0deg, rgba(24, 14, 20, 0.55), rgba(24, 14, 20, 0));
+    }
+    body.fever-active .score-value {
+      text-shadow: 2px 2px 0 #000, 0 0 22px rgba(255, 190, 60, 0.85);
+    }
+
+    /* 低い画面向けの圧縮 */
+    @media (max-height: 720px) {
+      .app { gap: 6px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+      .hud { padding: 6px 8px; }
+      .hud .score-value { font-size: clamp(1.25rem, 5.6vw, 1.6rem); }
+      .stage { padding: 7px 8px; }
+      .saisen-box { width: 118px; height: 82px; }
+      .saisen-slats { width: 92px; }
+      .stage .banner-sprite-box { width: 32px; height: 32px; }
+      .stage-charas { min-height: 34px; }
+      .stage-chara { width: 34px; height: 34px; }
+      .tabbar .tab-btn { padding: 8px 4px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .score-value.bump, .score-value.burst, .card-row.just-bought,
+      .stage-chara, .visitor-sprite.visitor-enter { animation: none; }
+      .card-row.affordable .action-btn:not(:disabled) { animation: none; }
+    }
   </style>
 </head>
 <body>
 
-  <div class="container">
-    <header class="pixel-box">
-      <h1>⛩️ 博麗お賽銭クリッカー v2 ⛩️</h1>
-      <div class="header-meta">
-        <span>難易度: <span id="modeBadge" class="badge-mode">穏やか</span></span>
-        <span id="feverBadge" class="badge-fever">🔥 奉納フィーバー中！</span>
-        <span>異変解決: <strong id="incidentCountDisplay">0</strong> 回</span>
-        <span>解決pt: <strong id="incidentPtDisplay">0</strong></span>
+  <div class="app">
+    <header class="pixel-box hud" id="hudArea">
+      <div class="hud-top">
+        <h1>⛩️ 博麗お賽銭クリッカー v2 ⛩️</h1>
+        <div class="header-meta">
+          <span>難易度: <span id="modeBadge" class="badge-mode">穏やか</span></span>
+          <span id="feverBadge" class="badge-fever">🔥 奉納フィーバー中！</span>
+          <span>異変解決: <strong id="incidentCountDisplay">0</strong> 回</span>
+          <span>解決pt: <strong id="incidentPtDisplay">0</strong></span>
+        </div>
       </div>
-      <div class="top-controls">
-        <button id="soundToggleBtn" class="mini-btn">🔊 効果音: ON</button>
-        <span class="bgm-vol-wrap">🔊<input type="range" id="seVol" class="bgm-vol" min="0" max="100" value="100"></span>
-        <button id="bgmToggleBtn" class="mini-btn">🎵 BGM: ON</button>
-        <span class="bgm-vol-wrap">🔊<input type="range" id="bgmVol" class="bgm-vol" min="0" max="100" value="50"></span>
-        <span class="bgm-mode-wrap">🎼<select id="bgmModeSelect" class="bgm-mode-select"></select></span>
-        <button id="notationToggleBtn" class="mini-btn">🔢 表記: 万・億・兆</button>
-        <span class="buy-qty-wrap">🛒 まとめ買い
-          <button class="mini-btn buy-qty-btn active" data-buy-qty="1">×1</button>
-          <button class="mini-btn buy-qty-btn" data-buy-qty="10">×10</button>
-          <button class="mini-btn buy-qty-btn" data-buy-qty="100">×100</button>
-          <button class="mini-btn buy-qty-btn" data-buy-qty="max">MAX</button>
-        </span>
-        <button id="saveNowBtn" class="mini-btn">💾 手動セーブ</button>
-        <button id="resetAllBtn" class="mini-btn">🗑️ 全データ初期化</button>
-      </div>
-    </header>
-
-    <main class="pixel-box stage" id="stageArea">
-      <div class="score-label">現在の賽銭</div>
-      <div class="score-value"><span id="saisenDisplay">0</span> 円</div>
-      <div class="sub-stats">
-        <span>タップ力: +<span id="cpcDisplay">1</span> 円</span>
-        <span>自動収入: +<span id="cpsDisplay">0</span> 円/秒</span>
+      <div class="score-block">
+        <div class="score-label">現在の賽銭</div>
+        <div class="score-value" id="scoreValue"><span id="saisenDisplay">0</span> 円</div>
+        <div class="sub-stats">
+          <span>タップ力: +<span id="cpcDisplay">1</span> 円</span>
+          <span>自動収入: +<span id="cpsDisplay">0</span> 円/秒</span>
+        </div>
       </div>
       <div class="extra-stats">
         <span>参拝客: <strong id="visitorCountDisplay">0</strong>人（賑わい <strong id="buzzDisplay" class="mult-val">1.00</strong>x）</span>
@@ -912,7 +1133,34 @@
         <span>札束倍率: <strong id="spellMultDisplay" class="mult-val">x1.00</strong></span>
         <span>フィーバー: <strong id="feverMultDisplay" class="mult-val">x1.00</strong></span>
       </div>
+      <div class="hud-gauges">
+        <div>
+          <div class="gauge-header">
+            <span>🔥 奉納フィーバーゲージ（100%で15秒間 収入1.8倍！）</span>
+            <span id="feverStatusText">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill-fever" id="feverBar"></div>
+          </div>
+        </div>
+        <div>
+          <div class="gauge-header">
+            <span>🌀 異変進行度（目標: <strong id="incidentTargetDisplay">60,000</strong> 円）</span>
+            <span id="incidentPctDisplay">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill-incident" id="incidentBar"></div>
+          </div>
+          <div class="incident-action-row">
+            <span id="incidentRewardPreview">解決報酬: +0 解決pt</span>
+            <button id="resolveIncidentBtn" class="incident-btn" disabled>異変解決（未到達）</button>
+          </div>
+        </div>
+      </div>
+    </header>
 
+
+    <main class="pixel-box stage" id="stageArea">
       <!-- 境内の参拝客表示 -->
       <div class="visitors-strip">
         <div class="visitors-header">
@@ -931,6 +1179,9 @@
         </div>
       </div>
 
+      <!-- ステージ上の仲間キャラ（解放済みキャラが境内に立つ） -->
+      <div class="stage-charas" id="stageCharas"></div>
+
       <div class="rope-deco">🎀 🔔 🎀</div>
       <div class="saisen-wrapper">
         <button id="saisenBtn" class="saisen-box" aria-label="お賽銭箱をタップ">
@@ -943,40 +1194,7 @@
       <div class="tap-hint">▲ 放置＆参拝客の賑わいが主軸！奉納タップでフィーバーゲージも上昇 ▲</div>
     </main>
 
-    <!-- 奉納フィーバー＆異変ゲージ -->
-    <section class="pixel-box gauge-panel">
-      <div>
-        <div class="gauge-header">
-          <span>🔥 奉納フィーバーゲージ（100%で15秒間 収入1.8倍！）</span>
-          <span id="feverStatusText">0%</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill-fever" id="feverBar"></div>
-        </div>
-      </div>
-
-      <div>
-        <div class="gauge-header">
-          <span>🌀 異変進行度（目標: <strong id="incidentTargetDisplay">60,000</strong> 円）</span>
-          <span id="incidentPctDisplay">0%</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill-incident" id="incidentBar"></div>
-        </div>
-        <div class="incident-action-row">
-          <span id="incidentRewardPreview">解決報酬: +0 解決pt</span>
-          <button id="resolveIncidentBtn" class="incident-btn" disabled>異変解決（未到達）</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4タブ切り替え -->
-    <nav class="tabs" aria-label="メニュー切り替え">
-      <button class="tab-btn active" data-tab="shop">🏮 強化・施設</button>
-      <button class="tab-btn" data-tab="chara">👘 仲間・推し</button>
-      <button class="tab-btn" data-tab="spell">✨ 札束・記録</button>
-      <button class="tab-btn" data-tab="system">⚙️ 難易度・設定</button>
-    </nav>
+    <div class="panel-area">
 
     <!-- タブ1：強化・施設 -->
     <section class="pixel-box tab-panel active" id="panel-shop">
@@ -1028,7 +1246,7 @@
       <div class="item-list" id="achievementList"></div>
     </section>
 
-    <!-- タブ4：難易度・設定 -->
+    <!-- タブ4：設定（難易度・音・購入・表示・データを集約） -->
     <section class="pixel-box tab-panel" id="panel-system">
       <div class="section-title">
         <span>🎚️ 難易度選択（次回挑戦時から反映）</span>
@@ -1047,25 +1265,95 @@
       </div>
 
       <div class="section-title">
-        <span>🔢 表示・オフライン仕様</span>
+        <span>🔊 音・BGM設定</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">端末に保存されます</span>
+      </div>
+      <div class="setting-box">
+        <div class="setting-ctl-row">
+          <span class="setting-ctl-label">効果音</span>
+          <button id="soundToggleBtn" class="mini-btn">🔊 効果音: ON</button>
+          <span class="bgm-vol-wrap">音量<input type="range" id="seVol" class="bgm-vol" min="0" max="100" value="100"></span>
+        </div>
+        <div class="setting-ctl-row">
+          <span class="setting-ctl-label">BGM</span>
+          <button id="bgmToggleBtn" class="mini-btn">🎵 BGM: ON</button>
+          <span class="bgm-vol-wrap">音量<input type="range" id="bgmVol" class="bgm-vol" min="0" max="100" value="50"></span>
+        </div>
+        <div class="setting-ctl-row">
+          <span class="setting-ctl-label">再生モード</span>
+          <span class="bgm-mode-wrap"><select id="bgmModeSelect" class="bgm-mode-select"></select></span>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>🛒 購入・表示設定</span>
         <span style="font-size:0.7rem; color:var(--text-muted);">リアルタイム反映</span>
       </div>
       <div class="setting-box">
-        <div>数値表記はヘッダーの「🔢 表記」から<strong>「万・億・兆」</strong>と<strong>「K・M・B」</strong>を切替可能です。</div>
-        <div style="margin-top:6px; color:var(--text-muted);">
+        <div class="setting-ctl-row">
+          <span class="setting-ctl-label">まとめ買い</span>
+          <span class="buy-qty-wrap">
+            <button class="mini-btn buy-qty-btn active" data-buy-qty="1">×1</button>
+            <button class="mini-btn buy-qty-btn" data-buy-qty="10">×10</button>
+            <button class="mini-btn buy-qty-btn" data-buy-qty="100">×100</button>
+            <button class="mini-btn buy-qty-btn" data-buy-qty="max">MAX</button>
+          </span>
+        </div>
+        <div class="setting-ctl-row">
+          <span class="setting-ctl-label">数値表記</span>
+          <button id="notationToggleBtn" class="mini-btn">🔢 表記: 万・億・兆</button>
+        </div>
+        <div style="margin-top:8px; color:var(--text-muted);">
+          数値表記は<strong>「万・億・兆」</strong>と<strong>「K・M・B」</strong>を切替可能です。<br>
           オフライン収益は基本<strong>20%</strong>（最大12時間計算）で、実績・キャラ・スペルカードで強化できます。
         </div>
       </div>
 
+      <div class="section-title">
+        <span>💾 データ管理</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">自動セーブは10秒ごと</span>
+      </div>
+      <div class="setting-box">
+        <div class="setting-ctl-row">
+          <button id="saveNowBtn" class="mini-btn">💾 手動セーブ</button>
+          <button id="resetAllBtn" class="mini-btn">🗑️ 全データ初期化</button>
+        </div>
+        <div style="margin-top:6px; color:var(--text-muted);">
+          初期化は2段階の確認ダイアログのあとに実行されます。
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>ℹ️ バージョン・更新履歴</span>
+      </div>
+      <div class="setting-box version-box">
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2 / 2026-12-01）</div>
+        <div style="margin-top:4px;">
+          ・フェーズ2：スクロールなしの1画面レイアウト化／設定タブへコントロール集約／下部タブバー固定／数字とフィーバーの演出強化<br>
+          ・フェーズ1：HUD整理と倍率の見せ方／神社ステージの箱庭化（基礎）／タップ演出の強化
+        </div>
+      </div>
+
       <div class="ad-slot-placeholder" id="adBonusPlaceholder" data-ad-ready="false"></div>
+
+      <div class="footer-note">
+        本作品は「東方Project」を原作とする二次創作作品です。<br>
+        原作：東方Project／原作者：上海アリス幻樂団（ZUN）。<br>
+        本作品は公式とは関係のないファンメイド作品です。
+      </div>
     </section>
 
-    <footer>
-      本作品は「東方Project」を原作とする二次創作作品です。<br>
-      原作：東方Project／原作者：上海アリス幻樂団（ZUN）。<br>
-      本作品は公式とは関係のないファンメイド作品です。
-    </footer>
-  </div>
+
+    </div><!-- /panel-area -->
+
+    <!-- 下部固定タブバー -->
+    <nav class="tabs tabbar" aria-label="メニュー切り替え">
+      <button class="tab-btn active" data-tab="shop">🏮 強化・施設</button>
+      <button class="tab-btn" data-tab="chara">👘 仲間・推し</button>
+      <button class="tab-btn" data-tab="spell">✨ 札束・記録</button>
+      <button class="tab-btn" data-tab="system">⚙️ 設定</button>
+    </nav>
+  </div><!-- /app -->
 
   <!-- おかえり報酬モーダル -->
   <div class="modal-backdrop" id="welcomeModal">
@@ -1086,6 +1374,28 @@
       <div class="modal-btns">
         <button class="mini-btn" id="cancelIncidentBtn">やめる</button>
         <button class="action-btn enabled" id="confirmIncidentBtn">異変解決を実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全データ初期化（2段階確認）モーダル -->
+  <div class="modal-backdrop" id="resetModal">
+    <div class="pixel-box modal-card">
+      <div class="modal-title">🗑️ 全データ初期化</div>
+      <div id="resetStep1">
+        <p>v2の全セーブデータ（賽銭・施設・推しLv・スペルカード・異変解決回数など）を初期化します。</p>
+        <p style="margin-top:6px; color:var(--accent-orange);">この操作は取り消せません。本当に進みますか？</p>
+        <div class="modal-btns">
+          <button class="mini-btn" id="cancelResetBtn">キャンセル</button>
+          <button class="mini-btn" id="toResetStep2Btn">初期化に進む</button>
+        </div>
+      </div>
+      <div id="resetStep2" style="display:none;">
+        <p style="color:#ff8a8a;"><strong>最終確認：</strong>積み上げた記録がすべて消えます。よろしいですか？</p>
+        <div class="modal-btns">
+          <button class="mini-btn" id="backResetBtn">やっぱりやめる</button>
+          <button class="action-btn enabled" id="confirmResetBtn">本当に初期化する</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1871,6 +2181,8 @@
     }
 
     let visitorsStripCache = null;
+    let visitorsStripPrevShown = 0;
+    let feverWasActive = false;
     function renderVisitorsStrip() {
       const visitors = getVisitorCount();
       const buzz = getBuzzMultiplier();
@@ -1881,6 +2193,7 @@
       if (visitors <= 0) {
         if (visitorsStripCache !== 'empty') {
           visitorsStripCache = 'empty';
+          visitorsStripPrevShown = 0;
           iconsEl.textContent = '（まだ参拝客は少なめ・施設を増やそう）';
         }
         return;
@@ -1890,15 +2203,40 @@
       if (visitorsStripCache === cacheKey) return;
       visitorsStripCache = cacheKey;
       const guestIcons = ['🚶', '🧑', '👩', '🧔', '👵'];
+      const prevShown = visitorsStripPrevShown;
       let html = '';
       for (let i = 0; i < shown; i++) {
         const delay = -((i % 7) * 0.16);
-        html += `<span class="visitor-sprite" style="animation-delay:${delay.toFixed(2)}s">${guestIcons[i % guestIcons.length]}</span>`;
+        const dur = (1.7 + (i % 5) * 0.23).toFixed(2);
+        const isNew = i >= prevShown;
+        const style = isNew
+          ? `animation-delay:${delay.toFixed(2)}s`
+          : `animation-delay:${delay.toFixed(2)}s; animation-duration:${dur}s`;
+        html += `<span class="visitor-sprite${isNew ? ' visitor-enter' : ''}" style="${style}">${guestIcons[i % guestIcons.length]}</span>`;
       }
+      visitorsStripPrevShown = shown;
       if (visitors > shown) {
         html += ` ＋他${fmt(visitors - shown)}人`;
       }
       iconsEl.innerHTML = html;
+    }
+
+
+    // ステージ上の仲間キャラ（解放済みキャラが境内に立つ。タップでセリフ担当に切替）
+    let stageCharasCache = '';
+    function renderStageCharas() {
+      const el = document.getElementById('stageCharas');
+      if (!el) return;
+      const unlocked = CHARA_DEFS.filter(c => gameState.charas[c.id] && gameState.charas[c.id].unlocked);
+      const key = unlocked.map(c => c.id + ':' + (gameState.charas[c.id].oshiLv || 0)).join(',') + '|' + gameState.selectedSpeakerId;
+      if (stageCharasCache === key) return;
+      stageCharasCache = key;
+      if (!unlocked.length) { el.innerHTML = ''; return; }
+      el.innerHTML = unlocked.map((c, i) => `
+        <button class="stage-chara ${gameState.selectedSpeakerId === c.id ? 'selected' : ''}" style="animation-delay:${(-i * 0.4).toFixed(1)}s" onclick="selectSpeaker('${c.id}')" title="${c.name}（セリフ担当に切替）" aria-label="${c.name}">
+          ${renderSpriteHtml(c)}
+        </button>
+      `).join('');
     }
 
     function renderFeverAndIncident() {
@@ -1916,6 +2254,24 @@
         feverBar.style.width = `${g}%`;
         feverText.textContent = `${g}%`;
       }
+
+      // フィーバーゲージの「熱」表現と鈴の揺れ、発動時の解放フラッシュ（表示専用）
+      const heat = gameState.feverRemainingSec > 0
+        ? 1
+        : Math.min(100, Math.floor(gameState.feverGauge)) / 100;
+      feverBar.style.setProperty('--heat', heat.toFixed(2));
+      const stageEl = document.getElementById('stageArea');
+      if (stageEl) {
+        stageEl.style.setProperty('--rope-dur', gameState.feverRemainingSec > 0 ? '0.8s' : `${(3.2 - heat * 1.7).toFixed(2)}s`);
+      }
+      const feverNow = gameState.feverRemainingSec > 0;
+      if (feverNow && !feverWasActive && stageEl && !document.hidden) {
+        stageEl.classList.remove('fever-flash');
+        void stageEl.offsetWidth;
+        stageEl.classList.add('fever-flash');
+        setTimeout(() => stageEl.classList.remove('fever-flash'), 650);
+      }
+      feverWasActive = feverNow;
 
       const target = getIncidentTarget();
       const pct = Math.min(100, Math.floor((gameState.saisen / Math.max(1, target)) * 100));
@@ -1964,6 +2320,7 @@
         gameState.notation === 'jp' ? '🔢 表記: 万・億・兆' : '🔢 表記: K・M・B';
 
       document.getElementById('saisenDisplay').textContent = fmt(gameState.saisen);
+      checkScoreMotion();
       document.getElementById('cpcDisplay').textContent = fmt(getClickPower());
       document.getElementById('cpsDisplay').textContent = fmt(getTotalSps());
       document.getElementById('offlineRateDisplay').textContent = `${Math.round(getOfflineRate() * 100)}%`;
@@ -1973,6 +2330,7 @@
 
       renderVisitorsStrip();
       updateBanner();
+      renderStageCharas();
       renderFeverAndIncident();
 
       // 施設リスト
@@ -1981,7 +2339,7 @@
         const bulk = calcBulkFor(getFacilityCost, f, count, gameState.saisen);
         const canAfford = bulk.count > 0;
         return `
-          <div class="card-row ${canAfford ? 'affordable' : ''}">
+          <div class="card-row ${canAfford ? 'affordable' : ''} ${lastBoughtFlash === 'facility:' + f.id ? 'just-bought' : ''}">
             <div class="item-icon">${f.icon}</div>
             <div class="item-info">
               <div class="item-header">
@@ -2004,7 +2362,7 @@
         const bulk = calcBulkFor(getUpgradeCost, u, lv, gameState.saisen);
         const canAfford = bulk.count > 0;
         return `
-          <div class="card-row ${canAfford ? 'affordable' : ''}">
+          <div class="card-row ${canAfford ? 'affordable' : ''} ${lastBoughtFlash === 'upgrade:' + u.id ? 'just-bought' : ''}">
             <div class="item-icon">${u.icon}</div>
             <div class="item-info">
               <div class="item-header">
@@ -2030,7 +2388,7 @@
         const oshiMult = getOshiPowerMult(st.oshiLv);
 
         return `
-          <div class="card-row ${st.unlocked ? 'unlocked-chara' : ''} ${(canUnlock || canOshi) ? 'affordable' : ''}">
+          <div class="card-row ${st.unlocked ? 'unlocked-chara' : ''} ${(canUnlock || canOshi) ? 'affordable' : ''} ${lastBoughtFlash === 'chara:' + c.id ? 'just-bought' : ''}">
             <div class="item-icon">
               ${renderSpriteHtml(c, st.unlocked ? `Lv.${st.oshiLv}` : '')}
             </div>
@@ -2061,7 +2419,7 @@
         const bulk = calcBulkFor(getSpellCost, sp, lv, gameState.incidentPt);
         const canBuy = bulk.count > 0;
         return `
-          <div class="card-row ${canBuy ? 'affordable' : ''}">
+          <div class="card-row ${canBuy ? 'affordable' : ''} ${lastBoughtFlash === 'spell:' + sp.id ? 'just-bought' : ''}">
             <div class="item-icon">${sp.icon}</div>
             <div class="item-info">
               <div class="item-header">
@@ -2118,6 +2476,39 @@
       checkMultPop();
     }
 
+
+    // 賽銭数字のモーション（表示専用・セーブには触れない）：
+    // 桁が繰り上がった瞬間にバースト、タップ時は軽いバウンド
+    const scoreMotionState = { prevInt: null, prevDigits: 0 };
+    function checkScoreMotion() {
+      const curInt = Math.floor(gameState.saisen);
+      const digits = String(Math.max(0, curInt)).length;
+      const prev = scoreMotionState.prevInt;
+      scoreMotionState.prevInt = curInt;
+      if (prev === null) { scoreMotionState.prevDigits = digits; return; }
+      const rolled = digits > scoreMotionState.prevDigits && curInt > prev;
+      scoreMotionState.prevDigits = digits;
+      if (!rolled || document.hidden) return;
+      const sv = document.getElementById('scoreValue');
+      if (!sv) return;
+      sv.classList.remove('burst');
+      void sv.offsetWidth;
+      sv.classList.add('burst');
+      const r = sv.getBoundingClientRect();
+      spawnCoinParticles(r.left + r.width / 2, r.top + r.height / 2, document.getElementById('hudArea'));
+    }
+    function bumpScore() {
+      if (document.hidden) return;
+      const sv = document.getElementById('scoreValue');
+      if (!sv) return;
+      sv.classList.remove('bump');
+      void sv.offsetWidth;
+      sv.classList.add('bump');
+    }
+
+    // 購入直後の行フラッシュ用キー（表示専用）
+    let lastBoughtFlash = '';
+
     // 倍率ポップ演出（見た目のみ。状態は保存せず、描画のたびに前回値と比較する）
     const multPopState = { buzz: null, synergy: null, spell: null, fever: null, lastPopAt: 0 };
     function checkMultPop() {
@@ -2134,7 +2525,7 @@
         multPopState[k] = cur[k];
         if (prev === null || prev === undefined) return;
         const jumped = cur[k] > prev + 0.005 && (cur[k] - prev) / Math.max(prev, 0.01) >= 0.01;
-        if (jumped && now - multPopState.lastPopAt > 250) {
+        if (jumped && !document.hidden && now - multPopState.lastPopAt > 250) {
           multPopState.lastPopAt = now;
           const el = document.getElementById(els[k]);
           if (el) {
@@ -2147,9 +2538,10 @@
     }
 
     // 小銭パーティクル（軽量：同時18個まで・transform/opacityのみ）
-    function spawnCoinParticles(x, y) {
-      const stage = document.getElementById('stageArea');
-      if (!stage || stage.querySelectorAll('.coin-particle').length > 18) return;
+    function spawnCoinParticles(x, y, containerEl) {
+      if (document.hidden) return;
+      const stage = containerEl || document.getElementById('stageArea');
+      if (!stage || document.querySelectorAll('.coin-particle').length > 18) return;
       const rect = stage.getBoundingClientRect();
       const baseX = x ? (x - rect.left) : rect.width / 2;
       const baseY = y ? (y - rect.top) : rect.height / 2;
@@ -2167,10 +2559,13 @@
     }
 
     function spawnFloatText(x, y, amount) {
+      if (document.hidden) return;
       const stage = document.getElementById('stageArea');
       const rect = stage.getBoundingClientRect();
       const el = document.createElement('div');
       el.className = 'float-text';
+      if (gameState.feverRemainingSec > 0) el.classList.add('fever');
+      else if (amount >= 1000) el.classList.add('big');
       el.textContent = `+${fmt(amount)}`;
 
       const posX = x ? (x - rect.left - 18) : (rect.width / 2 - 18 + (Math.random() * 36 - 18));
@@ -2206,7 +2601,9 @@
       gameState.saisen -= bulk.total;
       gameState.facilities[id] = count + bulk.count;
       SoundEngine.playBuy();
+      lastBoughtFlash = 'facility:' + id;
       renderAllUI();
+      setTimeout(() => { lastBoughtFlash = ''; }, 600);
     };
 
     window.buyUpgrade = function(id) {
@@ -2219,7 +2616,9 @@
       gameState.saisen -= bulk.total;
       gameState.upgrades[id] = lv + bulk.count;
       SoundEngine.playBuy();
+      lastBoughtFlash = 'upgrade:' + id;
       renderAllUI();
+      setTimeout(() => { lastBoughtFlash = ''; }, 600);
     };
 
     window.unlockChara = function(id) {
@@ -2233,7 +2632,9 @@
       gameState.selectedSpeakerId = id;
       SoundEngine.playBuy();
       saveGame(true);
+      lastBoughtFlash = 'chara:' + id;
       renderAllUI();
+      setTimeout(() => { lastBoughtFlash = ''; }, 600);
     };
 
     window.levelUpOshi = function(id) {
@@ -2248,7 +2649,9 @@
       st.oshiLv = (st.oshiLv || 0) + bulk.count;
       gameState.selectedSpeakerId = id;
       SoundEngine.playBuy();
+      lastBoughtFlash = 'chara:' + id;
       renderAllUI();
+      setTimeout(() => { lastBoughtFlash = ''; }, 600);
     };
 
     window.selectSpeaker = function(id) {
@@ -2270,7 +2673,9 @@
       gameState.spells[id] = lv + bulk.count;
       SoundEngine.playBuy();
       saveGame(true);
+      lastBoughtFlash = 'spell:' + id;
       renderAllUI();
+      setTimeout(() => { lastBoughtFlash = ''; }, 600);
     };
 
     function openIncidentModal() {
@@ -2333,6 +2738,7 @@
       const clientX = e.clientX || (e.touches && e.touches[0] && e.touches[0].clientX);
       const clientY = e.clientY || (e.touches && e.touches[0] && e.touches[0].clientY);
       spawnFloatText(clientX, clientY, gain);
+      bumpScore();
 
       const saisenBtnEl = document.getElementById('saisenBtn');
       saisenBtnEl.classList.remove('bounce');
@@ -2373,12 +2779,34 @@
       saveGame(true);
     });
 
-    document.getElementById('resetAllBtn').addEventListener('click', () => {
-      if (confirm('v2の全セーブデータ（推しLv・スペルカード・異変解決回数含む）を初期化しますか？')) {
-        localStorage.removeItem(BALANCE_TABLE.saveKey);
-        gameState = createInitialState();
-        renderAllUI();
-      }
+    // 全データ初期化は2段階確認モーダルで実行する（誤操作防止）
+    const resetModal = document.getElementById('resetModal');
+    const resetStep1 = document.getElementById('resetStep1');
+    const resetStep2 = document.getElementById('resetStep2');
+    function openResetModal() {
+      resetStep1.style.display = '';
+      resetStep2.style.display = 'none';
+      resetModal.classList.add('open');
+    }
+    function closeResetModal() {
+      resetModal.classList.remove('open');
+    }
+    document.getElementById('resetAllBtn').addEventListener('click', openResetModal);
+    document.getElementById('cancelResetBtn').addEventListener('click', closeResetModal);
+    document.getElementById('backResetBtn').addEventListener('click', closeResetModal);
+    document.getElementById('toResetStep2Btn').addEventListener('click', () => {
+      resetStep1.style.display = 'none';
+      resetStep2.style.display = '';
+    });
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      localStorage.removeItem(BALANCE_TABLE.saveKey);
+      gameState = createInitialState();
+      visitorsStripCache = null;
+      visitorsStripPrevShown = 0;
+      stageCharasCache = '';
+      closeResetModal();
+      activateTab('shop', true);
+      renderAllUI();
     });
 
     document.getElementById('resolveIncidentBtn').addEventListener('click', openIncidentModal);
@@ -2406,15 +2834,36 @@
       SoundEngine.playBuy();
     });
 
+    // タブ状態はゲーム進行データ（セーブ）とは分離し、専用キーで保存する（UI状態のみ）
+    const UI_STATE_KEY = 'toho_saisen_ui_v1';
+    function activateTab(targetTab, save) {
+      let found = false;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.getAttribute('data-tab') === targetTab;
+        b.classList.toggle('active', on);
+        if (on) found = true;
+      });
+      if (!found) return;
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.toggle('active', p.id === `panel-${targetTab}`);
+      });
+      const panel = document.getElementById(`panel-${targetTab}`);
+      if (panel) panel.scrollTop = 0;
+      if (save) {
+        try { localStorage.setItem(UI_STATE_KEY, JSON.stringify({ tab: targetTab })); } catch (e) {}
+      }
+    }
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const targetTab = btn.getAttribute('data-tab');
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`panel-${targetTab}`).classList.add('active');
+        activateTab(btn.getAttribute('data-tab'), true);
       });
     });
+    (function restoreTab() {
+      try {
+        const ui = JSON.parse(localStorage.getItem(UI_STATE_KEY) || 'null');
+        if (ui && ui.tab) activateTab(ui.tab, false);
+      } catch (e) {}
+    })();
 
     // 起動処理
     loadGameAndCalcOffline();
@@ -2432,6 +2881,17 @@
         </p>
       `;
       document.getElementById('welcomeModal').classList.add('open');
+
+      // おかえり演出：小銭がパラパラ降る「溜まってた感」の見せ方（金額計算は不変）
+      let rainCount = 0;
+      const rainTimer = setInterval(() => {
+        rainCount++;
+        if (document.hidden || rainCount > 6) { clearInterval(rainTimer); return; }
+        const st = document.getElementById('stageArea');
+        if (!st) { clearInterval(rainTimer); return; }
+        const r = st.getBoundingClientRect();
+        spawnCoinParticles(r.left + r.width * (0.15 + Math.random() * 0.7), r.top + 26 + Math.random() * 20);
+      }, 170);
     }
 
     // 100msループ（自動生産＋奉納フィーバー残り時間カウント）
