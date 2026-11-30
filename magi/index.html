@@ -65,6 +65,7 @@
   .char {
     position: absolute;
     transform: translate(-50%, 0);
+    transition: left 0.9s ease, top 0.9s ease;
     display: flex; flex-direction: column; align-items: center;
     width: 96px;
     z-index: 2;
@@ -121,7 +122,8 @@
     text-align: center;
   }
   @media (prefers-reduced-motion: reduce) {
-    .char canvas, .char.stroll, .char.stroll-l, .bubble.pop { animation: none; }
+    .char canvas, .char.stroll, .char.stroll-l, .bubble.pop, .meeting-banner { animation: none; }
+    .char { transition: none; }
   }
   .bubble {
     position: relative;
@@ -164,6 +166,47 @@
     padding: 0 6px; border-radius: 4px;
     z-index: 1;
   }
+  /* 会議室モードのときのオフィス枠 */
+  .office.meeting {
+    border-color: #b45309;
+    box-shadow: inset 0 0 0 1px rgba(255, 159, 67, 0.35), 0 0 14px rgba(185, 28, 28, 0.25);
+  }
+  /* 会議中バナー */
+  .meeting-banner {
+    position: absolute;
+    top: 6px; left: 50%;
+    transform: translateX(-50%);
+    background: #b91c1c;
+    color: #fff;
+    font-size: 11px; font-weight: 800;
+    letter-spacing: 0.25em;
+    padding: 2px 10px 2px 14px;
+    border-radius: 999px;
+    z-index: 3;
+    display: none;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+    animation: meetingPulse 1.6s ease-in-out infinite;
+    white-space: nowrap;
+  }
+  .office.meeting .meeting-banner { display: block; }
+  @keyframes meetingPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  /* 未処理の書類カウンタ */
+  .paper-count {
+    position: absolute;
+    top: 6px; right: 6px;
+    font-size: 10px; font-weight: 700;
+    color: #3a2c18;
+    background: #e8ddc4;
+    border: 1px solid #b8a888;
+    padding: 0 6px; border-radius: 4px;
+    z-index: 3;
+    display: none;
+  }
+  .paper-count.show { display: block; }
+  .badge.meeting { background: #7f1d1d; color: #fecaca; border-color: #b91c1c; }
 
   /* ===== 案件ボード ===== */
   .case-grid {
@@ -213,6 +256,31 @@
   .qa .arrow { color: var(--accent); font-weight: 700; }
   .log-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
   .log-sub b { color: var(--text); }
+
+  /* ===== 案件別まとめ ===== */
+  .case-group {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .case-group > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 12px;
+  }
+  .case-group > summary::-webkit-details-marker { display: none; }
+  .case-group > summary::before {
+    content: "▸";
+    color: var(--accent); font-weight: 700;
+  }
+  .case-group[open] > summary::before { content: "▾"; }
+  .case-group .cg-title { font-size: 15px; font-weight: 700; word-break: break-word; }
+  .case-group .cg-meta { font-size: 12px; color: var(--muted); }
+  .case-group .cg-body { padding: 4px 12px 8px; border-top: 1px solid var(--line); }
+  .case-group .cg-body .log-item:last-child { margin-bottom: 4px; }
 
   /* ===== 指示フォーム ===== */
   textarea {
@@ -272,13 +340,15 @@
 
   <!-- ===== 仮想オフィス ===== -->
   <section>
-    <h2>仮想オフィス</h2>
+    <h2>仮想オフィス <span class="badge meeting" id="officeModeBadge" style="display:none;">会議中</span></h2>
     <div class="office" id="office">
       <canvas class="room" id="roomCanvas" width="240" height="150"></canvas>
-      <div class="room-label" style="left:3%; bottom:4%;">休憩室</div>
+      <div class="meeting-banner" id="meetingBanner">● 会議中</div>
+      <div class="paper-count" id="paperCount"></div>
+      <div class="room-label" id="roomLabel" style="left:3%; bottom:4%;">休憩室</div>
       <!-- キャラはJSで配置 -->
     </div>
-    <p class="office-hint">キャラを押すと各AIのサイトが開きます</p>
+    <p class="office-hint" id="officeHint">キャラを押すと各AIのサイトが開きます</p>
   </section>
 
   <!-- ===== 案件ボード ===== -->
@@ -291,6 +361,12 @@
   <section>
     <h2>会議ログ</h2>
     <div id="logTimeline"><p class="empty">読み込み中…</p></div>
+  </section>
+
+  <!-- ===== 案件別まとめ ===== -->
+  <section>
+    <h2>案件別まとめ</h2>
+    <div id="caseGroups"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 社長指示 ===== -->
@@ -313,10 +389,10 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcekyXwRvRJT_l1a3ExZQh
 
 /* ===== ユニット定義 ===== */
 const UNITS = {
-  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' },  url: 'https://muse.ai',             title: 'めぐ（Muse）を開く' },
-  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' }, url: 'https://gemini.google.com', title: 'ミナ（Gemini）を開く' },
-  balthasar: { label: 'ChatGPT',             magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' }, url: 'https://chatgpt.com',       title: 'バル（ChatGPT）を開く' },
-  casper:    { label: 'Grok',                magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' }, url: 'https://grok.com',          title: 'キャス（Grok）を開く' },
+  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' },  mpos: { left: '50%', top: '36%' }, url: 'https://muse.ai',             title: 'めぐ（Muse）を開く' },
+  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' }, mpos: { left: '23%', top: '50%' }, url: 'https://gemini.google.com', title: 'ミナ（Gemini）を開く' },
+  balthasar: { label: 'ChatGPT',             magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' }, mpos: { left: '77%', top: '50%' }, url: 'https://chatgpt.com',       title: 'バル（ChatGPT）を開く' },
+  casper:    { label: 'Grok',                magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' }, mpos: { left: '50%', top: '73%' }, url: 'https://grok.com',          title: 'キャス（Grok）を開く' },
 };
 
 /* 宛先文字列 → ユニットキーの判定 */
@@ -391,23 +467,40 @@ function drawChar(canvas, unitKey, unitColor) {
 }
 
 /* ===== 部屋（背景）のドット絵 ===== */
+/* オフィスの状態（データ取得後に updateOfficeScene で更新される） */
+let paperLevel = 0;      // 書類の山の段階 0〜4
+let meetingMode = false; // 会議室モード（対応中の指示がある間 true）
+
 function drawRoom() {
   const cv = document.getElementById('roomCanvas');
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   function rect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
 
-  // 壁と床
-  rect(0, 0, W, 46, '#3a2c1c');
-  rect(0, 46, W, H - 46, '#5a4128');
+  // 壁と床（会議室モードでは色味を変える）
+  rect(0, 0, W, 46, meetingMode ? '#2c2438' : '#3a2c1c');
+  rect(0, 46, W, H - 46, meetingMode ? '#463652' : '#5a4128');
   // 床の板目
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   for (let y = 58; y < H; y += 12) ctx.fillRect(0, y, W, 1);
-  // 窓
-  rect(14, 8, 34, 28, '#8ec9e8');
-  rect(14, 8, 34, 3, '#241a10'); rect(14, 33, 34, 3, '#241a10');
-  rect(14, 8, 3, 28, '#241a10'); rect(45, 8, 3, 28, '#241a10');
-  rect(29, 8, 3, 28, '#241a10');
+  if (meetingMode) {
+    // 会議室モード：窓の場所がホワイトボードになる
+    rect(10, 6, 44, 32, '#dfe6ea');
+    rect(10, 6, 44, 3, '#5a4632'); rect(10, 35, 44, 3, '#5a4632');
+    rect(10, 6, 3, 32, '#5a4632'); rect(51, 6, 3, 32, '#5a4632');
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText('会議中', 20, 17);
+    ctx.fillStyle = '#3a4a5a';
+    ctx.fillRect(16, 22, 30, 2);
+    ctx.fillRect(16, 27, 22, 2);
+  } else {
+    // 窓
+    rect(14, 8, 34, 28, '#8ec9e8');
+    rect(14, 8, 34, 3, '#241a10'); rect(14, 33, 34, 3, '#241a10');
+    rect(14, 8, 3, 28, '#241a10'); rect(45, 8, 3, 28, '#241a10');
+    rect(29, 8, 3, 28, '#241a10');
+  }
   // メグシステムプレート
   rect(96, 10, 48, 14, '#1c1410');
   rect(97, 11, 46, 12, '#2e2013');
@@ -438,6 +531,34 @@ function drawRoom() {
   rect(224, 72, 10, 10, '#4a7ab8');
   rect(224, 84, 10, 10, '#57b87a');
   rect(224, 96, 10, 10, '#b8a24a');
+  // 溜まった書類の山（未処理件数に応じて高くなる）
+  drawPapers(ctx);
+}
+
+/* 書類の山：paperLevel 0=なし / 1=机に少し / 2=机+テーブル /
+   3=床にも山 / 4=山が高くなり書類が散らかる */
+function drawPapers(ctx) {
+  if (paperLevel <= 0) return;
+  function sheet(x, y, w) {
+    ctx.fillStyle = '#e8ddc4';
+    ctx.fillRect(x, y, w, 2);
+    ctx.fillStyle = 'rgba(90,70,40,0.55)';
+    ctx.fillRect(x + 2, y, Math.max(2, w - 5), 1);
+  }
+  function pile(x, baseY, w, n) {
+    for (let i = 0; i < n; i++) {
+      const jx = ((i * 7) % 3) - 1; // 1枚ごとに少しずらして積む
+      sheet(x + jx, baseY - 2 - i * 2, w);
+    }
+  }
+  // めぐのデスク右端（モニタの右隣）
+  pile(126, 44, 13, [0, 2, 4, 6, 8][paperLevel]);
+  // 会議テーブルの左寄り（既存の資料とは反対側）
+  pile(84, 100, 13, [0, 0, 2, 4, 6][paperLevel]);
+  // 床の山（レベル3以上）
+  if (paperLevel >= 3) pile(150, 148, 14, paperLevel >= 4 ? 8 : 5);
+  // レベル4では1枚こぼれる
+  if (paperLevel >= 4) sheet(170, 128, 12);
 }
 
 /* ===== キャラ配置 ===== */
@@ -571,7 +692,28 @@ function renderCases(cases) {
   el.innerHTML = html;
 }
 
-/* ===== 描画：会議ログ ===== */
+/* ===== 描画：会議ログ（1件分） ===== */
+function renderLogItem(log, showCase) {
+  const key = unitKeyOf(log.to);
+  const unit = key ? UNITS[key] : null;
+  const chipCls = unit ? unit.chipClass : 'other';
+  const chipLabel = unit && unit.magi ? (unit.magi + '＝' + unit.label) : (log.to || '―');
+  return '<div class="log-item">'
+    + '<div class="log-head">'
+    + '<span>' + esc(fmtTime(log.time)) + '</span>'
+    + '<span class="chip ' + chipCls + '">' + esc(chipLabel) + '</span>'
+    + (showCase && log.caseName ? '<span class="log-case">' + esc(log.caseName) + '</span>' : '')
+    + (log.status ? statusBadge(log.status) : '')
+    + '</div>'
+    + '<div class="qa"><span class="q">' + esc(log.question) + '</span>'
+    + (log.answer ? ' <span class="arrow">→</span> ' + esc(log.answer) : '')
+    + '</div>'
+    + (log.vote ? '<div class="log-sub">多数決：<b>' + esc(log.vote) + '</b></div>' : '')
+    + (log.judgement ? '<div class="log-sub">めぐ判断：' + esc(log.judgement) + '</div>' : '')
+    + '</div>';
+}
+
+/* ===== 描画：会議ログ（時系列・新しい順） ===== */
 function renderLogs(logs) {
   const el = document.getElementById('logTimeline');
   if (!logs || logs.length === 0) {
@@ -580,23 +722,52 @@ function renderLogs(logs) {
   }
   let html = '';
   logs.forEach(function (log) {
-    const key = unitKeyOf(log.to);
-    const unit = key ? UNITS[key] : null;
-    const chipCls = unit ? unit.chipClass : 'other';
-    const chipLabel = unit && unit.magi ? (unit.magi + '＝' + unit.label) : (log.to || '―');
-    html += '<div class="log-item">'
-      + '<div class="log-head">'
-      + '<span>' + esc(fmtTime(log.time)) + '</span>'
-      + '<span class="chip ' + chipCls + '">' + esc(chipLabel) + '</span>'
-      + (log.caseName ? '<span class="log-case">' + esc(log.caseName) + '</span>' : '')
-      + (log.status ? statusBadge(log.status) : '')
-      + '</div>'
-      + '<div class="qa"><span class="q">' + esc(log.question) + '</span>'
-      + (log.answer ? ' <span class="arrow">→</span> ' + esc(log.answer) : '')
-      + '</div>'
-      + (log.vote ? '<div class="log-sub">多数決：<b>' + esc(log.vote) + '</b></div>' : '')
-      + (log.judgement ? '<div class="log-sub">めぐ判断：' + esc(log.judgement) + '</div>' : '')
-      + '</div>';
+    html += renderLogItem(log, true);
+  });
+  el.innerHTML = html;
+}
+
+/* ===== 描画：案件別まとめ =====
+   ログを案件名でグループ化し、案件ごとに時系列（古い順）で並べる。
+   グループの並びは「最近活動があった案件」順（logs は新しい順で届くため初出順）。
+   案件ボードに同名の案件があれば、その状態・担当・更新日時も表示する。 */
+function renderCaseGroups(logs, cases) {
+  const el = document.getElementById('caseGroups');
+  if (!logs || logs.length === 0) {
+    el.innerHTML = '<p class="empty">案件別のログはまだありません。</p>';
+    return;
+  }
+  const caseMap = {};
+  (cases || []).forEach(function (c) { caseMap[c.name] = c; });
+  const groups = {};
+  const order = [];
+  logs.forEach(function (log) {
+    const name = log.caseName ? String(log.caseName) : '（案件なし）';
+    if (!groups[name]) {
+      groups[name] = { name: name, logs: [] };
+      order.push(name);
+    }
+    groups[name].logs.push(log);
+  });
+  let html = '';
+  order.forEach(function (name, gi) {
+    const g = groups[name];
+    const rec = caseMap[name];
+    const chrono = g.logs.slice().reverse(); // 案件内は古い順（時系列）
+    html += '<details class="case-group"' + (gi === 0 ? ' open' : '') + '>'
+      + '<summary>'
+      + '<span class="cg-title">' + esc(name) + '</span>'
+      + (rec ? statusBadge(rec.status) : '')
+      + '<span class="cg-meta">ログ ' + g.logs.length + '件'
+      + (rec && rec.owner ? '／担当：' + esc(rec.owner) : '')
+      + (rec && rec.updated ? '／更新：' + esc(fmtTime(rec.updated)) : '')
+      + '</span>'
+      + '</summary>'
+      + '<div class="cg-body">';
+    chrono.forEach(function (log) {
+      html += renderLogItem(log, false);
+    });
+    html += '</div></details>';
   });
   el.innerHTML = html;
 }
@@ -624,7 +795,61 @@ function renderDirectives(directives) {
 function renderError() {
   document.getElementById('caseBoard').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
   document.getElementById('logTimeline').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+  document.getElementById('caseGroups').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
   document.getElementById('directiveList').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+}
+
+/* ===== オフィスのシーン更新（書類の山・会議室モード） ===== */
+function isDoneStatus(s) {
+  return /完了|対応済み|終了/.test(String(s || ''));
+}
+/* 未処理件数 = 未完了の指示（未対応・対応中など）＋ 未完了の案件 */
+function computeBacklog(data) {
+  let n = 0;
+  (data.directives || []).forEach(function (d) { if (!isDoneStatus(d.status)) n++; });
+  (data.cases || []).forEach(function (c) { if (!isDoneStatus(c.status)) n++; });
+  return n;
+}
+function paperLevelOf(n) {
+  if (n <= 0) return 0;
+  if (n <= 2) return 1;
+  if (n <= 5) return 2;
+  if (n <= 9) return 3;
+  return 4;
+}
+/* 「対応中」の指示が1件でもあれば会議・作業の進行中＝会議室モード */
+function computeMeeting(data) {
+  return (data.directives || []).some(function (d) {
+    return /対応中/.test(String(d.status || ''));
+  });
+}
+function updateOfficeScene(data) {
+  const backlog = computeBacklog(data);
+  paperLevel = paperLevelOf(backlog);
+  meetingMode = computeMeeting(data);
+  drawRoom();
+  const office = document.getElementById('office');
+  office.classList.toggle('meeting', meetingMode);
+  document.getElementById('roomLabel').textContent = meetingMode ? '会議室' : '休憩室';
+  document.getElementById('officeModeBadge').style.display = meetingMode ? '' : 'none';
+  const pc = document.getElementById('paperCount');
+  if (backlog > 0) {
+    pc.textContent = '未処理の書類 ' + backlog + '件';
+    pc.classList.add('show');
+  } else {
+    pc.classList.remove('show');
+  }
+  // 会議室モードではキャラが会議テーブルを囲む配置に移動する
+  Object.keys(UNITS).forEach(function (key) {
+    const el = charEls[key];
+    if (!el) return;
+    const p = meetingMode ? UNITS[key].mpos : UNITS[key].pos;
+    el.style.left = p.left;
+    el.style.top = p.top;
+  });
+  document.getElementById('officeHint').textContent = meetingMode
+    ? '会議中です（対応中の指示があります）。キャラを押すと各AIのサイトが開きます'
+    : 'キャラを押すと各AIのサイトが開きます';
 }
 
 /* ===== データ取得 ===== */
@@ -641,8 +866,10 @@ async function loadData() {
     lastData = data;
     renderCases(data.cases);
     renderLogs(data.logs);
+    renderCaseGroups(data.logs, data.cases);
     renderDirectives(data.directives);
     updateBubbles(data.logs);
+    updateOfficeScene(data);
   } catch (err) {
     console.error(err);
     renderError();
