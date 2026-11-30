@@ -190,6 +190,33 @@
       opacity: 0.85;
     }
 
+    /* キーボード部門のサブモード（スプリント／耐久） */
+    .tb-submodes {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .tb-submode {
+      flex: 1;
+      background: transparent;
+      color: var(--text-sub);
+      border: 1px dashed var(--border);
+      border-radius: 999px;
+      padding: 0.35rem 0.4rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tb-submode.active {
+      background: var(--accent-yellow);
+      border: 1px solid var(--accent-yellow);
+      color: #0C1210;
+    }
+
     /* ボタン */
     .tb-btn {
       display: inline-block;
@@ -537,7 +564,7 @@
     <p class="hero-kicker">✦ TYPING BATTLE ✦</p>
     <h1 class="hero-title">早打ちタイピング勝負<span class="exe">.exe</span></h1>
     <p class="hero-lead">
-      ひみつきち限定のタイピング勝負。制限時間は60秒、スコアは正しく打てた「かな」の数。
+      ひみつきち限定のタイピング勝負。制限時間は60秒、キーボード部門には長文を打ち続ける<strong>10分耐久モード</strong>もあるよ。スコアは正しく打てた「かな」の数。
       PCのキーボード部門と、スマホのフリック部門は<strong>完全に別ランキング</strong>だから、端末の違いで揉めない公平設計。
       代表のがめにぃはミカタイプ・寿司打で鍛えた腕の持ち主。勝てるかな？
     </p>
@@ -548,7 +575,7 @@
     <div class="section-head">
       <span class="section-no">GAME</span>
       <h2 class="section-title">TYPING BATTLE</h2>
-      <span class="section-sub">60秒の真剣勝負</span>
+      <span class="section-sub" id="gameModeSub">60秒の真剣勝負</span>
     </div>
 
     <div class="window">
@@ -567,9 +594,18 @@
 
           <!-- スタート画面 -->
           <div id="panelStart">
+            <!-- キーボード部門のサブモード切替 -->
+            <div class="tb-submodes" id="subModeRow">
+              <button type="button" class="tb-submode active" id="subSprint">⏱ 60秒スプリント</button>
+              <button type="button" class="tb-submode" id="subEndurance">🏃 10分耐久</button>
+            </div>
             <p class="tb-note" id="modeDescKeyboard">
               日本語の文章が出るので、<strong>ローマ字入力</strong>で打ってください。日本語入力（IME）はOFFにしてね。
               「し」は shi でも si でもOK。いろんな打ち方が認められる、やさしい判定です。
+            </p>
+            <p class="tb-note hidden" id="modeDescEndurance">
+              長文の文章を<strong>10分間</strong>打ち続ける耐久モード。文章が終わったら次の文章へそのまま継続します。
+              スコアは10分間で正しく打てた「かな」の総数。<strong>ローマ字入力</strong>で打ってください（IMEはOFFにしてね）。
             </p>
             <p class="tb-note hidden" id="modeDescFlick">
               ひらがなのお題が出るので、下の入力欄に<strong>フリック入力でそのまま</strong>打ってください。
@@ -587,7 +623,7 @@
           <div id="panelPlay" class="hidden">
             <div class="tb-timebar-wrap"><div class="tb-timebar" id="tbTimebar"></div></div>
             <div class="tb-status-row">
-              <span>残り <span class="tb-time" id="tbTimeLeft">60.0</span> 秒</span>
+              <span>残り <span class="tb-time" id="tbTimeLeft">60.0</span></span>
               <span>スコア <span class="tb-live-score" id="tbLiveScore">0</span> ／ ミス <span id="tbLiveMiss">0</span></span>
             </div>
             <p class="tb-sentence" id="tbSentence"></p>
@@ -669,6 +705,7 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzuaV8VysGagAvH9LMYOyq5sYGBNM84QZ4IwkhyNqH_kK-8mXYJAGodx5kKHV5laRjH/exec";
 
     const GAME_SECONDS = 60;
+    const ENDURANCE_SECONDS = 600; // 10分耐久モード
 
     /* ================= お題 ================= */
     // キーボード部門：表示文（漢字かな混じり）＋ かな読み
@@ -697,6 +734,22 @@
       { text: '若松の渡し船に乗ってみたい', kana: 'わかまつのわたしぶねにのってみたい' },
       { text: '平尾台の星空キャンプが楽しみ', kana: 'ひらおだいのほしぞらきゃんぷがたのしみ' },
       { text: '明日もいい日になりますように', kana: 'あしたもいいひになりますように' }
+    ];
+
+    // キーボード部門・10分耐久モード：長文（一般的な文章のみ。かなに句読点は入れない＝既存仕様）
+    const SENTENCES_LONG = [
+      { text: '朝早く起きてぬるめのお湯を飲むと体がゆっくり目覚めて一日の始まりが静かに整い集中力も高まります', kana: 'あさはやくおきてぬるめのおゆをのむとからだがゆっくりめざめていちにちのはじまりがしずかにととのいしゅうちゅうりょくもたかまります' },
+      { text: '休みの日は近所の公園を散歩して季節の花を眺めながら深呼吸すると気分がすっきりして心も体も軽くなります', kana: 'やすみのひはきんじょのこうえんをさんぽしてきせつのはなをながめながらしんこきゅうするときぶんがすっきりしてこころもからだもかるくなります' },
+      { text: '本を読むときは静かな場所でお茶を用意して一ページずつゆっくり味わうと物語の世界に深く入り込むことができます', kana: 'ほんをよむときはしずかなばしょでおちゃをよういしていちぺーじずつゆっくりあじわうとものがたりのせかいにふかくはいりこむことができます' },
+      { text: '料理が上手になる近道は毎日の食事を丁寧に作ることで味付けの加減や火加減の感覚が少しずつ身についていきます', kana: 'りょうりがじょうずになるちかみちはまいにちのしょくじをていねいにつくることであじつけのかげんやひかげんのかんかくがすこしずつみについていきます' },
+      { text: '雨の日は窓の外を流れる景色を眺めながら好きな音楽を聴いて過ごす時間が何よりの贅沢に感じられます', kana: 'あめのひはまどのそとをながれるけしきをながめながらすきなおんがくをきいてすごすじかんがなによりのぜいたくにかんじられます' },
+      { text: '運動を続けるコツは無理のない目標を決めて記録をつけることで小さな達成感が積み重なり習慣になっていきます', kana: 'うんどうをつづけるこつはむりのないもくひょうをきめてきろくをつけることでちいさなたっせいかんがつみかさなりしゅうかんになっていきます' },
+      { text: '旅の計画を立てるときは地図を広げて行きたい場所に印をつけて移動の時間まで考えるだけで心が弾みます', kana: 'たびのけいかくをたてるときはちずをひろげていきたいばしょにしるしをつけていどうのじかんまでかんがえるだけでこころがはずみます' },
+      { text: '仕事を効率よく進めるためには朝のうちに今日やることを書き出して優先順位をつけることが大切です', kana: 'しごとをこうりつよくすすめるためにはあさのうちにきょうやることをかきだしてゆうせんじゅんいをつけることがたいせつです' },
+      { text: '秋の山は紅葉に染まり澄んだ空気の中で歩くと普段の疲れが静かにほどけていくのを感じられます', kana: 'あきのやまはこうようにそまりすんだくうきのなかであるくとふだんのつかれがしずかにほどけていくのをかんじられます' },
+      { text: '写真を撮るときは光の向きを意識して被写体の表情が一番よく見える角度を探すことが上達への第一歩です', kana: 'しゃしんをとるときはひかりのむきをいしきしてひしゃたいのひょうじょうがいちばんよくみえるかくどをさがすことがじょうたつへのだいいっぽです' },
+      { text: '文章を書くときはまず思いついたことを全部書き出してから順番を整えると伝えたいことがはっきりしてきます', kana: 'ぶんしょうをかくときはまずおもいついたことをぜんぶかきだしてからじゅんばんをととのえるとつたえたいことがはっきりしてきます' },
+      { text: '寝る前に画面を見る時間を減らして温かい飲み物をゆっくり飲むと眠りの質が上がり朝の目覚めも変わります', kana: 'ねるまえにがめんをみるじかんをへらしてあたたかいのみものをゆっくりのむとねむりのしつがあがりあさのめざめもかわります' }
     ];
 
     // フリック部門：ひらがなのみ（やや短め）
@@ -821,10 +874,13 @@
     /* ================= 状態管理 ================= */
     const $ = function (id) { return document.getElementById(id); };
 
-    let mode = 'keyboard'; // 'keyboard' | 'flick'
+    let mode = 'keyboard'; // 'keyboard' | 'flick' | 'endurance'（endurance = キーボード部門の10分耐久）
+    let kbMode = 'keyboard'; // キーボード部門タブで最後に選んだサブモード（'keyboard' | 'endurance'）
     let state = 'idle';    // 'idle' | 'countdown' | 'playing' | 'finished'
+    let gameDuration = GAME_SECONDS; // 現在のゲームの制限時間（秒）
 
     // キーボード部門用
+    let kbPool = SENTENCES_KEYBOARD; // 現在のお題プール（耐久時は SENTENCES_LONG）
     let kbSentences = [];   // シャッフル済みお題キュー
     let kbIndex = 0;        // 現在のお題番号
     let kbUnits = [];       // 現在のお題のユニット列
@@ -915,6 +971,27 @@
       return v || 'ゲスト';
     }
 
+    /* ================= モード共通ヘルパー ================= */
+    function isKbMode(m) { return m === 'keyboard' || m === 'endurance'; }
+
+    function durationFor(m) { return m === 'endurance' ? ENDURANCE_SECONDS : GAME_SECONDS; }
+
+    function modeName(m) {
+      if (m === 'endurance') return 'キーボード部門・10分耐久';
+      if (m === 'flick') return 'フリック部門';
+      return 'キーボード部門';
+    }
+
+    // 残り時間の表示（60秒は「45.3」、10分耐久は「9:45.3」形式）
+    function formatLeft(sec) {
+      if (gameDuration >= 600) {
+        const mnt = Math.floor(sec / 60);
+        const s = sec - mnt * 60;
+        return mnt + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+      }
+      return sec.toFixed(1);
+    }
+
     /* ================= 画面切り替え ================= */
     function showPanel(name) {
       $('panelStart').classList.toggle('hidden', name !== 'start');
@@ -925,13 +1002,19 @@
     function setMode(newMode) {
       if (state === 'playing' || state === 'countdown') stopTimer();
       mode = newMode;
+      if (isKbMode(mode)) kbMode = mode;
       state = 'idle';
-      $('tabKeyboard').classList.toggle('active', mode === 'keyboard');
+      $('tabKeyboard').classList.toggle('active', isKbMode(mode));
       $('tabFlick').classList.toggle('active', mode === 'flick');
+      $('subModeRow').classList.toggle('hidden', !isKbMode(mode));
+      $('subSprint').classList.toggle('active', mode === 'keyboard');
+      $('subEndurance').classList.toggle('active', mode === 'endurance');
       $('modeDescKeyboard').classList.toggle('hidden', mode !== 'keyboard');
+      $('modeDescEndurance').classList.toggle('hidden', mode !== 'endurance');
       $('modeDescFlick').classList.toggle('hidden', mode !== 'flick');
+      $('gameModeSub').textContent = mode === 'endurance' ? '10分耐久の真剣勝負' : '60秒の真剣勝負';
       $('startBest').innerHTML = bestText(loadBest(mode));
-      $('rankingModeLabel').textContent = (mode === 'keyboard' ? 'キーボード部門' : 'フリック部門') + ' トップ10';
+      $('rankingModeLabel').textContent = modeName(mode) + ' トップ10';
       showPanel('start');
       loadRanking(mode);
       renderLocalBestLine();
@@ -941,8 +1024,10 @@
     function startGame() {
       saveName(($('playerName').value || '').trim().slice(0, 12));
       score = 0; okKeys = 0; missKeys = 0; submitted = false; lastResult = null;
-      if (mode === 'keyboard') {
-        kbSentences = makeQueue(SENTENCES_KEYBOARD, null);
+      gameDuration = durationFor(mode);
+      if (isKbMode(mode)) {
+        kbPool = mode === 'endurance' ? SENTENCES_LONG : SENTENCES_KEYBOARD;
+        kbSentences = makeQueue(kbPool, null);
         kbIndex = 0;
         setKbSentence(0);
       } else {
@@ -951,9 +1036,12 @@
         setFlSentence(0);
       }
       showPanel('play');
-      $('tbRomajiLine').classList.toggle('hidden', mode !== 'keyboard');
+      $('tbRomajiLine').classList.toggle('hidden', !isKbMode(mode));
       $('tbFlickInput').classList.toggle('hidden', mode !== 'flick');
       $('tbFlickInput').value = '';
+      $('tbTimeLeft').textContent = formatLeft(gameDuration);
+      $('tbTimebar').style.width = '100%';
+      $('tbTimebar').classList.remove('low');
       updateLive();
       runCountdown(function () {
         state = 'playing';
@@ -990,11 +1078,11 @@
 
     function tickTimer() {
       const elapsed = (Date.now() - startAt) / 1000;
-      const left = Math.max(0, GAME_SECONDS - elapsed);
-      $('tbTimeLeft').textContent = left.toFixed(1);
+      const left = Math.max(0, gameDuration - elapsed);
+      $('tbTimeLeft').textContent = formatLeft(left);
       const bar = $('tbTimebar');
-      bar.style.width = (left / GAME_SECONDS * 100) + '%';
-      bar.classList.toggle('low', left <= 10);
+      bar.style.width = (left / gameDuration * 100) + '%';
+      bar.classList.toggle('low', left <= (gameDuration >= 600 ? 30 : 10));
       if (left <= 0) finishGame();
     }
 
@@ -1012,7 +1100,7 @@
     function finishGame() {
       stopTimer();
       state = 'finished';
-      const elapsed = Math.min(GAME_SECONDS, (Date.now() - startAt) / 1000) || GAME_SECONDS;
+      const elapsed = Math.min(gameDuration, (Date.now() - startAt) / 1000) || gameDuration;
       const total = okKeys + missKeys;
       const accuracy = total > 0 ? Math.round(okKeys / total * 1000) / 10 : 100;
       const kpm = Math.round(score / (elapsed / 60));
@@ -1060,7 +1148,7 @@
     function nextKbSentence() {
       kbIndex++;
       if (kbIndex >= kbSentences.length) {
-        kbSentences = makeQueue(SENTENCES_KEYBOARD, kbSentences[kbSentences.length - 1]);
+        kbSentences = makeQueue(kbPool, kbSentences[kbSentences.length - 1]);
         kbIndex = 0;
       }
       setKbSentence(kbIndex);
@@ -1136,7 +1224,7 @@
     }
 
     document.addEventListener('keydown', function (e) {
-      if (state !== 'playing' || mode !== 'keyboard') return;
+      if (state !== 'playing' || !isKbMode(mode)) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1250,9 +1338,9 @@
     function renderLocalBestLine() {
       const rec = loadBest(mode);
       if (!rec) {
-        $('rankingLocalBest').innerHTML = 'この端末の自己ベスト（' + (mode === 'keyboard' ? 'キーボード部門' : 'フリック部門') + '）：まだありません。';
+        $('rankingLocalBest').innerHTML = 'この端末の自己ベスト（' + modeName(mode) + '）：まだありません。';
       } else {
-        $('rankingLocalBest').innerHTML = 'この端末の自己ベスト（' + (mode === 'keyboard' ? 'キーボード部門' : 'フリック部門') + '）：' +
+        $('rankingLocalBest').innerHTML = 'この端末の自己ベスト（' + modeName(mode) + '）：' +
           '<strong>' + rec.score + '</strong> かな（正確率 ' + rec.accuracy + '% ／ KPM ' + rec.kpm + ' ／ ' + formatDate(rec.date) + '）';
       }
     }
@@ -1317,8 +1405,10 @@
     }
 
     /* ================= イベント登録 ================= */
-    $('tabKeyboard').addEventListener('click', function () { setMode('keyboard'); });
+    $('tabKeyboard').addEventListener('click', function () { setMode(kbMode); });
     $('tabFlick').addEventListener('click', function () { setMode('flick'); });
+    $('subSprint').addEventListener('click', function () { setMode('keyboard'); });
+    $('subEndurance').addEventListener('click', function () { setMode('endurance'); });
     $('btnStart').addEventListener('click', startGame);
     $('btnQuit').addEventListener('click', quitGame);
     $('btnRetry').addEventListener('click', startGame);
