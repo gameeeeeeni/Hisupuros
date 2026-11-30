@@ -68,10 +68,60 @@
     display: flex; flex-direction: column; align-items: center;
     width: 96px;
     z-index: 2;
+    cursor: pointer;
+    text-decoration: none;
   }
   .char canvas {
     width: 48px; height: 48px;
     image-rendering: pixelated;
+    transition: transform 0.18s ease, filter 0.18s ease;
+    animation: charBob 2.8s ease-in-out infinite;
+  }
+  /* ホバー時：少し浮いて光る */
+  .char:hover canvas, .char:focus-visible canvas {
+    transform: translateY(-3px) scale(1.08);
+    filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 214, 130, 0.85));
+  }
+  .char:hover .nameplate, .char:focus-visible .nameplate {
+    background: rgba(60, 42, 16, 0.9);
+  }
+  .char:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  /* 常時の小さな上下ゆれ */
+  @keyframes charBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  .char:hover canvas { animation-play-state: paused; }
+  /* たまに席の周りを少し歩く */
+  .char.stroll { animation: charStroll 3.4s ease-in-out; }
+  .char.stroll-l { animation: charStrollL 3.4s ease-in-out; }
+  @keyframes charStroll {
+    0%, 100% { transform: translate(-50%, 0); }
+    30% { transform: translate(calc(-50% + 16px), 0); }
+    55% { transform: translate(calc(-50% + 16px), -2px); }
+    80% { transform: translate(calc(-50% + 4px), 0); }
+  }
+  @keyframes charStrollL {
+    0%, 100% { transform: translate(-50%, 0); }
+    30% { transform: translate(calc(-50% - 16px), 0); }
+    55% { transform: translate(calc(-50% - 16px), -2px); }
+    80% { transform: translate(calc(-50% - 4px), 0); }
+  }
+  /* 吹き出しが切り替わるときのポップ */
+  .bubble.pop { animation: bubblePop 0.35s ease; }
+  @keyframes bubblePop {
+    0% { transform: scale(0.8); }
+    60% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  .office-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .char canvas, .char.stroll, .char.stroll-l, .bubble.pop { animation: none; }
   }
   .bubble {
     position: relative;
@@ -228,6 +278,7 @@
       <div class="room-label" style="left:3%; bottom:4%;">休憩室</div>
       <!-- キャラはJSで配置 -->
     </div>
+    <p class="office-hint">キャラを押すと各AIのサイトが開きます</p>
   </section>
 
   <!-- ===== 案件ボード ===== -->
@@ -262,10 +313,10 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcekyXwRvRJT_l1a3ExZQh
 
 /* ===== ユニット定義 ===== */
 const UNITS = {
-  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' } },
-  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' } },
-  balthasar: { label: 'ChatGPT',             magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' } },
-  casper:    { label: 'Grok',                magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' } },
+  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' },  url: 'https://muse.ai',             title: 'めぐ（Muse）を開く' },
+  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' }, url: 'https://gemini.google.com', title: 'ミナ（Gemini）を開く' },
+  balthasar: { label: 'ChatGPT',             magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' }, url: 'https://chatgpt.com',       title: 'バル（ChatGPT）を開く' },
+  casper:    { label: 'Grok',                magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' }, url: 'https://grok.com',          title: 'キャス（Grok）を開く' },
 };
 
 /* 宛先文字列 → ユニットキーの判定 */
@@ -391,14 +442,21 @@ function drawRoom() {
 
 /* ===== キャラ配置 ===== */
 const bubbleEls = {};
+const charEls = {};
 function placeChars() {
   const office = document.getElementById('office');
-  Object.keys(UNITS).forEach(function (key) {
+  Object.keys(UNITS).forEach(function (key, idx) {
     const u = UNITS[key];
-    const div = document.createElement('div');
+    const div = document.createElement('a');
     div.className = 'char';
     div.style.left = u.pos.left;
     div.style.top = u.pos.top;
+    div.href = u.url;
+    div.target = '_blank';
+    div.rel = 'noopener noreferrer';
+    div.title = u.title;
+    div.setAttribute('aria-label', u.title);
+    charEls[key] = div;
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -408,6 +466,8 @@ function placeChars() {
 
     const cv = document.createElement('canvas');
     cv.width = 16; cv.height = 16;
+    cv.style.animationDelay = (idx * 0.7) + 's';
+    cv.style.animationDuration = (2.6 + idx * 0.25) + 's';
     drawChar(cv, key, u.color);
     div.appendChild(cv);
 
@@ -419,6 +479,25 @@ function placeChars() {
 
     office.appendChild(div);
   });
+}
+
+/* たまにランダムなキャラが席の周りを少し歩く */
+function startStrolling() {
+  const keys = Object.keys(charEls);
+  if (keys.length === 0) return;
+  setInterval(function () {
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    const el = charEls[key];
+    if (!el || el.classList.contains('stroll') || el.classList.contains('stroll-l')) return;
+    const cls = Math.random() < 0.5 ? 'stroll' : 'stroll-l';
+    el.classList.add(cls);
+    el.addEventListener('animationend', function handler(ev) {
+      if (ev.animationName === 'charStroll' || ev.animationName === 'charStrollL') {
+        el.classList.remove('stroll', 'stroll-l');
+        el.removeEventListener('animationend', handler);
+      }
+    });
+  }, 5000);
 }
 
 /* 状態文字列 → 吹き出しのクラスと文言 */
@@ -438,8 +517,15 @@ function updateBubbles(logs) {
     if (!key || seen[key]) return;
     seen[key] = true;
     const st = bubbleState(log.status);
-    bubbleEls[key].className = st.cls;
-    bubbleEls[key].textContent = st.text;
+    const bubble = bubbleEls[key];
+    const changed = bubble.textContent !== st.text;
+    bubble.className = st.cls;
+    bubble.textContent = st.text;
+    if (changed) {
+      bubble.classList.remove('pop');
+      void bubble.offsetWidth;
+      bubble.classList.add('pop');
+    }
   });
 }
 
@@ -597,6 +683,7 @@ async function sendDirective() {
 /* ===== 初期化 ===== */
 drawRoom();
 placeChars();
+startStrolling();
 document.getElementById('directiveSend').addEventListener('click', sendDirective);
 loadData();
 </script>
