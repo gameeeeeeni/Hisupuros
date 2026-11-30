@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>博麗お賽銭クリッカー（試作版）</title>
+  <style>
+    :root {
+      --bg-dark: #161118;
+      --panel-bg: #231b26;
+      --border-red: #d9383a;
+      --border-gold: #e6b422;
+      --text-main: #f8f4e6;
+      --text-muted: #b8aec8;
+      --btn-bg: #2f2433;
+      --btn-hover: #3f3045;
+      --accent-green: #4cd97b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: "Courier New", Consolas, "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(217, 56, 58, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(230, 180, 34, 0.1) 0%, transparent 40%);
+    }
+
+    /* ドット絵風ピクセル枠線 */
+    .pixel-box {
+      background: var(--panel-bg);
+      border: 4px solid var(--text-main);
+      box-shadow:
+        0 0 0 4px var(--bg-dark),
+        0 0 0 6px var(--border-red),
+        inset 0 0 16px rgba(0, 0, 0, 0.6);
+      border-radius: 4px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ヘッダー */
+    header {
+      text-align: center;
+      padding: 12px 10px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      color: var(--border-gold);
+      text-shadow: 2px 2px 0 #8a1c1c;
+    }
+
+    .top-controls {
+      margin-top: 8px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .mini-btn {
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 2px solid var(--text-muted);
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .mini-btn:active {
+      transform: translateY(2px);
+    }
+
+    /* ステータス＆お賽銭箱エリア */
+    .stage {
+      padding: 18px 14px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .score-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .score-value {
+      font-size: 2.1rem;
+      font-weight: bold;
+      color: var(--border-gold);
+      text-shadow: 2px 2px 0 #000;
+      margin: 4px 0;
+      word-break: break-all;
+    }
+
+    .sub-stats {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      font-size: 0.82rem;
+      color: var(--accent-green);
+      margin-bottom: 16px;
+    }
+
+    /* CSSドット絵風・お賽銭箱ボタン */
+    .saisen-wrapper {
+      position: relative;
+      display: inline-block;
+      margin: 6px 0 10px;
+    }
+
+    .saisen-box {
+      width: 170px;
+      height: 130px;
+      background: linear-gradient(180deg, #9c5a2b 0%, #6e3b17 100%);
+      border: 4px solid #3a1d08;
+      box-shadow:
+        inset 0 6px 0 #b8733e,
+        inset 0 -8px 0 #4a260c,
+        0 8px 0 #110b12;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.06s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .saisen-box:active,
+    .saisen-box.clicked {
+      transform: scale(0.93) translateY(4px);
+      box-shadow:
+        inset 0 4px 0 #b8733e,
+        0 3px 0 #110b12;
+    }
+
+    /* お賽銭箱の格子（スリット） */
+    .saisen-slats {
+      width: 134px;
+      height: 22px;
+      background: #2b1405;
+      border: 3px solid #4a260c;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .saisen-slats span {
+      width: 10px;
+      height: 16px;
+      background: #8c4f23;
+    }
+
+    /* 奉納プレート */
+    .saisen-plate {
+      background: #f5ebd6;
+      color: #1c140d;
+      border: 3px solid #3a1d08;
+      padding: 4px 16px;
+      font-weight: bold;
+      font-size: 1.1rem;
+      letter-spacing: 0.2em;
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+    }
+
+    /* 紅白の鈴紐デコレーション */
+    .rope-deco {
+      font-size: 1.3rem;
+      margin-bottom: 4px;
+      letter-spacing: 4px;
+    }
+
+    .tap-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* フローティング数値演出 */
+    .float-text {
+      position: absolute;
+      pointer-events: none;
+      font-weight: bold;
+      font-size: 1.1rem;
+      color: #ffe869;
+      text-shadow: 2px 2px 0 #9e1b1b;
+      animation: floatUp 0.75s ease-out forwards;
+      z-index: 20;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-55px) scale(1.2);
+      }
+    }
+
+    /* ショップ（強化・施設） */
+    .shop-section {
+      padding: 14px;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      color: var(--border-red);
+      border-bottom: 2px dashed var(--text-muted);
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .shop-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--btn-bg);
+      border: 2px solid #594661;
+      padding: 10px;
+      gap: 10px;
+      transition: background 0.15s;
+    }
+
+    .shop-item.affordable {
+      border-color: var(--border-gold);
+      background: #36283b;
+    }
+
+    .item-icon {
+      font-size: 1.7rem;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a131d;
+      border: 2px solid var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-header {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .item-name {
+      font-weight: bold;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    .item-count {
+      font-size: 0.8rem;
+      color: var(--border-gold);
+      font-weight: bold;
+    }
+
+    .item-desc {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .buy-btn {
+      background: #4a3b52;
+      color: #8e8296;
+      border: 2px solid #6b5975;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 0.82rem;
+      cursor: not-allowed;
+      min-width: 96px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .shop-item.affordable .buy-btn {
+      background: #b8292b;
+      color: #fff;
+      border-color: var(--border-gold);
+      cursor: pointer;
+      box-shadow: 0 3px 0 #5e1112;
+    }
+
+    .shop-item.affordable .buy-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #5e1112;
+    }
+
+    /* クレジット表記（必須） */
+    footer {
+      margin-top: 6px;
+      padding: 12px;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+      text-align: center;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid #3c2f42;
+    }
+
+    .save-toast {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      background: #1d2b22;
+      color: var(--accent-green);
+      border: 2px solid var(--accent-green);
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    .save-toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- ヘッダー -->
+    <header class="pixel-box">
+      <h1>⛩️ 博麗お賽銭クリッカー ⛩️</h1>
+      <div class="top-controls">
+        <button id="soundToggleBtn" class="mini-btn">🔊 効果音: ON</button>
+        <button id="resetBtn" class="mini-btn">🗑️ データ初期化</button>
+      </div>
+    </header>
+
+    <!-- メインクリッカーエリア -->
+    <main class="pixel-box stage" id="stageArea">
+      <div class="score-label">現在の賽銭</div>
+      <div class="score-value"><span id="saisenDisplay">0</span> 円</div>
+      <div class="sub-stats">
+        <span>クリック力: +<span id="cpcDisplay">1</span> 円</span>
+        <span>自動収入: +<span id="cpsDisplay">0</span> 円/秒</span>
+      </div>
+
+      <div class="rope-deco">🎀 🔔 🎀</div>
+      <div class="saisen-wrapper">
+        <button id="saisenBtn" class="saisen-box" aria-label="お賽銭箱をクリック">
+          <div class="saisen-slats">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="saisen-plate">奉納</div>
+        </button>
+      </div>
+      <div class="tap-hint">▲ お賽銭箱をタップして奉納しよう！ ▲</div>
+    </main>
+
+    <!-- クリック強化アップグレード -->
+    <section class="pixel-box shop-section">
+      <div class="section-title">
+        <span>⚡ クリック強化</span>
+        <span style="font-size:0.75rem; color:var(--text-muted);">1タップの獲得量UP</span>
+      </div>
+      <div class="item-list" id="upgradeList"></div>
+    </section>
+
+    <!-- 自動生産施設（3種） -->
+    <section class="pixel-box shop-section">
+      <div class="section-title">
+        <span>🏮 自動生産（仲間・施設）</span>
+        <span style="font-size:0.75rem; color:var(--text-muted);">毎秒自動で賽銭増加</span>
+      </div>
+      <div class="item-list" id="facilityList"></div>
+    </section>
+
+    <!-- 二次創作クレジット表記 -->
+    <footer>
+      本作品は「東方Project」を原作とする二次創作作品です。<br>
+      原作：東方Project／原作者：上海アリス幻樂団（ZUN）。<br>
+      本作品は公式とは関係のないファンメイド作品です。
+    </footer>
+  </div>
+
+  <div id="saveToast" class="save-toast">💾 自動セーブ完了</div>
+
+  <script>
+    // ===========================
+    // 1. Web Audio API 効果音エンジン（外部音源なし）
+    // ===========================
+    const SoundEngine = {
+      ctx: null,
+      enabled: true,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      // コイン投入音（チャリン♪）
+      playCoin() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(987.77, now);        // B5
+        osc.frequency.setValueAtTime(1318.51, now + 0.06); // E6
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.25);
+      },
+
+      // 購入・レベルアップ音（ピロリン♪）
+      playBuy() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.045);
+
+          gain.gain.setValueAtTime(0.1, now + idx * 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.18);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.045);
+          osc.stop(now + idx * 0.045 + 0.18);
+        });
+      }
+    };
+
+    // ===========================
+    // 2. ゲームデータ定義
+    // ===========================
+    const SAVE_KEY = 'toho_saisen_clicker_mvp_v1';
+
+    const UPGRADE_DEFS = [
+      {
+        id: 'gohei_polish',
+        name: 'お祓い棒の磨き上げ',
+        icon: '🪄',
+        desc: 'クリックあたりの賽銭 +1 円',
+        baseCost: 15,
+        costRate: 1.45,
+        power: 1
+      },
+      {
+        id: 'reimu_spirit',
+        name: '巫女の気合注入',
+        icon: '🎀',
+        desc: 'クリックあたりの賽銭 +5 円',
+        baseCost: 120,
+        costRate: 1.55,
+        power: 5
+      }
+    ];
+
+    const FACILITY_DEFS = [
+      {
+        id: 'cleaning',
+        name: '境内のお掃除',
+        icon: '🧹',
+        desc: '参拝客が増えて毎秒 +1 円',
+        baseCost: 25,
+        costRate: 1.22,
+        cps: 1
+      },
+      {
+        id: 'mushroom',
+        name: '魔法の森のキノコ狩り',
+        icon: '🍄',
+        desc: '怪しい商売で毎秒 +8 円',
+        baseCost: 200,
+        costRate: 1.25,
+        cps: 8
+      },
+      {
+        id: 'teatime',
+        name: '紅魔館のティータイム',
+        icon: '☕',
+        desc: '優雅なお茶会で毎秒 +45 円',
+        baseCost: 1200,
+        costRate: 1.28,
+        cps: 45
+      }
+    ];
+
+    // ===========================
+    // 3. ゲーム状態管理
+    // ===========================
+    let state = {
+      saisen: 0,
+      upgrades: {
+        gohei_polish: 0,
+        reimu_spirit: 0
+      },
+      facilities: {
+        cleaning: 0,
+        mushroom: 0,
+        teatime: 0
+      },
+      soundEnabled: true
+    };
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.saisen = Number(parsed.saisen) || 0;
+          state.upgrades = Object.assign(state.upgrades, parsed.upgrades || {});
+          state.facilities = Object.assign(state.facilities, parsed.facilities || {});
+          if (typeof parsed.soundEnabled === 'boolean') {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+        }
+      } catch (e) {
+        console.warn('セーブデータの読み込みに失敗しました:', e);
+      }
+      SoundEngine.enabled = state.soundEnabled;
+    }
+
+    function saveGame(showToast = false) {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (showToast) {
+          const toast = document.getElementById('saveToast');
+          toast.classList.add('show');
+          setTimeout(() => toast.classList.remove('show'), 1200);
+        }
+      } catch (e) {
+        console.warn('セーブに失敗しました:', e);
+      }
+    }
+
+    // 計算ヘルパー
+    function getClickPower() {
+      let power = 1;
+      UPGRADE_DEFS.forEach(u => {
+        power += (state.upgrades[u.id] || 0) * u.power;
+      });
+      return power;
+    }
+
+    function getCps() {
+      let total = 0;
+      FACILITY_DEFS.forEach(f => {
+        total += (state.facilities[f.id] || 0) * f.cps;
+      });
+      return total;
+    }
+
+    function getItemCost(def, count) {
+      return Math.floor(def.baseCost * Math.pow(def.costRate, count));
+    }
+
+    function formatNum(num) {
+      return Math.floor(num).toLocaleString('ja-JP');
+    }
+
+    // ===========================
+    // 4. UI描画・インタラクション
+    // ===========================
+    function buildShopDOM() {
+      const upgradeList = document.getElementById('upgradeList');
+      upgradeList.innerHTML = UPGRADE_DEFS.map(u => `
+        <div class="shop-item" id="row-${u.id}">
+          <div class="item-icon">${u.icon}</div>
+          <div class="item-info">
+            <div class="item-header">
+              <span class="item-name">${u.name}</span>
+              <span class="item-count" id="count-${u.id}">Lv.0</span>
+            </div>
+            <div class="item-desc">${u.desc}</div>
+          </div>
+          <button class="buy-btn" id="btn-${u.id}" onclick="buyUpgrade('${u.id}')">
+            0 円
+          </button>
+        </div>
+      `).join('');
+
+      const facilityList = document.getElementById('facilityList');
+      facilityList.innerHTML = FACILITY_DEFS.map(f => `
+        <div class="shop-item" id="row-${f.id}">
+          <div class="item-icon">${f.icon}</div>
+          <div class="item-info">
+            <div class="item-header">
+              <span class="item-name">${f.name}</span>
+              <span class="item-count" id="count-${f.id}">0個</span>
+            </div>
+            <div class="item-desc">${f.desc}</div>
+          </div>
+          <button class="buy-btn" id="btn-${f.id}" onclick="buyFacility('${f.id}')">
+            0 円
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateUI() {
+      document.getElementById('saisenDisplay').textContent = formatNum(state.saisen);
+      document.getElementById('cpcDisplay').textContent = formatNum(getClickPower());
+      document.getElementById('cpsDisplay').textContent = formatNum(getCps());
+
+      UPGRADE_DEFS.forEach(u => {
+        const count = state.upgrades[u.id] || 0;
+        const cost = getItemCost(u, count);
+        const row = document.getElementById(`row-${u.id}`);
+        const btn = document.getElementById(`btn-${u.id}`);
+        document.getElementById(`count-${u.id}`).textContent = `Lv.${count}`;
+        btn.textContent = `${formatNum(cost)} 円`;
+        if (state.saisen >= cost) {
+          row.classList.add('affordable');
+        } else {
+          row.classList.remove('affordable');
+        }
+      });
+
+      FACILITY_DEFS.forEach(f => {
+        const count = state.facilities[f.id] || 0;
+        const cost = getItemCost(f, count);
+        const row = document.getElementById(`row-${f.id}`);
+        const btn = document.getElementById(`btn-${f.id}`);
+        document.getElementById(`count-${f.id}`).textContent = `${count}個`;
+        btn.textContent = `${formatNum(cost)} 円`;
+        if (state.saisen >= cost) {
+          row.classList.add('affordable');
+        } else {
+          row.classList.remove('affordable');
+        }
+      });
+
+      document.getElementById('soundToggleBtn').textContent =
+        SoundEngine.enabled ? '🔊 効果音: ON' : '🔇 効果音: OFF';
+    }
+
+    function spawnFloatText(x, y, amount) {
+      const stage = document.getElementById('stageArea');
+      const rect = stage.getBoundingClientRect();
+      const el = document.createElement('div');
+      el.className = 'float-text';
+      el.textContent = `+${formatNum(amount)}`;
+
+      // 座標計算（キーボード操作時などは中央付近に出す）
+      const posX = x ? (x - rect.left - 20) : (rect.width / 2 - 20 + (Math.random() * 40 - 20));
+      const posY = y ? (y - rect.top - 20) : (rect.height / 2);
+
+      el.style.left = `${posX}px`;
+      el.style.top = `${posY}px`;
+      stage.appendChild(el);
+
+      setTimeout(() => el.remove(), 750);
+    }
+
+    function handleSaisenClick(e) {
+      const gain = getClickPower();
+      state.saisen += gain;
+      SoundEngine.playCoin();
+
+      const clientX = e.clientX || (e.touches && e.touches[0] && e.touches[0].clientX);
+      const clientY = e.clientY || (e.touches && e.touches[0] && e.touches[0].clientY);
+      spawnFloatText(clientX, clientY, gain);
+
+      updateUI();
+    }
+
+    window.buyUpgrade = function(id) {
+      const def = UPGRADE_DEFS.find(u => u.id === id);
+      if (!def) return;
+      const count = state.upgrades[id] || 0;
+      const cost = getItemCost(def, count);
+      if (state.saisen < cost) return;
+
+      state.saisen -= cost;
+      state.upgrades[id] = count + 1;
+      SoundEngine.playBuy();
+      saveGame();
+      updateUI();
+    };
+
+    window.buyFacility = function(id) {
+      const def = FACILITY_DEFS.find(f => f.id === id);
+      if (!def) return;
+      const count = state.facilities[id] || 0;
+      const cost = getItemCost(def, count);
+      if (state.saisen < cost) return;
+
+      state.saisen -= cost;
+      state.facilities[id] = count + 1;
+      SoundEngine.playBuy();
+      saveGame();
+      updateUI();
+    };
+
+    // ===========================
+    // 5. 初期化＆ゲームループ
+    // ===========================
+    document.getElementById('saisenBtn').addEventListener('click', handleSaisenClick);
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      SoundEngine.enabled = !SoundEngine.enabled;
+      state.soundEnabled = SoundEngine.enabled;
+      if (SoundEngine.enabled) SoundEngine.playCoin();
+      saveGame();
+      updateUI();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (confirm('賽銭とレベルをすべて初期化しますか？')) {
+        localStorage.removeItem(SAVE_KEY);
+        state = {
+          saisen: 0,
+          upgrades: { gohei_polish: 0, reimu_spirit: 0 },
+          facilities: { cleaning: 0, mushroom: 0, teatime: 0 },
+          soundEnabled: SoundEngine.enabled
+        };
+        updateUI();
+      }
+    });
+
+    // 起動処理
+    loadGame();
+    buildShopDOM();
+    updateUI();
+
+    // 100msごとに自動収入を加算（滑らかなカウントアップ）
+    setInterval(() => {
+      const cps = getCps();
+      if (cps > 0) {
+        state.saisen += cps / 10;
+        updateUI();
+      }
+    }, 100);
+
+    // 10秒ごとに自動セーブ
+    setInterval(() => {
+      saveGame(true);
+    }, 10000);
+  </script>
+</body>
+</html>
