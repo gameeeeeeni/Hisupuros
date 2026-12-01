@@ -47,6 +47,50 @@
     padding-bottom: 6px; margin-bottom: 12px;
   }
 
+  /* ===== タブ ===== */
+  .tabbar {
+    position: sticky; top: 0; z-index: 60;
+    display: flex; gap: 6px;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    background: var(--bg);
+    padding: 8px 2px; margin-bottom: 12px;
+    scrollbar-width: none;
+  }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tabbtn {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 15px; font-weight: 700;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tabbtn.active {
+    color: #1a1206;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .tabbtn .cnt {
+    display: inline-block;
+    min-width: 20px; padding: 0 5px;
+    margin-left: 5px;
+    font-size: 12px; line-height: 20px; text-align: center;
+    border-radius: 999px;
+    background: #7f1d1d; color: #fecaca;
+    vertical-align: 2px;
+  }
+  .tabbtn.active .cnt { background: #1a1206; color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .tab-panel > h2 { display: none; }
+
+  /* ===== 読みやすさ ===== */
+  .report-body, .report-notes, .qa, .log-sub { line-height: 1.8; }
+
   /* ===== 仮想オフィス ===== */
   .office {
     position: relative;
@@ -370,32 +414,41 @@
     <p class="office-hint" id="officeHint">キャラを押すと各AIのサイトが開きます</p>
   </section>
 
+  <!-- ===== タブ ===== -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tabbtn" data-tab="reports">日報</button>
+    <button class="tabbtn" data-tab="cases">案件ボード</button>
+    <button class="tabbtn" data-tab="logs">会議ログ</button>
+    <button class="tabbtn" data-tab="groups">案件別まとめ</button>
+    <button class="tabbtn" data-tab="directives">社長指示<span class="cnt" id="directivePendingCnt" style="display:none;"></span></button>
+  </nav>
+
   <!-- ===== 案件ボード ===== -->
-  <section>
+  <section class="tab-panel" id="panel-cases">
     <h2>案件ボード</h2>
     <div id="caseBoard"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 日報 ===== -->
-  <section>
+  <section class="tab-panel" id="panel-reports">
     <h2>日報</h2>
     <div id="reportList"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 会議ログ ===== -->
-  <section>
+  <section class="tab-panel" id="panel-logs">
     <h2>会議ログ</h2>
     <div id="logTimeline"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 案件別まとめ ===== -->
-  <section>
+  <section class="tab-panel" id="panel-groups">
     <h2>案件別まとめ</h2>
     <div id="caseGroups"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 社長指示 ===== -->
-  <section>
+  <section class="tab-panel" id="panel-directives">
     <h2>社長指示</h2>
     <textarea id="directiveText" placeholder="めぐへの指示を書いてください（例：来週のマルシェ準備の進捗をまとめて）"></textarea>
     <div>
@@ -898,6 +951,27 @@ function updateOfficeScene(data) {
     : 'キャラを押すと各AIのサイトが開きます';
 }
 
+/* ===== タブ切り替え ===== */
+const TAB_KEY = 'meg_active_tab';
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(function (p) {
+    p.classList.toggle('active', p.id === 'panel-' + name);
+  });
+  document.querySelectorAll('.tabbtn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.tab === name);
+  });
+  try { localStorage.setItem(TAB_KEY, name); } catch (e) {}
+}
+document.querySelectorAll('.tabbtn').forEach(function (b) {
+  b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+});
+(function initTab() {
+  let saved = 'reports';
+  try { saved = localStorage.getItem(TAB_KEY) || 'reports'; } catch (e) {}
+  if (!document.getElementById('panel-' + saved)) saved = 'reports';
+  switchTab(saved);
+})();
+
 /* ===== データ取得 ===== */
 let lastData = null;
 async function loadData() {
@@ -915,6 +989,12 @@ async function loadData() {
     renderLogs(data.logs);
     renderCaseGroups(data.logs, data.cases);
     renderDirectives(data.directives);
+    const pendingCnt = (data.directives || []).filter(function (d) { return d.status === '未対応'; }).length;
+    const cntEl = document.getElementById('directivePendingCnt');
+    if (cntEl) {
+      cntEl.textContent = pendingCnt;
+      cntEl.style.display = pendingCnt > 0 ? '' : 'none';
+    }
     updateBubbles(data.logs);
     updateOfficeScene(data);
   } catch (err) {
