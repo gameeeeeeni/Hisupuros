@@ -887,12 +887,14 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      gap: 6px;
+      padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
     }
 
-    /* HUD（常時表示） */
-    .hud { flex: 0 0 auto; padding: 8px 10px; position: relative; }
+    /* HUD（常時表示）。フェーズ2.1：高さ配分の見直しで全体をコンパクト化し、
+       下のパネル領域が潰れないようにする */
+    .hud { flex: 0 0 auto; padding: 7px 9px; position: relative; }
+    .hud h1 { font-size: clamp(0.95rem, 3.9vw, 1.2rem); }
     .hud-top {
       display: flex;
       flex-wrap: wrap;
@@ -901,11 +903,16 @@
       gap: 2px 10px;
     }
     .hud .header-meta { margin-top: 0; font-size: 0.68rem; gap: 5px; }
-    .score-block { margin-top: 2px; }
-    .hud .score-value { font-size: clamp(1.45rem, 6.2vw, 1.95rem); }
-    .hud .sub-stats { margin-bottom: 4px; font-size: 0.74rem; }
-    .hud .extra-stats { margin-bottom: 6px; font-size: 0.7rem; gap: 7px; padding: 4px 6px; }
-    .hud-gauges { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+    /* ラベル・賽銭・サブ統計をベースライン揃えの横並びにして縦を節約する */
+    .score-block { margin-top: 1px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; }
+    .hud .score-label { font-size: 0.66rem; }
+    .hud .score-value { font-size: clamp(1.3rem, 5.4vw, 1.7rem); }
+    .hud .sub-stats { margin-bottom: 0; font-size: 0.72rem; }
+    /* 倍率系は1行の横スクロール帯にして、折り返しでHUDが伸びないようにする */
+    .hud .extra-stats { margin-bottom: 5px; font-size: 0.66rem; gap: 6px; padding: 3px 5px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+    .hud .extra-stats::-webkit-scrollbar { display: none; }
+    .hud .extra-stats > span { white-space: nowrap; }
+    .hud-gauges { display: flex; flex-direction: column; gap: 4px; text-align: left; }
     .hud-gauges .gauge-header { font-size: 0.72rem; flex-wrap: nowrap; }
     /* フィーバー発動で右側の文言が長くなっても折り返してHUDが伸びないようにする */
     .hud-gauges .gauge-header > span:first-child {
@@ -917,9 +924,9 @@
     .hud-gauges .gauge-header > span:last-child { white-space: nowrap; flex: 0 0 auto; }
     .hud-gauges .incident-btn { white-space: nowrap; }
     .hud .score-value { white-space: nowrap; }
-    .hud-gauges .progress-track { height: 10px; margin-top: 2px; }
-    .hud-gauges .incident-action-row { margin-top: 3px; font-size: 0.72rem; }
-    .hud-gauges .incident-btn { padding: 5px 10px; font-size: 0.74rem; }
+    .hud-gauges .progress-track { height: 8px; margin-top: 1px; }
+    .hud-gauges .incident-action-row { margin-top: 2px; font-size: 0.72rem; }
+    .hud-gauges .incident-btn { padding: 4px 9px; font-size: 0.74rem; }
 
     /* フィーバーゲージの「熱」表現（--heat はJSが0..1で設定） */
     .progress-fill-fever {
@@ -927,17 +934,19 @@
     }
     body.fever-active .progress-fill-fever { box-shadow: 0 0 12px rgba(255, 190, 60, 0.95); }
 
-    /* ステージ（コンパクト化）。極端に低い画面ではパネル側を先に縮め、
-       それでも溢れる場合はステージ側が少し縮んで（overflow:hiddenで内側が切れる）
-       タブバーが画面外へ押し出されるのを防ぐ */
-    .stage { flex: 0 1 auto; min-height: 0; padding: 9px 10px; }
-    .stage .visitors-strip { padding: 4px 8px; margin-bottom: 7px; font-size: 0.7rem; }
-    .stage .visitors-icons { min-height: 20px; font-size: 0.88rem; }
-    .stage .chara-banner { padding: 6px 8px; margin-bottom: 6px; font-size: 0.73rem; }
-    .stage .banner-sprite-box { width: 38px; height: 38px; }
+    /* ステージ（コンパクト化）。フェーズ2.1：パネル領域の最低高さを守るため
+       ステージに高さ上限を設け、内部の大きい要素は画面高さ（dvh）で縮むようにする。
+       溢れる場合は overflow:hidden で内側（末尾のヒント側）が切れ、
+       タブバーやパネルが画面外へ押し出されるのを防ぐ */
+    .stage { flex: 0 1 auto; min-height: 0; max-height: min(300px, 42dvh); overflow: hidden; padding: 8px 9px; }
+    .stage .visitors-strip { padding: 4px 8px; margin-bottom: 5px; font-size: 0.7rem; }
+    .stage .visitors-icons { min-height: 18px; max-height: 30px; overflow: hidden; font-size: 0.88rem; }
+    .stage .chara-banner { padding: 5px 7px; margin-bottom: 5px; font-size: 0.73rem; }
+    .stage .chara-banner > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .stage .banner-sprite-box { width: clamp(28px, 4.5dvh, 36px); height: clamp(28px, 4.5dvh, 36px); }
     .rope-deco { animation-duration: var(--rope-dur, 3.2s); font-size: 1rem; margin-bottom: 2px; }
-    .saisen-box { width: 136px; height: 96px; }
-    .saisen-slats { width: 106px; height: 17px; margin-bottom: 7px; }
+    .saisen-box { width: 130px; height: clamp(64px, 11dvh, 92px); }
+    .saisen-slats { width: 106px; height: 17px; margin-bottom: 5px; }
     .saisen-slats span { height: 11px; }
     .saisen-plate { font-size: 0.95rem; padding: 3px 13px; }
     .saisen-wrapper { margin: 2px 0 3px; }
@@ -949,12 +958,12 @@
       justify-content: center;
       align-items: flex-end;
       gap: 8px;
-      min-height: 42px;
+      min-height: clamp(30px, 5dvh, 40px);
       margin-bottom: 2px;
     }
     .stage-chara {
-      width: 40px;
-      height: 40px;
+      width: clamp(30px, 5dvh, 38px);
+      height: clamp(30px, 5dvh, 38px);
       background: rgba(0, 0, 0, 0.35);
       border: 2px solid #4e3c54;
       display: flex;
@@ -971,8 +980,9 @@
       box-shadow: 0 0 8px rgba(230, 180, 34, 0.55);
     }
 
-    /* パネル領域（内部だけスクロール）。basisを0にして残り高さをそのまま受け取る */
-    .panel-area { flex: 1 1 0px; min-height: 0; display: flex; }
+    /* パネル領域（内部だけスクロール）。フェーズ2.1：最低150pxを保証し、
+       HUDとステージが大きくてもタブの中身が潰れて見えなくならないようにする */
+    .panel-area { flex: 1 1 auto; min-height: 150px; display: flex; }
     .tab-panel {
       flex: 1 1 auto;
       min-height: 0;
@@ -984,7 +994,7 @@
 
     /* 下部タブバー */
     .tabs.tabbar { flex: 0 0 auto; }
-    .tabbar .tab-btn { padding: 11px 4px; font-size: 0.76rem; }
+    .tabbar .tab-btn { padding: 8px 4px; font-size: 0.76rem; }
     .save-toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
 
     /* 設定タブの行レイアウト */
@@ -1100,18 +1110,19 @@
       text-shadow: 2px 2px 0 #000, 0 0 22px rgba(255, 190, 60, 0.85);
     }
 
-    /* 低い画面向けの圧縮 */
-    @media (max-height: 720px) {
-      .app { gap: 6px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    /* 低い画面向けの圧縮（フェーズ2.1で対象を少し広げた） */
+    @media (max-height: 780px) {
+      .app { gap: 5px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
       .hud { padding: 6px 8px; }
       .hud .score-value { font-size: clamp(1.25rem, 5.6vw, 1.6rem); }
       .stage { padding: 7px 8px; }
-      .saisen-box { width: 118px; height: 82px; }
+      .saisen-box { width: 118px; height: 76px; }
       .saisen-slats { width: 92px; }
       .stage .banner-sprite-box { width: 32px; height: 32px; }
       .stage-charas { min-height: 34px; }
       .stage-chara { width: 34px; height: 34px; }
-      .tabbar .tab-btn { padding: 8px 4px; }
+      .tap-hint { display: none; }
+      .tabbar .tab-btn { padding: 7px 4px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1343,8 +1354,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.1 / 2026-12-01）</div>
         <div style="margin-top:4px;">
+          ・フェーズ2.1：小さい画面でタブの中身が見えなくなる問題を修正（HUD・ステージをコンパクト化し、パネル領域の高さを確保）<br>
           ・フェーズ2：スクロールなしの1画面レイアウト化／設定タブへコントロール集約／下部タブバー固定／数字とフィーバーの演出強化<br>
           ・フェーズ1：HUD整理と倍率の見せ方／神社ステージの箱庭化（基礎）／タップ演出の強化
         </div>
