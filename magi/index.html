@@ -233,6 +233,25 @@
   .badge.done { color: #4ade80; }
   .badge.wait { color: #facc15; }
 
+  /* ===== 日報 ===== */
+  .report-card {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--jade);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .report-card h3 { font-size: 15px; margin-bottom: 6px; }
+  .report-body { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .report-notes {
+    font-size: 13px; color: var(--muted);
+    white-space: pre-wrap; word-break: break-word;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px dashed var(--line);
+  }
+  .report-notes b { color: var(--text); }
+
   /* ===== 会議ログ ===== */
   .log-item {
     border-left: 3px solid var(--line);
@@ -355,6 +374,12 @@
   <section>
     <h2>案件ボード</h2>
     <div id="caseBoard"><p class="empty">読み込み中…</p></div>
+  </section>
+
+  <!-- ===== 日報 ===== -->
+  <section>
+    <h2>日報</h2>
+    <div id="reportList"><p class="empty">読み込み中…</p></div>
   </section>
 
   <!-- ===== 会議ログ ===== -->
@@ -692,6 +717,27 @@ function renderCases(cases) {
   el.innerHTML = html;
 }
 
+/* ===== 描画：日報 ===== */
+function renderReports(reports) {
+  const el = document.getElementById('reportList');
+  if (!el) return;
+  if (!reports || reports.length === 0) {
+    el.innerHTML = '<p class="empty">日報はまだありません。</p>';
+    return;
+  }
+  let html = '';
+  reports.forEach(function (r) {
+    html += '<div class="report-card">'
+      + '<h3>' + esc(r.date) + ' の日報</h3>'
+      + '<div class="report-body">' + esc(r.body) + '</div>';
+    if (r.notes) {
+      html += '<div class="report-notes"><b>明日・申し送り</b>\n' + esc(r.notes) + '</div>';
+    }
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+
 /* ===== 描画：会議ログ（1件分） ===== */
 function renderLogItem(log, showCase) {
   const key = unitKeyOf(log.to);
@@ -865,6 +911,7 @@ async function loadData() {
     const data = await res.json();
     lastData = data;
     renderCases(data.cases);
+    renderReports(data.reports);
     renderLogs(data.logs);
     renderCaseGroups(data.logs, data.cases);
     renderDirectives(data.directives);
