@@ -940,19 +940,19 @@
 
     /* ステージ。フェーズ2.3：パネルがボトムシート（オーバーレイ）になったため、
        ステージは通常フローの残り全域を占める（flex: 1 1 auto）。パネルの開閉で
-       ステージの高さは変わらず、圧縮・クリッピングもしない。中身のサイズは
-       フェーズ2.1時点の値に戻した（2.2 で入れたお賽銭箱等の縮小を取り消し） */
+       ステージの高さは変わらず、圧縮・クリッピングもしない。
+       フェーズ2.5：お賽銭箱とステージ上のキャラを約1.3〜1.4倍に拡大 */
     .stage { flex: 1 1 auto; min-height: 0; padding: 8px 9px; }
     .stage .visitors-strip { padding: 4px 8px; margin-bottom: 5px; font-size: 0.7rem; }
     .stage .visitors-icons { min-height: 18px; max-height: 30px; overflow: hidden; font-size: 0.88rem; }
     .stage .chara-banner { padding: 5px 7px; margin-bottom: 5px; font-size: 0.73rem; }
     .stage .chara-banner > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .stage .banner-sprite-box { width: clamp(28px, 4.5dvh, 36px); height: clamp(28px, 4.5dvh, 36px); }
+    .stage .banner-sprite-box { width: clamp(36px, 6dvh, 48px); height: clamp(36px, 6dvh, 48px); }
     .rope-deco { animation-duration: var(--rope-dur, 3.2s); font-size: 1rem; margin-bottom: 2px; }
-    .saisen-box { width: 130px; height: clamp(64px, 11dvh, 92px); }
-    .saisen-slats { width: 106px; height: 17px; margin-bottom: 5px; }
-    .saisen-slats span { height: 11px; }
-    .saisen-plate { font-size: 0.95rem; padding: 3px 13px; }
+    .saisen-box { width: 170px; height: clamp(84px, 14dvh, 120px); box-shadow: inset 0 8px 0 #b8733e, inset 0 -10px 0 #4a260c, 0 10px 0 #110b12; }
+    .saisen-slats { width: 139px; height: 22px; margin-bottom: 7px; }
+    .saisen-slats span { width: 13px; height: 14px; }
+    .saisen-plate { font-size: 1.15rem; padding: 4px 17px; }
     .saisen-wrapper { margin: 2px 0 3px; }
     .tap-hint { font-size: 0.68rem; margin-top: 2px; }
 
@@ -962,12 +962,12 @@
       justify-content: center;
       align-items: flex-end;
       gap: 8px;
-      min-height: clamp(30px, 5dvh, 40px);
+      min-height: clamp(40px, 7dvh, 56px);
       margin-bottom: 2px;
     }
     .stage-chara {
-      width: clamp(30px, 5dvh, 38px);
-      height: clamp(30px, 5dvh, 38px);
+      width: clamp(40px, 7dvh, 54px);
+      height: clamp(40px, 7dvh, 54px);
       background: rgba(0, 0, 0, 0.35);
       border: 2px solid #4e3c54;
       display: flex;
@@ -1135,17 +1135,18 @@
     }
 
     /* 低い画面向けの圧縮（フェーズ2.3：フェーズ2.1時点の値に合わせ、
-       シートの下端オフセットも圧縮後の余白に揃える） */
+       シートの下端オフセットも圧縮後の余白に揃える。
+       フェーズ2.5：拡大後の比率感に合わせて各値も引き上げ） */
     @media (max-height: 780px) {
       .app { gap: 5px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
       .hud { padding: 6px 8px; }
       .hud .score-value { font-size: clamp(1.25rem, 5.6vw, 1.6rem); }
       .stage { padding: 7px 8px; }
-      .saisen-box { width: 118px; height: 76px; }
-      .saisen-slats { width: 92px; }
-      .stage .banner-sprite-box { width: 32px; height: 32px; }
-      .stage-charas { min-height: 34px; }
-      .stage-chara { width: 34px; height: 34px; }
+      .saisen-box { width: 150px; height: 96px; }
+      .saisen-slats { width: 120px; }
+      .stage .banner-sprite-box { width: 42px; height: 42px; }
+      .stage-charas { min-height: 46px; }
+      .stage-chara { width: 44px; height: 44px; }
       .tap-hint { display: none; }
       .tabbar .tab-btn { padding: 7px 4px; }
       .panel-area { bottom: calc(6px + 5px + var(--tabbar-h) + env(safe-area-inset-bottom)); }
@@ -1381,8 +1382,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.4 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.5 / 2026-12-01）</div>
         <div style="margin-top:4px;">
+          ・フェーズ2.5：お賽銭箱とステージ上の仲間キャラをひと回り大きくした<br>
           ・フェーズ2.4：ステージのどこをタップしても奉納できるようにした（お賽銭箱以外でもOK。仲間キャラのタップは今までどおりセリフ切替だけ）<br>
           ・フェーズ2.3：タブパネルを下からせり上がる引き出し（ボトムシート）に変更し、ステージが主役のレイアウトに／お賽銭箱のサイズをフェーズ2.1時点に戻した<br>
           ・フェーズ2.2：お賽銭箱が画面外に隠れる問題を修正（ステージを中身ごとコンパクト化）／開いているタブをもう一度押すとパネルを閉じられるようにした（状態は端末に保存）<br>
