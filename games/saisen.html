@@ -112,11 +112,13 @@
       color: #ffd166;
       background: rgba(255, 159, 67, 0.22);
       font-weight: bold;
-      display: none;
+      /* フィーバー開始/終了でHUDの高さが変わらないよう、場所を常時確保して表示だけ切り替える */
+      display: inline-block;
+      visibility: hidden;
     }
 
     body.fever-active .badge-fever {
-      display: inline-block;
+      visibility: visible;
     }
 
     .top-controls {
@@ -872,12 +874,14 @@
     html, body { height: 100%; }
     body {
       min-height: 0;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       padding: 0;
       display: block;
     }
     .app {
+      height: 100vh;
       height: 100dvh;
       max-width: 600px;
       margin: 0 auto;
@@ -902,7 +906,17 @@
     .hud .sub-stats { margin-bottom: 4px; font-size: 0.74rem; }
     .hud .extra-stats { margin-bottom: 6px; font-size: 0.7rem; gap: 7px; padding: 4px 6px; }
     .hud-gauges { display: flex; flex-direction: column; gap: 5px; text-align: left; }
-    .hud-gauges .gauge-header { font-size: 0.72rem; }
+    .hud-gauges .gauge-header { font-size: 0.72rem; flex-wrap: nowrap; }
+    /* フィーバー発動で右側の文言が長くなっても折り返してHUDが伸びないようにする */
+    .hud-gauges .gauge-header > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hud-gauges .gauge-header > span:last-child { white-space: nowrap; flex: 0 0 auto; }
+    .hud-gauges .incident-btn { white-space: nowrap; }
+    .hud .score-value { white-space: nowrap; }
     .hud-gauges .progress-track { height: 10px; margin-top: 2px; }
     .hud-gauges .incident-action-row { margin-top: 3px; font-size: 0.72rem; }
     .hud-gauges .incident-btn { padding: 5px 10px; font-size: 0.74rem; }
@@ -913,8 +927,10 @@
     }
     body.fever-active .progress-fill-fever { box-shadow: 0 0 12px rgba(255, 190, 60, 0.95); }
 
-    /* ステージ（コンパクト化） */
-    .stage { flex: 0 0 auto; padding: 9px 10px; }
+    /* ステージ（コンパクト化）。極端に低い画面ではパネル側を先に縮め、
+       それでも溢れる場合はステージ側が少し縮んで（overflow:hiddenで内側が切れる）
+       タブバーが画面外へ押し出されるのを防ぐ */
+    .stage { flex: 0 1 auto; min-height: 0; padding: 9px 10px; }
     .stage .visitors-strip { padding: 4px 8px; margin-bottom: 7px; font-size: 0.7rem; }
     .stage .visitors-icons { min-height: 20px; font-size: 0.88rem; }
     .stage .chara-banner { padding: 6px 8px; margin-bottom: 6px; font-size: 0.73rem; }
@@ -955,8 +971,8 @@
       box-shadow: 0 0 8px rgba(230, 180, 34, 0.55);
     }
 
-    /* パネル領域（内部だけスクロール） */
-    .panel-area { flex: 1 1 auto; min-height: 0; display: flex; }
+    /* パネル領域（内部だけスクロール）。basisを0にして残り高さをそのまま受け取る */
+    .panel-area { flex: 1 1 0px; min-height: 0; display: flex; }
     .tab-panel {
       flex: 1 1 auto;
       min-height: 0;
@@ -2800,6 +2816,8 @@
     });
     document.getElementById('confirmResetBtn').addEventListener('click', () => {
       localStorage.removeItem(BALANCE_TABLE.saveKey);
+      // UI状態（前回開いていたタブ）も一緒に消し、初期化後に古いタブ状態が残らないようにする
+      try { localStorage.removeItem(UI_STATE_KEY); } catch (e) {}
       gameState = createInitialState();
       visitorsStripCache = null;
       visitorsStripPrevShown = 0;
@@ -2836,14 +2854,14 @@
 
     // タブ状態はゲーム進行データ（セーブ）とは分離し、専用キーで保存する（UI状態のみ）
     const UI_STATE_KEY = 'toho_saisen_ui_v1';
+    const VALID_TABS = ['shop', 'chara', 'spell', 'system'];
     function activateTab(targetTab, save) {
-      let found = false;
+      // 保存値が不正・破損・存在しないタブ名の場合は初期タブへ安全に戻す
+      // （以前は全ボタンのactiveを外したまま return し、表示が食い違う経路があった）
+      if (!VALID_TABS.includes(targetTab)) targetTab = 'shop';
       document.querySelectorAll('.tab-btn').forEach(b => {
-        const on = b.getAttribute('data-tab') === targetTab;
-        b.classList.toggle('active', on);
-        if (on) found = true;
+        b.classList.toggle('active', b.getAttribute('data-tab') === targetTab);
       });
-      if (!found) return;
       document.querySelectorAll('.tab-panel').forEach(p => {
         p.classList.toggle('active', p.id === `panel-${targetTab}`);
       });
@@ -2856,12 +2874,14 @@
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         activateTab(btn.getAttribute('data-tab'), true);
+        // 切り替えたパネルの中身が確実に描画されていることを保証する
+        renderAllUI();
       });
     });
     (function restoreTab() {
       try {
         const ui = JSON.parse(localStorage.getItem(UI_STATE_KEY) || 'null');
-        if (ui && ui.tab) activateTab(ui.tab, false);
+        if (ui && typeof ui.tab === 'string') activateTab(ui.tab, false);
       } catch (e) {}
     })();
 
