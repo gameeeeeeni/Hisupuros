@@ -956,15 +956,24 @@
     .saisen-wrapper { margin: 2px 0 3px; }
     .tap-hint { font-size: 0.68rem; margin-top: 2px; }
 
-    /* ステージ上の仲間キャラ */
-    .stage-charas {
-      display: flex;
-      justify-content: center;
-      align-items: flex-end;
-      gap: 8px;
-      min-height: clamp(40px, 7dvh, 56px);
+    /* フォーメーション（フェーズ2.6）：お賽銭箱を中心に、解放済み仲間キャラが
+       周囲を取り囲む配置。スロットは 左→右→左上→右上→左下→右下 の順に埋まり、
+       7人目以降はフォーメーション下の列に並ぶ */
+    .formation-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas:
+        "ftl . ftr"
+        "fl box fr"
+        "fbl . fbr";
+      align-items: center;
+      column-gap: 6px;
+      row-gap: 2px;
       margin-bottom: 2px;
     }
+    .formation-grid .saisen-wrapper { grid-area: box; margin: 0; }
+    /* #stageCharas の中身（キャラボタン）をグリッドのアイテムとして直接参加させる */
+    .stage-charas { display: contents; }
     .stage-chara {
       width: clamp(40px, 7dvh, 54px);
       height: clamp(40px, 7dvh, 54px);
@@ -983,6 +992,23 @@
       border-color: var(--border-gold);
       box-shadow: 0 0 8px rgba(230, 180, 34, 0.55);
     }
+    /* 囲みスロットの位置（お賽銭箱側に寄せる） */
+    .stage-chara.slot-fl { grid-area: fl; justify-self: end; }
+    .stage-chara.slot-fr { grid-area: fr; justify-self: start; }
+    .stage-chara.slot-ftl { grid-area: ftl; justify-self: end; align-self: end; }
+    .stage-chara.slot-ftr { grid-area: ftr; justify-self: start; align-self: end; }
+    .stage-chara.slot-fbl { grid-area: fbl; justify-self: end; align-self: start; }
+    .stage-chara.slot-fbr { grid-area: fbr; justify-self: start; align-self: start; }
+    /* 囲みに入りきらない仲間キャラ（7人目以降）の列 */
+    .stage-charas-extra {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .stage-charas-extra:empty { display: none; }
 
     /* パネル領域（内部だけスクロール）。フェーズ2.3：通常フローから外し、
        タブバーのすぐ上に重なるボトムシート（引き出し）に変更。ステージは裏で
@@ -1145,7 +1171,6 @@
       .saisen-box { width: 150px; height: 96px; }
       .saisen-slats { width: 120px; }
       .stage .banner-sprite-box { width: 42px; height: 42px; }
-      .stage-charas { min-height: 46px; }
       .stage-chara { width: 44px; height: 44px; }
       .tap-hint { display: none; }
       .tabbar .tab-btn { padding: 7px 4px; }
@@ -1234,18 +1259,22 @@
         </div>
       </div>
 
-      <!-- ステージ上の仲間キャラ（解放済みキャラが境内に立つ） -->
-      <div class="stage-charas" id="stageCharas"></div>
-
       <div class="rope-deco">🎀 🔔 🎀</div>
-      <div class="saisen-wrapper">
-        <button id="saisenBtn" class="saisen-box" aria-label="お賽銭箱をタップ">
-          <div class="saisen-slats">
-            <span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <div class="saisen-plate">奉納</div>
-        </button>
+      <!-- フォーメーション（フェーズ2.6）：お賽銭箱を中心に仲間キャラが周囲を囲む -->
+      <div class="formation-grid">
+        <!-- ステージ上の仲間キャラ（解放済みキャラがお賽銭箱の周囲に立つ） -->
+        <div class="stage-charas" id="stageCharas"></div>
+        <div class="saisen-wrapper">
+          <button id="saisenBtn" class="saisen-box" aria-label="お賽銭箱をタップ">
+            <div class="saisen-slats">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="saisen-plate">奉納</div>
+          </button>
+        </div>
       </div>
+      <!-- 囲みに入りきらない仲間キャラ（7人目以降）の列 -->
+      <div class="stage-charas-extra" id="stageCharasExtra"></div>
       <div class="tap-hint">▲ ステージのどこをタップしても奉納できる！フィーバーゲージも上昇 ▲</div>
     </main>
 
@@ -1382,8 +1411,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.5 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.6 / 2026-12-01）</div>
         <div style="margin-top:4px;">
+          ・フェーズ2.6：仲間キャラがお賽銭箱の周りを囲む配置にした（解放したキャラが箱の両脇や上下に集まって賑わう）<br>
           ・フェーズ2.5：お賽銭箱とステージ上の仲間キャラをひと回り大きくした<br>
           ・フェーズ2.4：ステージのどこをタップしても奉納できるようにした（お賽銭箱以外でもOK。仲間キャラのタップは今までどおりセリフ切替だけ）<br>
           ・フェーズ2.3：タブパネルを下からせり上がる引き出し（ボトムシート）に変更し、ステージが主役のレイアウトに／お賽銭箱のサイズをフェーズ2.1時点に戻した<br>
@@ -2282,21 +2312,30 @@
     }
 
 
-    // ステージ上の仲間キャラ（解放済みキャラが境内に立つ。タップでセリフ担当に切替）
+    // ステージ上の仲間キャラ（フェーズ2.6：お賽銭箱の周囲を囲むフォーメーション。
+    // タップでセリフ担当に切替）
+    // 囲みスロットの割当順：左→右→左上→右上→左下→右下。7人目以降は下の列へ
+    const FORMATION_SLOTS = ['fl', 'fr', 'ftl', 'ftr', 'fbl', 'fbr'];
     let stageCharasCache = '';
     function renderStageCharas() {
       const el = document.getElementById('stageCharas');
+      const extraEl = document.getElementById('stageCharasExtra');
       if (!el) return;
       const unlocked = CHARA_DEFS.filter(c => gameState.charas[c.id] && gameState.charas[c.id].unlocked);
       const key = unlocked.map(c => c.id + ':' + (gameState.charas[c.id].oshiLv || 0)).join(',') + '|' + gameState.selectedSpeakerId;
       if (stageCharasCache === key) return;
       stageCharasCache = key;
-      if (!unlocked.length) { el.innerHTML = ''; return; }
-      el.innerHTML = unlocked.map((c, i) => `
-        <button class="stage-chara ${gameState.selectedSpeakerId === c.id ? 'selected' : ''}" style="animation-delay:${(-i * 0.4).toFixed(1)}s" onclick="selectSpeaker('${c.id}')" title="${c.name}（セリフ担当に切替）" aria-label="${c.name}">
+      const btnHtml = (c, i, slotClass) => `
+        <button class="stage-chara${slotClass ? ' ' + slotClass : ''} ${gameState.selectedSpeakerId === c.id ? 'selected' : ''}" style="animation-delay:${(-i * 0.4).toFixed(1)}s" onclick="selectSpeaker('${c.id}')" title="${c.name}（セリフ担当に切替）" aria-label="${c.name}">
           ${renderSpriteHtml(c)}
         </button>
-      `).join('');
+      `;
+      el.innerHTML = unlocked.slice(0, FORMATION_SLOTS.length)
+        .map((c, i) => btnHtml(c, i, 'slot-' + FORMATION_SLOTS[i])).join('');
+      if (extraEl) {
+        extraEl.innerHTML = unlocked.slice(FORMATION_SLOTS.length)
+          .map((c, j) => btnHtml(c, FORMATION_SLOTS.length + j, '')).join('');
+      }
     }
 
     function renderFeverAndIncident() {
