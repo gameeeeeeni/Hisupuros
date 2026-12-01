@@ -1245,7 +1245,7 @@
           <div class="saisen-plate">奉納</div>
         </button>
       </div>
-      <div class="tap-hint">▲ 放置＆参拝客の賑わいが主軸！奉納タップでフィーバーゲージも上昇 ▲</div>
+      <div class="tap-hint">▲ ステージのどこをタップしても奉納できる！フィーバーゲージも上昇 ▲</div>
     </main>
 
     <div class="panel-area">
@@ -1381,8 +1381,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.3 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.4 / 2026-12-01）</div>
         <div style="margin-top:4px;">
+          ・フェーズ2.4：ステージのどこをタップしても奉納できるようにした（お賽銭箱以外でもOK。仲間キャラのタップは今までどおりセリフ切替だけ）<br>
           ・フェーズ2.3：タブパネルを下からせり上がる引き出し（ボトムシート）に変更し、ステージが主役のレイアウトに／お賽銭箱のサイズをフェーズ2.1時点に戻した<br>
           ・フェーズ2.2：お賽銭箱が画面外に隠れる問題を修正（ステージを中身ごとコンパクト化）／開いているタブをもう一度押すとパネルを閉じられるようにした（状態は端末に保存）<br>
           ・フェーズ2.1：小さい画面でタブの中身が見えなくなる問題を修正（HUD・ステージをコンパクト化し、パネル領域の高さを確保）<br>
@@ -2778,7 +2779,10 @@
     // ===========================
     // イベント登録・ループ・初期化
     // ===========================
-    document.getElementById('saisenBtn').addEventListener('click', (e) => {
+    // 奉納タップ本体（お賽銭箱タップ／ステージタップ共通。1クリックで必ず1回だけ呼ぶ）
+    function handleSaisenTap(e) {
+      // モーダル表示中は奉納しない（モーダルはステージ外のオーバーレイだが、入口を問わず明示ガード）
+      if (document.querySelector('.modal-backdrop.open')) return;
       const gain = getClickPower();
       gameState.saisen += gain;
       gameState.totalEarnedSaisen += gain;
@@ -2804,6 +2808,19 @@
       spawnCoinParticles(clientX, clientY);
 
       renderAllUI();
+    }
+
+    // お賽銭箱タップ（従来どおり箱自身のリスナーで1回だけ数える）
+    document.getElementById('saisenBtn').addEventListener('click', handleSaisenTap);
+
+    // ステージ全体タップ：境内のどこを触っても奉納できる（フェーズ2.4）
+    // ・お賽銭箱はボタン自身のリスナーで処理済みなので、ここではボタン類を除外して二重加算を防ぐ
+    // ・仲間キャラ（セリフ切替ボタン）やその他の操作要素も本来の操作を優先し、奉納に数えない
+    // ・モーダル表示中の奉納抑止は handleSaisenTap 本体側で担保する
+    // ・ボトムシートはステージ外の要素なので、シート上のタップはここへ届かない
+    document.getElementById('stageArea').addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, select, textarea, .stage-chara')) return;
+      handleSaisenTap(e);
     });
 
     document.getElementById('soundToggleBtn').addEventListener('click', () => {
