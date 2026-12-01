@@ -59,17 +59,32 @@
   .limited-item .price{color:var(--accent);font-weight:700;white-space:nowrap}
   .limited-item small{display:block;color:var(--muted);font-size:12px}
   .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .cal-head strong{font-size:18px;letter-spacing:.06em}
   .cal-head button{background:var(--card);color:var(--ink);border:1px solid var(--line);
     border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px;min-height:44px;min-width:44px}
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px}
-  .cal-grid .dow{color:var(--muted);font-size:12px;padding:6px 0}
-  .cal-grid .day{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:64px;padding:6px 2px}
-  .cal-grid .day .n{font-weight:700}
-  .cal-grid .day .h{font-size:10px;color:var(--muted);display:block;line-height:1.4}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:15px}
+  .cal-grid .dow{color:var(--muted);font-size:13.5px;font-weight:700;padding:6px 0}
+  .cal-grid .dow.sun{color:#f0927f}
+  .cal-grid .dow.sat{color:#8ab8e8}
+  .cal-grid .day{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:80px;padding:7px 2px}
+  .cal-grid .day .n{font-weight:700;font-size:16.5px}
+  .cal-grid .day .n.sun{color:#f0927f}
+  .cal-grid .day .n.sat{color:#8ab8e8}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:0 7px;line-height:1.7}
+  .tag.p-night{background:rgba(110,160,230,.22);color:#9cc2ee}
+  .tag.p-day{background:rgba(110,200,140,.20);color:#9adbb0}
+  .tag.p-long{background:rgba(240,150,180,.20);color:#f5aec4}
+  .tag.p-split{background:rgba(240,200,110,.22);color:#f2d38a}
+  .tag.p-open{background:rgba(232,182,76,.18);color:var(--accent)}
+  .cal-grid .day .tag{margin-top:2px}
+  .cal-grid .day .h{font-size:11.5px;color:var(--muted);display:block;line-height:1.5;margin-top:2px}
   .cal-grid .day.open{border-color:var(--accent)}
-  .cal-grid .day.open .h{color:var(--accent)}
-  .cal-grid .day.closed{opacity:.45}
-  .cal-grid .day.today{outline:2px solid var(--accent);outline-offset:-2px}
+  .cal-grid .day.open .h{color:var(--ink)}
+  .cal-grid .day.closed{background:rgba(220,90,70,.10);border-color:rgba(220,90,70,.35)}
+  .cal-grid .day.closed .h{color:#f0927f;font-weight:700;font-size:12.5px}
+  .cal-grid .day.today{outline:2.5px solid var(--accent);outline-offset:-2.5px}
+  .cal-legend{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .cal-legend .tag{margin-right:5px;vertical-align:1px}
   .cal-grid .empty{background:transparent;border:none}
   .map-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden}
   .map-wrap iframe{width:100%;height:320px;border:0;display:block}
@@ -100,7 +115,9 @@
     .sub{font-size:13.5px}
     .menu-card h3{font-size:16.5px}
     .limited-item{padding:16px}
-    .cal-grid{font-size:12.5px}
+    .cal-grid{font-size:14px}
+    .cal-grid .day{min-height:76px}
+    .cal-grid .day .n{font-size:15.5px}
   }
 </style>
 </head>
@@ -203,6 +220,13 @@
     <button id="cal-next" type="button">次月 →</button>
   </div>
   <div class="cal-grid" id="cal-grid"></div>
+  <div class="cal-legend">
+    <span><span class="tag p-night">夜</span>18:00–22:00</span>
+    <span><span class="tag p-day">昼</span>15:00–22:00</span>
+    <span><span class="tag p-split">昼・夜</span>12:00–15:00／18:00–22:00</span>
+    <span><span class="tag p-long">ロング</span>12:00–25:00</span>
+    <span style="color:#f0927f;font-weight:700">■ 休み</span>
+  </div>
   <p class="note" id="cal-note"></p>
 </section>
 
@@ -366,6 +390,16 @@ function updateTodayStatus(){
   }
 }
 
+/* 営業時間の文字列からパターン（色チップ）を判定する。お店の営業パターンは4種類＋その他 */
+function calPattern(hours){
+  const h = String(hours || "");
+  if(h.indexOf("／") !== -1 || h.indexOf("/") !== -1) return { cls: "p-split", label: "昼・夜" };
+  if(h === "18:00–22:00") return { cls: "p-night", label: "夜" };
+  if(h === "15:00–22:00") return { cls: "p-day", label: "昼" };
+  if(h === "12:00–25:00") return { cls: "p-long", label: "ロング" };
+  return { cls: "p-open", label: "営業" };
+}
+
 function drawCalendar(){
   const title = document.getElementById("cal-title");
   const grid = document.getElementById("cal-grid");
@@ -373,17 +407,29 @@ function drawCalendar(){
   const first = new Date(viewYear, viewMonth, 1);
   const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
   const today = new Date();
-  let html = ["日","月","火","水","木","金","土"].map(d => `<div class="dow">${d}</div>`).join("");
+  let html = ["日","月","火","水","木","金","土"].map((d, i) =>
+    `<div class="dow${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${d}</div>`).join("");
   for(let i = 0; i < first.getDay(); i++) html += '<div class="empty"></div>';
   for(let d = 1; d <= lastDay; d++){
     const key = viewYear + "-" + String(viewMonth + 1).padStart(2,"0") + "-" + String(d).padStart(2,"0");
     const info = calData[key];
     const isToday = today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === d;
-    let cls = "day", h = "—";
-    if(info && info.open){ cls += " open"; h = esc(info.hours || "営業"); }
-    else if(info && !info.open){ cls += " closed"; h = "休み"; }
+    const dow = (first.getDay() + d - 1) % 7;
+    const nCls = "n" + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
+    let cls = "day", inner = "";
+    if(info && info.open){
+      cls += " open";
+      const pat = calPattern(info.hours);
+      const h = esc(info.hours || "営業").replace(/／/g, "<br>");
+      inner = `<span class="${nCls}">${d}</span><br><span class="tag ${pat.cls}">${pat.label}</span><span class="h">${h}</span>`;
+    } else if(info && !info.open){
+      cls += " closed";
+      inner = `<span class="${nCls}">${d}</span><span class="h">休み</span>`;
+    } else {
+      inner = `<span class="${nCls}">${d}</span><span class="h">—</span>`;
+    }
     if(isToday) cls += " today";
-    html += `<div class="${cls}"><span class="n">${d}</span><span class="h">${h}</span></div>`;
+    html += `<div class="${cls}">${inner}</div>`;
   }
   grid.innerHTML = html;
 }
