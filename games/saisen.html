@@ -889,6 +889,10 @@
       flex-direction: column;
       gap: 6px;
       padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
+      /* フェーズ2.3：パネルをボトムシート化するための位置基準と、
+         タブバーの高さ（シートの下端オフセット計算に使う） */
+      position: relative;
+      --tabbar-h: 40px;
     }
 
     /* HUD（常時表示）。フェーズ2.1：高さ配分の見直しで全体をコンパクト化し、
@@ -934,25 +938,23 @@
     }
     body.fever-active .progress-fill-fever { box-shadow: 0 0 12px rgba(255, 190, 60, 0.95); }
 
-    /* ステージ。フェーズ2.2：お賽銭箱が絶対に隠れないよう、ステージは縮ませず
-       （flex: 0 0 auto）・高さ上限での切り捨てもせず、中身ごとコンパクトに収める。
-       各要素は dvh 連動の clamp で画面が低いほど小さくなり、低い画面向けの
-       追加圧縮は末尾のメディアクエリ（max-height: 780px）で行う */
-    .stage { flex: 0 0 auto; padding: 7px 9px; }
-    .stage .visitors-strip { padding: 3px 8px; margin-bottom: 3px; font-size: 0.7rem; }
-    .stage .visitors-header { margin-bottom: 1px; }
-    .stage .visitors-icons { min-height: 14px; max-height: 28px; overflow: hidden; font-size: 0.82rem; line-height: 1.05; }
-    .stage .chara-banner { padding: 4px 7px; margin-bottom: 3px; font-size: 0.7rem; line-height: 1.3; gap: 8px; }
-    .stage .chara-banner-speaker { margin-bottom: 0; }
+    /* ステージ。フェーズ2.3：パネルがボトムシート（オーバーレイ）になったため、
+       ステージは通常フローの残り全域を占める（flex: 1 1 auto）。パネルの開閉で
+       ステージの高さは変わらず、圧縮・クリッピングもしない。中身のサイズは
+       フェーズ2.1時点の値に戻した（2.2 で入れたお賽銭箱等の縮小を取り消し） */
+    .stage { flex: 1 1 auto; min-height: 0; padding: 8px 9px; }
+    .stage .visitors-strip { padding: 4px 8px; margin-bottom: 5px; font-size: 0.7rem; }
+    .stage .visitors-icons { min-height: 18px; max-height: 30px; overflow: hidden; font-size: 0.88rem; }
+    .stage .chara-banner { padding: 5px 7px; margin-bottom: 5px; font-size: 0.73rem; }
     .stage .chara-banner > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .stage .banner-sprite-box { width: clamp(26px, 4dvh, 34px); height: clamp(26px, 4dvh, 34px); }
-    .rope-deco { animation-duration: var(--rope-dur, 3.2s); font-size: 0.9rem; line-height: 1.15; margin-bottom: 1px; }
-    .saisen-box { width: 124px; height: clamp(54px, 9dvh, 76px); }
-    .saisen-slats { width: 100px; height: 15px; margin-bottom: 4px; }
-    .saisen-slats span { height: 9px; }
-    .saisen-plate { font-size: 0.9rem; padding: 2px 12px; }
-    .saisen-wrapper { margin: 1px 0 2px; }
-    .tap-hint { font-size: 0.64rem; margin-top: 1px; }
+    .stage .banner-sprite-box { width: clamp(28px, 4.5dvh, 36px); height: clamp(28px, 4.5dvh, 36px); }
+    .rope-deco { animation-duration: var(--rope-dur, 3.2s); font-size: 1rem; margin-bottom: 2px; }
+    .saisen-box { width: 130px; height: clamp(64px, 11dvh, 92px); }
+    .saisen-slats { width: 106px; height: 17px; margin-bottom: 5px; }
+    .saisen-slats span { height: 11px; }
+    .saisen-plate { font-size: 0.95rem; padding: 3px 13px; }
+    .saisen-wrapper { margin: 2px 0 3px; }
+    .tap-hint { font-size: 0.68rem; margin-top: 2px; }
 
     /* ステージ上の仲間キャラ */
     .stage-charas {
@@ -960,12 +962,12 @@
       justify-content: center;
       align-items: flex-end;
       gap: 8px;
-      min-height: clamp(26px, 4.2dvh, 34px);
+      min-height: clamp(30px, 5dvh, 40px);
       margin-bottom: 2px;
     }
     .stage-chara {
-      width: clamp(26px, 4.2dvh, 34px);
-      height: clamp(26px, 4.2dvh, 34px);
+      width: clamp(30px, 5dvh, 38px);
+      height: clamp(30px, 5dvh, 38px);
       background: rgba(0, 0, 0, 0.35);
       border: 2px solid #4e3c54;
       display: flex;
@@ -982,12 +984,28 @@
       box-shadow: 0 0 8px rgba(230, 180, 34, 0.55);
     }
 
-    /* パネル領域（内部だけスクロール）。フェーズ2.2：残りの高さをそのまま受け取る。
-       最低高さの保証はしない（ステージを圧迫して賽銭箱を隠す原因になったため）。
-       パネルを閉じた状態では中身が無く、この領域が余白になる（タブバーは最下部に残る） */
-    .panel-area { flex: 1 1 0px; min-height: 0; display: flex; }
-    /* パネルを閉じた状態（.app.panels-closed）では全パネルを確実に隠す */
-    .app.panels-closed .tab-panel { display: none; }
+    /* パネル領域（内部だけスクロール）。フェーズ2.3：通常フローから外し、
+       タブバーのすぐ上に重なるボトムシート（引き出し）に変更。ステージは裏で
+       圧縮されず、開いている間はシートが画面下部を覆う。閉じるとシート全体が
+       下へスライドして消え、ステージが全域に戻る */
+    .panel-area {
+      position: absolute;
+      left: 7px;
+      right: 7px;
+      bottom: calc(7px + 6px + var(--tabbar-h) + env(safe-area-inset-bottom));
+      height: 58dvh;
+      max-height: calc(100% - 61px - env(safe-area-inset-bottom));
+      display: flex;
+      z-index: 30;
+      transform: translateY(0);
+      transition: transform 0.28s ease;
+    }
+    /* 閉じた状態：シートを中身ごと画面の下へ逃がす（パネルの active は外さない
+       ので、閉じるアニメーションの間も中身が見えたまま下がる） */
+    .app.panels-closed .panel-area {
+      transform: translateY(calc(100% + 80px));
+      pointer-events: none;
+    }
     .tab-panel {
       flex: 1 1 auto;
       min-height: 0;
@@ -997,8 +1015,9 @@
       padding: 12px;
     }
 
-    /* 下部タブバー */
-    .tabs.tabbar { flex: 0 0 auto; }
+    /* 下部タブバー（シートより手前に置き、開閉アニメーション中も押せる。
+       高さは --tabbar-h で固定し、シートの下端オフセットと揃える） */
+    .tabs.tabbar { flex: 0 0 auto; height: var(--tabbar-h); position: relative; z-index: 40; }
     .tabbar .tab-btn { padding: 8px 4px; font-size: 0.76rem; }
     .save-toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
 
@@ -1115,29 +1134,28 @@
       text-shadow: 2px 2px 0 #000, 0 0 22px rgba(255, 190, 60, 0.85);
     }
 
-    /* 低い画面向けの圧縮（フェーズ2.2：ステージ中身をさらに詰めて、
-       お賽銭箱まで全要素が枠内に収まるようにする） */
+    /* 低い画面向けの圧縮（フェーズ2.3：フェーズ2.1時点の値に合わせ、
+       シートの下端オフセットも圧縮後の余白に揃える） */
     @media (max-height: 780px) {
       .app { gap: 5px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
       .hud { padding: 6px 8px; }
       .hud .score-value { font-size: clamp(1.25rem, 5.6vw, 1.6rem); }
-      .stage { padding: 6px 8px; }
-      .stage .visitors-icons { max-height: 15px; }
-      .stage .chara-banner > div:last-child { -webkit-line-clamp: 1; }
-      .stage .banner-sprite-box { width: 28px; height: 28px; }
-      .stage-charas { min-height: 28px; }
-      .stage-chara { width: 28px; height: 28px; }
-      .saisen-box { width: 116px; height: 60px; }
-      .saisen-slats { width: 92px; height: 13px; margin-bottom: 3px; }
-      .rope-deco { display: none; }
+      .stage { padding: 7px 8px; }
+      .saisen-box { width: 118px; height: 76px; }
+      .saisen-slats { width: 92px; }
+      .stage .banner-sprite-box { width: 32px; height: 32px; }
+      .stage-charas { min-height: 34px; }
+      .stage-chara { width: 34px; height: 34px; }
       .tap-hint { display: none; }
       .tabbar .tab-btn { padding: 7px 4px; }
+      .panel-area { bottom: calc(6px + 5px + var(--tabbar-h) + env(safe-area-inset-bottom)); }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .score-value.bump, .score-value.burst, .card-row.just-bought,
       .stage-chara, .visitor-sprite.visitor-enter { animation: none; }
       .card-row.affordable .action-btn:not(:disabled) { animation: none; }
+      .panel-area { transition: none; }
     }
   </style>
 </head>
@@ -1363,8 +1381,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.2 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.3 / 2026-12-01）</div>
         <div style="margin-top:4px;">
+          ・フェーズ2.3：タブパネルを下からせり上がる引き出し（ボトムシート）に変更し、ステージが主役のレイアウトに／お賽銭箱のサイズをフェーズ2.1時点に戻した<br>
           ・フェーズ2.2：お賽銭箱が画面外に隠れる問題を修正（ステージを中身ごとコンパクト化）／開いているタブをもう一度押すとパネルを閉じられるようにした（状態は端末に保存）<br>
           ・フェーズ2.1：小さい画面でタブの中身が見えなくなる問題を修正（HUD・ステージをコンパクト化し、パネル領域の高さを確保）<br>
           ・フェーズ2：スクロールなしの1画面レイアウト化／設定タブへコントロール集約／下部タブバー固定／数字とフィーバーの演出強化<br>
@@ -2907,7 +2926,9 @@
       panelOpen = false;
       document.querySelector('.app').classList.add('panels-closed');
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      // パネル自体の active は外さない。ボトムシートが中身ごと下へスライドして
+      // 閉じるためで、外すと閉じる途中で中身が消えてしまう。シートの表示・非表示は
+      // .app.panels-closed に対する CSS（transform）が担う
       if (save) saveUIState();
     }
     document.querySelectorAll('.tab-btn').forEach(btn => {
