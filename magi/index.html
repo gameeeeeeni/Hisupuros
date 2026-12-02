@@ -38,14 +38,32 @@
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 10px;
-    padding: 14px;
+    padding: 18px;
     margin-bottom: 16px;
   }
   section h2 {
-    font-size: 16px; color: var(--accent); letter-spacing: 0.15em;
+    font-size: 17px; color: var(--accent); letter-spacing: 0.15em;
     border-bottom: 1px solid var(--line);
     padding-bottom: 6px; margin-bottom: 12px;
   }
+
+  /* ===== KPI（大きな数字） ===== */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 6px 10px;
+    text-align: center;
+  }
+  .kpi-num { font-size: 36px; font-weight: 800; line-height: 1.1; color: var(--text); }
+  .kpi-num.alert { color: #f87171; }
+  .kpi-label { font-size: 12px; color: var(--muted); margin-top: 2px; letter-spacing: 0.08em; }
 
   /* ===== タブ ===== */
   .tabbar {
@@ -59,9 +77,9 @@
   .tabbar::-webkit-scrollbar { display: none; }
   .tabbtn {
     flex: 1 0 auto;
-    min-height: 44px;
+    min-height: 48px;
     padding: 8px 14px;
-    font-size: 15px; font-weight: 700;
+    font-size: 16px; font-weight: 700;
     color: var(--muted);
     background: var(--panel);
     border: 1px solid var(--line);
@@ -83,6 +101,14 @@
     vertical-align: 2px;
   }
   #directivePendingCnt::before { content: "未対応 "; }
+  .tabbtn .cnt {
+    display: inline-block;
+    min-width: 20px; padding: 0 6px; margin-left: 6px;
+    font-size: 12px; line-height: 20px; text-align: center;
+    border-radius: 999px;
+    background: #7f1d1d; color: #fecaca;
+    vertical-align: 2px;
+  }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
   .tab-panel > h2 { display: none; }
@@ -110,7 +136,7 @@
     transform: translate(-50%, 0);
     transition: left 0.9s ease, top 0.9s ease;
     display: flex; flex-direction: column; align-items: center;
-    width: 96px;
+    width: 118px;
     z-index: 2;
     cursor: pointer;
     text-decoration: none;
@@ -172,7 +198,7 @@
     position: relative;
     background: #fff8ec;
     color: #3a2c18;
-    font-size: 11px; font-weight: 700;
+    font-size: 12px; font-weight: 700;
     padding: 2px 8px;
     border-radius: 8px;
     margin-bottom: 4px;
@@ -195,12 +221,19 @@
   .bubble.st-done::after { border-top-color: #dcfce7; }
   .nameplate {
     margin-top: 2px;
-    font-size: 10px; font-weight: 700;
-    padding: 0 6px;
+    font-size: 12px; font-weight: 700;
+    padding: 1px 8px;
     border-radius: 4px;
     background: rgba(0,0,0,0.55);
     color: #fff;
     white-space: nowrap;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .nameplate .role {
+    display: block;
+    font-size: 10px; font-weight: 700;
+    color: #ffd9a0;
   }
   .room-label {
     position: absolute;
@@ -262,9 +295,9 @@
     border: 1px solid var(--line);
     border-left: 5px solid var(--muted);
     border-radius: 6px;
-    padding: 10px 12px;
+    padding: 14px 16px;
   }
-  .case-card h3 { font-size: 15px; margin-bottom: 4px; word-break: break-word; }
+  .case-card h3 { font-size: 16px; margin-bottom: 4px; word-break: break-word; }
   .case-card .meta { font-size: 12px; color: var(--muted); }
   .badge {
     display: inline-block;
@@ -282,11 +315,11 @@
     border: 1px solid var(--line);
     border-left: 5px solid var(--jade);
     border-radius: 6px;
-    padding: 10px 12px;
+    padding: 14px 16px;
     margin-bottom: 10px;
   }
-  .report-card h3 { font-size: 15px; margin-bottom: 6px; }
-  .report-body { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .report-card h3 { font-size: 16px; margin-bottom: 6px; }
+  .report-body { font-size: 15px; white-space: pre-wrap; word-break: break-word; }
   .report-notes {
     font-size: 13px; color: var(--muted);
     white-space: pre-wrap; word-break: break-word;
@@ -313,7 +346,7 @@
   .chip.megu { background: var(--jade); }
   .chip.other { background: #6b5b43; }
   .log-case { font-weight: 700; color: var(--text); font-size: 13px; }
-  .qa { font-size: 14px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .qa { font-size: 15px; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
   .qa .q { color: var(--muted); }
   .qa .arrow { color: var(--accent); font-weight: 700; }
   .log-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
@@ -373,10 +406,35 @@
     background: var(--panel2);
     border: 1px solid var(--line);
     border-radius: 6px;
-    padding: 8px 12px;
+    padding: 12px 14px;
     margin-top: 10px;
     font-size: 14px;
   }
+
+  /* ===== 社長タスク ===== */
+  .task-item {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--accent);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .task-item.done { border-left-color: var(--line); opacity: 0.6; }
+  .task-item .t-text { font-size: 16px; font-weight: 700; word-break: break-word; }
+  .task-item .t-head { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .task-item .t-note { font-size: 13px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  button.task-done-btn {
+    margin-top: 8px;
+    background: var(--jade);
+    color: #fff;
+    border: 0;
+    font-size: 13px; font-weight: 700;
+    padding: 7px 20px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  button.task-done-btn:disabled { opacity: 0.5; cursor: default; }
   .directive-item .d-head { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
   .directive-item .d-text { white-space: pre-wrap; word-break: break-word; }
   .directive-item .d-result { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
@@ -386,10 +444,13 @@
   @media (max-width: 560px) {
     header h1 { font-size: 20px; }
     .office { aspect-ratio: 4 / 3.4; }
-    .char { width: 76px; }
+    .char { width: 92px; }
     .char canvas { width: 38px; height: 38px; }
-    .bubble { font-size: 10px; }
-    .nameplate { font-size: 9px; }
+    .bubble { font-size: 11px; }
+    .nameplate { font-size: 10px; }
+    .nameplate .role { font-size: 9px; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .kpi-num { font-size: 30px; }
   }
 </style>
 </head>
@@ -399,6 +460,14 @@
     <h1>メグシステム</h1>
     <p>ひすプロ AIチーム 仮想オフィス ― 統括：めぐ</p>
   </header>
+
+  <!-- ===== KPI（大きな数字） ===== -->
+  <div class="kpi-strip">
+    <div class="kpi-card"><div class="kpi-num" id="kpiDirectives">–</div><div class="kpi-label">未対応の指示</div></div>
+    <div class="kpi-card"><div class="kpi-num" id="kpiTasks">–</div><div class="kpi-label">社長タスク</div></div>
+    <div class="kpi-card"><div class="kpi-num" id="kpiCases">–</div><div class="kpi-label">進行中の案件</div></div>
+    <div class="kpi-card"><div class="kpi-num" id="kpiBacklog">–</div><div class="kpi-label">未処理の書類（合計）</div></div>
+  </div>
 
   <!-- ===== 仮想オフィス ===== -->
   <section>
@@ -419,6 +488,7 @@
     <button class="tabbtn" data-tab="cases">案件ボード</button>
     <button class="tabbtn" data-tab="logs">会議ログ</button>
     <button class="tabbtn" data-tab="groups">案件別まとめ</button>
+    <button class="tabbtn" data-tab="tasks">社長タスク<span class="cnt" id="taskCnt" style="display:none;"></span></button>
   </nav>
 
   <!-- ===== 案件ボード ===== -->
@@ -445,6 +515,12 @@
     <div id="caseGroups"><p class="empty">読み込み中…</p></div>
   </section>
 
+  <!-- ===== 社長タスク ===== -->
+  <section class="tab-panel" id="panel-tasks">
+    <h2>社長タスク</h2>
+    <div id="taskList"><p class="empty">読み込み中…</p></div>
+  </section>
+
   <!-- ===== 社長指示（常時表示） ===== -->
   <section>
     <h2>社長指示 <span id="directivePendingCnt" style="display:none;"></span></h2>
@@ -465,10 +541,10 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcekyXwRvRJT_l1a3ExZQh
 
 /* ===== ユニット定義 ===== */
 const UNITS = {
-  megu:      { label: 'めぐ（統括）',        magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' },  mpos: { left: '50%', top: '36%' }, url: 'https://muse.ai',             title: 'めぐ（Muse）を開く' },
-  melchior:  { label: 'ミナ',                magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' }, mpos: { left: '23%', top: '50%' }, url: 'https://gemini.google.com', title: 'ミナ（Gemini）を開く' },
-  balthasar: { label: 'バル',                magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' }, mpos: { left: '77%', top: '50%' }, url: 'https://chatgpt.com',       title: 'バル（ChatGPT）を開く' },
-  casper:    { label: 'キャス',              magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' }, mpos: { left: '50%', top: '73%' }, url: 'https://grok.com',          title: 'キャス（Grok）を開く' },
+  megu:      { label: 'めぐ',   role: '統括',           magi: '',           color: '#00a381', chipClass: 'megu',      pos: { left: '50%', top: '3%' },  mpos: { left: '50%', top: '36%' }, url: 'https://muse.ai',             title: 'めぐ（Muse）を開く' },
+  melchior:  { label: 'ミナ',   role: '制作・分析',     magi: 'MELCHIOR',   color: '#3b82f6', chipClass: 'melchior',  pos: { left: '15%', top: '36%' }, mpos: { left: '23%', top: '50%' }, url: 'https://gemini.google.com', title: 'ミナ（Gemini）を開く' },
+  balthasar: { label: 'バル',   role: '実務・チェック', magi: 'BALTHASAR',  color: '#22c55e', chipClass: 'balthasar', pos: { left: '85%', top: '36%' }, mpos: { left: '77%', top: '50%' }, url: 'https://chatgpt.com',       title: 'バル（ChatGPT）を開く' },
+  casper:    { label: 'キャス', role: '調査・トレンド', magi: 'CASPER',     color: '#a855f7', chipClass: 'casper',    pos: { left: '50%', top: '64%' }, mpos: { left: '50%', top: '73%' }, url: 'https://grok.com',          title: 'キャス（Grok）を開く' },
 };
 
 /* 宛先文字列 → ユニットキーの判定 */
@@ -671,7 +747,15 @@ function placeChars() {
     const plate = document.createElement('div');
     plate.className = 'nameplate';
     plate.style.borderBottom = '3px solid ' + u.color;
-    plate.textContent = u.magi ? (u.magi + '＝' + u.label) : u.label;
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = u.magi ? (u.magi + '＝' + u.label) : u.label;
+    plate.appendChild(nameSpan);
+    if (u.role) {
+      const roleSpan = document.createElement('span');
+      roleSpan.className = 'role';
+      roleSpan.textContent = u.role;
+      plate.appendChild(roleSpan);
+    }
     div.appendChild(plate);
 
     office.appendChild(div);
@@ -889,22 +973,80 @@ function renderDirectives(directives) {
   el.innerHTML = html;
 }
 
+/* ===== 描画：社長タスク（未完了を上に、完了済みを下に） ===== */
+function renderTasks(tasks) {
+  const el = document.getElementById('taskList');
+  if (!el) return;
+  if (!tasks || tasks.length === 0) {
+    el.innerHTML = '<p class="empty">社長タスクはまだありません。</p>';
+    return;
+  }
+  const open = tasks.filter(function (t) { return !isDoneStatus(t.status); });
+  const done = tasks.filter(function (t) { return isDoneStatus(t.status); });
+  let html = '';
+  open.forEach(function (t) {
+    html += '<div class="task-item">'
+      + '<div class="t-head"><span>' + esc(fmtTime(t.time)) + '</span>' + statusBadge(t.status) + '</div>'
+      + '<div class="t-text">' + esc(t.text) + '</div>'
+      + (t.note ? '<div class="t-note">' + esc(t.note) + '</div>' : '')
+      + '<button class="task-done-btn" data-row="' + t.rowIndex + '">完了にする</button>'
+      + '</div>';
+  });
+  done.forEach(function (t) {
+    html += '<div class="task-item done">'
+      + '<div class="t-head"><span>' + esc(fmtTime(t.time)) + '</span>' + statusBadge(t.status) + '</div>'
+      + '<div class="t-text">' + esc(t.text) + '</div>'
+      + (t.note ? '<div class="t-note">' + esc(t.note) + '</div>' : '')
+      + '</div>';
+  });
+  el.innerHTML = html;
+  el.querySelectorAll('.task-done-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      markTaskDone(Number(btn.dataset.row), btn);
+    });
+  });
+}
+
+/* 社長タスクの完了をGASへ送る */
+async function markTaskDone(rowIndex, btn) {
+  if (!rowIndex) return;
+  btn.disabled = true;
+  btn.textContent = '送信中…';
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ type: 'task_done', rowIndex: rowIndex }),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'task_done failed');
+    await loadData();
+  } catch (err) {
+    console.error(err);
+    btn.disabled = false;
+    btn.textContent = '送信失敗（もう一度押してください）';
+  }
+}
+
 function renderError() {
   document.getElementById('caseBoard').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
   document.getElementById('logTimeline').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
   document.getElementById('caseGroups').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
   document.getElementById('directiveList').innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
+  const tl = document.getElementById('taskList');
+  if (tl) tl.innerHTML = '<p class="error-msg">データを取得できませんでした。</p>';
 }
 
 /* ===== オフィスのシーン更新（書類の山・会議室モード） ===== */
 function isDoneStatus(s) {
   return /完了|対応済み|終了/.test(String(s || ''));
 }
-/* 未処理件数 = 未完了の指示（未対応・対応中など）＋ 未完了の案件 */
+/* 未処理件数 = 未完了の指示（未対応・対応中など）＋ 未完了の案件 ＋ 未完了の社長タスク */
 function computeBacklog(data) {
   let n = 0;
   (data.directives || []).forEach(function (d) { if (!isDoneStatus(d.status)) n++; });
   (data.cases || []).forEach(function (c) { if (!isDoneStatus(c.status)) n++; });
+  (data.tasks || []).forEach(function (t) { if (!isDoneStatus(t.status)) n++; });
   return n;
 }
 function paperLevelOf(n) {
@@ -987,11 +1129,31 @@ async function loadData() {
     renderLogs(data.logs);
     renderCaseGroups(data.logs, data.cases);
     renderDirectives(data.directives);
+    renderTasks(data.tasks);
     const pendingCnt = (data.directives || []).filter(function (d) { return d.status === '未対応'; }).length;
     const cntEl = document.getElementById('directivePendingCnt');
     if (cntEl) {
       cntEl.textContent = pendingCnt;
       cntEl.style.display = pendingCnt > 0 ? '' : 'none';
+    }
+    // KPI（大きな数字）と社長タスクのタブバッジ
+    const openTasks = (data.tasks || []).filter(function (t) { return !isDoneStatus(t.status); }).length;
+    const openCases = (data.cases || []).filter(function (c) { return !isDoneStatus(c.status); }).length;
+    const backlog = computeBacklog(data);
+    function setKpi(id, val, alert) {
+      const k = document.getElementById(id);
+      if (!k) return;
+      k.textContent = val;
+      k.classList.toggle('alert', !!alert);
+    }
+    setKpi('kpiDirectives', pendingCnt, pendingCnt > 0);
+    setKpi('kpiTasks', openTasks, openTasks > 0);
+    setKpi('kpiCases', openCases, false);
+    setKpi('kpiBacklog', backlog, backlog >= 6);
+    const taskCntEl = document.getElementById('taskCnt');
+    if (taskCntEl) {
+      taskCntEl.textContent = openTasks;
+      taskCntEl.style.display = openTasks > 0 ? '' : 'none';
     }
     updateBubbles(data.logs);
     updateOfficeScene(data);
