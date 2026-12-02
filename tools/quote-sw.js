@@ -2,7 +2,7 @@
 // スコープは /tools/ になるが、対象は見積もり計算(quote)とそのPWAアセットのみ。
 // 他のツールページ(sehaba.html 等)への通信には一切関与しない
 // （対象外リクエストでは respondWith を呼ばず、ブラウザの通常動作に任せる）。
-const CACHE = 'hisupro-quote-v3';
+const CACHE = 'hisupro-quote-v4';
 const ASSETS = [
   'quote.html',
   'quote-manifest.webmanifest',

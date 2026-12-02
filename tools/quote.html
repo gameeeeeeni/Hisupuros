@@ -98,6 +98,27 @@ input[type="number"] {
   font-family: inherit;
 }
 input[type="number"]:focus { border-color: var(--jade); }
+select {
+  width: 100%;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 17px;
+  padding: 13px 14px;
+  outline: none;
+  font-family: inherit;
+}
+select:focus { border-color: var(--jade); }
+.spec-note {
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin: 0 0 16px;
+  background: var(--jade-light);
+  color: var(--jade-dark);
+}
+.spec-note.warn { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
 input[type="text"], textarea {
   width: 100%;
   background: var(--card);
@@ -337,7 +358,31 @@ textarea { resize: vertical; line-height: 1.6; }
 
 <section id="panelPrint">
   <div class="field">
-    <label for="pPrintCost">印刷費（プリントパック実費・円）</label>
+    <label for="mCategory">仕様から選ぶ（価格マスタ）</label>
+    <select id="mCategory"></select>
+    <p class="note">種類・サイズ・用紙・印刷面・部数を選ぶと、印刷費に価格が自動入力されます。自動入力のあとに手入力で書き換えることもできます。</p>
+  </div>
+  <div id="specFields" style="display:none">
+    <div class="field">
+      <label for="mSize">サイズ</label>
+      <select id="mSize"></select>
+    </div>
+    <div class="field">
+      <label for="mPaper">用紙</label>
+      <select id="mPaper"></select>
+    </div>
+    <div class="field">
+      <label for="mSide">印刷面・カラー</label>
+      <select id="mSide"></select>
+    </div>
+    <div class="field">
+      <label for="mQty">部数</label>
+      <select id="mQty"></select>
+    </div>
+    <p class="spec-note" id="mNote" style="display:none"></p>
+  </div>
+  <div class="field">
+    <label for="pPrintCost">印刷費（実費・円）</label>
     <input type="number" id="pPrintCost" inputmode="numeric" min="0" step="1" placeholder="0">
   </div>
   <div class="field">
@@ -611,6 +656,285 @@ const $ = (id) => document.getElementById(id);
 let printDesign = 'none';
 let cutDesignType = 'trace';
 
+// ---------- 価格マスタ（印刷ページのシミュレーターと同一データ。税込・円） ----------
+// prices が null の組み合わせは価格マスタに無い範囲（印刷費は手入力）。
+const PRICE_MASTER = [
+  {
+    id: "card",
+    label: "名刺",
+    specName: "名刺",
+    sizes: [
+      {
+        id: "std",
+        label: "通常サイズ（91×55mm）",
+        papers: [
+          { id: "wap", label: "ホワイトアートポスト", sides: [
+            { id: "single", label: "片面カラー", prices: { 50: 1070, 100: 1120, 300: 1580 } },
+            { id: "double", label: "両面カラー", prices: null }
+          ] },
+          { id: "ap", label: "アートポスト", sides: [
+            { id: "single", label: "片面カラー", prices: { 50: 1080, 100: 1130, 300: 1710 } },
+            { id: "double", label: "両面カラー", prices: null }
+          ] },
+          { id: "kent", label: "ケント紙", sides: [
+            { id: "single", label: "片面カラー", prices: { 50: 1140, 100: 1190, 300: 1710 } },
+            { id: "double", label: "両面カラー", prices: null }
+          ] },
+          { id: "matte", label: "マットコート", sides: [
+            { id: "single", label: "片面カラー", prices: null },
+            { id: "double", label: "両面カラー", prices: null }
+          ] },
+          { id: "joshitsu", label: "上質紙", sides: [
+            { id: "single", label: "片面カラー", prices: null },
+            { id: "double", label: "両面カラー", prices: null }
+          ] }
+        ]
+      }
+    ]
+  },
+  {
+    id: "flyer",
+    label: "チラシ・フライヤー",
+    specName: "チラシ",
+    sizes: [
+      {
+        id: "a4",
+        label: "A4（210×297mm）",
+        papers: [
+          { id: "coat90", label: "コート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 690, 5000: 8750 } },
+            { id: "double", label: "両面カラー", prices: { 100: 1790, 1000: 3410 } }
+          ] },
+          { id: "coat135", label: "コート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 1650, 5000: 12780 } },
+            { id: "double", label: "両面カラー", prices: { 100: 2320, 1000: 4980 } }
+          ] },
+          { id: "coat73", label: "コート紙 73kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 1320, 5000: 8890 } },
+            { id: "double", label: "両面カラー", prices: { 100: 1930, 1000: 3870 } }
+          ] },
+          { id: "matte90", label: "マットコート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 1250, 5000: 9980 } },
+            { id: "double", label: "両面カラー", prices: { 100: 1790, 1000: 3870 } }
+          ] }
+        ]
+      },
+      {
+        id: "b4",
+        label: "B4（257×364mm）",
+        papers: [
+          { id: "coat90", label: "コート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 2990, 5000: 17920 } },
+            { id: "double", label: "両面カラー", prices: { 100: 3870, 1000: 6980 } }
+          ] },
+          { id: "matte90", label: "マットコート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: null },
+            { id: "double", label: "両面カラー", prices: null }
+          ] }
+        ]
+      },
+      {
+        id: "b5",
+        label: "B5（182×257mm）",
+        papers: [
+          { id: "coat90", label: "コート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: null },
+            { id: "double", label: "両面カラー", prices: null }
+          ] },
+          { id: "matte90", label: "マットコート紙 90kg", sides: [
+            { id: "single", label: "片面カラー", prices: null },
+            { id: "double", label: "両面カラー", prices: null }
+          ] }
+        ]
+      }
+    ]
+  },
+  {
+    id: "poster",
+    label: "ポスター",
+    specName: "ポスター",
+    sizes: [
+      {
+        id: "a2",
+        label: "A2（420×594mm）",
+        papers: [
+          { id: "gloss", label: "光沢紙", sides: [
+            { id: "single", label: "片面カラー", prices: { 1: 1270, 10: 7160 } }
+          ] },
+          { id: "yupo", label: "合成紙（ユポ）", sides: [
+            { id: "single", label: "片面カラー", prices: { 1: 1510, 10: 9230 } }
+          ] },
+          { id: "coat135", label: "コート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 6290, 1000: 13950 } }
+          ] },
+          { id: "matte135", label: "マットコート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 7890, 1000: 13950 } }
+          ] },
+          { id: "joshitsu135", label: "上質紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 7890, 1000: 13950 } }
+          ] }
+        ]
+      },
+      {
+        id: "a1",
+        label: "A1（594×841mm）",
+        papers: [
+          { id: "gloss", label: "光沢紙", sides: [
+            { id: "single", label: "片面カラー", prices: { 1: 2020, 10: 10770 } }
+          ] },
+          { id: "yupo", label: "合成紙（ユポ）", sides: [
+            { id: "single", label: "片面カラー", prices: { 1: 2320, 10: 13170 } }
+          ] },
+          { id: "coat135", label: "コート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 15790, 1000: 26530 } }
+          ] },
+          { id: "matte135", label: "マットコート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 15790, 1000: 26530 } }
+          ] },
+          { id: "joshitsu135", label: "上質紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: { 100: 15790, 1000: 26530 } }
+          ] }
+        ]
+      },
+      {
+        id: "b2",
+        label: "B2（515×728mm）",
+        papers: [
+          { id: "coat135", label: "コート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: null }
+          ] },
+          { id: "matte135", label: "マットコート紙 135kg", sides: [
+            { id: "single", label: "片面カラー", prices: null }
+          ] }
+        ]
+      }
+    ]
+  }
+];
+
+// 価格が無い組み合わせで部数を選ぶための標準的な刻み
+const MASTER_DEFAULT_QTY = {
+  card: [100, 200, 300, 500, 1000],
+  flyer: [100, 500, 1000, 3000, 5000],
+  poster: [1, 5, 10, 50, 100]
+};
+
+// 仕様セレクタの状態。printSpecText は見積書明細などに使う仕様名（未選択なら null）。
+let printSpecText = null;
+let masterFilledValue = null; // 直近にマスタから自動入力した印刷費（手入力と区別するため）
+let masterQtys = [];
+
+function masterCategory() {
+  const i = Number($('mCategory').value);
+  return i > 0 ? PRICE_MASTER[i - 1] : null;
+}
+function masterSize() { return masterCategory().sizes[Number($('mSize').value)]; }
+function masterPaper() { return masterSize().papers[Number($('mPaper').value)]; }
+function masterSide() { return masterPaper().sides[Number($('mSide').value)]; }
+
+function fillMasterSelect(el, items, labelFn) {
+  el.textContent = '';
+  items.forEach((item, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = labelFn(item);
+    el.appendChild(opt);
+  });
+  el.selectedIndex = 0;
+}
+
+function masterSpecText() {
+  const sizeLabel = masterSize().label.split('（')[0];
+  const qty = masterQtys[Number($('mQty').value)] || 0;
+  return masterCategory().specName + ' ' + sizeLabel + '・' + masterPaper().label + '・' +
+    masterSide().label + '・' + qty.toLocaleString('ja-JP') + '部';
+}
+
+function applyMasterPrice() {
+  const side = masterSide();
+  const qty = masterQtys[Number($('mQty').value)] || 0;
+  const note = $('mNote');
+  printSpecText = masterSpecText();
+  if (side.prices && side.prices[qty] != null) {
+    $('pPrintCost').value = side.prices[qty];
+    masterFilledValue = side.prices[qty];
+    note.textContent = '価格マスタから印刷費 ' + yen(side.prices[qty]) + ' を自動入力しました（手入力で書き換えもできます）。';
+    note.classList.remove('warn');
+  } else {
+    // 価格が無い組み合わせ。自動入力した値が残っていれば消し、手入力があれば優先して残す。
+    if (masterFilledValue != null && numVal($('pPrintCost').value) === masterFilledValue) {
+      $('pPrintCost').value = '';
+    }
+    masterFilledValue = null;
+    note.textContent = '価格マスタに無い組み合わせです。印刷費を手入力してください。';
+    note.classList.add('warn');
+  }
+  note.style.display = '';
+  renderPrint();
+}
+
+function refreshMasterQty() {
+  const side = masterSide();
+  if (side.prices) {
+    masterQtys = Object.keys(side.prices).map(Number).sort((a, b) => a - b);
+  } else {
+    masterQtys = MASTER_DEFAULT_QTY[masterCategory().id].slice();
+  }
+  fillMasterSelect($('mQty'), masterQtys, (q) => q.toLocaleString('ja-JP') + '部');
+  applyMasterPrice();
+}
+function refreshMasterSides() {
+  fillMasterSelect($('mSide'), masterPaper().sides, (s) => s.label);
+  refreshMasterQty();
+}
+function refreshMasterPapers() {
+  fillMasterSelect($('mPaper'), masterSize().papers, (p) => p.label);
+  refreshMasterSides();
+}
+function refreshMasterSizes() {
+  fillMasterSelect($('mSize'), masterCategory().sizes, (s) => s.label);
+  refreshMasterPapers();
+}
+
+function onMasterCategoryChange() {
+  if (!masterCategory()) {
+    // 「指定なし（手入力）」: セレクタを隠し、仕様名を解除する（印刷費の手入力はそのまま）
+    $('specFields').style.display = 'none';
+    printSpecText = null;
+    masterFilledValue = null;
+    renderPrint();
+    return;
+  }
+  $('specFields').style.display = '';
+  refreshMasterSizes();
+}
+
+function initMasterSelector() {
+  const sel = $('mCategory');
+  sel.textContent = '';
+  const none = document.createElement('option');
+  none.value = 0;
+  none.textContent = '指定なし（手入力のみ）';
+  sel.appendChild(none);
+  PRICE_MASTER.forEach((c, i) => {
+    const opt = document.createElement('option');
+    opt.value = i + 1;
+    opt.textContent = c.label;
+    sel.appendChild(opt);
+  });
+  sel.selectedIndex = 0;
+  sel.addEventListener('change', onMasterCategoryChange);
+  $('mSize').addEventListener('change', refreshMasterPapers);
+  $('mPaper').addEventListener('change', refreshMasterSides);
+  $('mSide').addEventListener('change', refreshMasterQty);
+  $('mQty').addEventListener('change', applyMasterPrice);
+}
+
+// 印刷費の明細名（仕様を選んだ場合は仕様を含める）
+function printCostLabel() {
+  return printSpecText ? '印刷費（' + printSpecText + '）' : '印刷費';
+}
+
 function currentPrintInput() {
   return {
     printCost: numVal($('pPrintCost').value),
@@ -658,7 +982,7 @@ function renderPrint() {
   const r = calcPrintQuote(input, settings);
   const box = $('printBreakdown');
   box.textContent = '';
-  box.appendChild(lineRow('印刷費', input.printCost));
+  box.appendChild(lineRow(printCostLabel(), input.printCost));
   box.appendChild(lineRow('手数料（' + settings.print.ratePct + '%・最低 ' + yen(settings.print.minFee) + '）', r.fee));
   box.appendChild(lineRow('送料', input.shipping));
   if (r.designFee > 0) {
@@ -695,7 +1019,7 @@ function buildPrintText() {
   const lines = [];
   lines.push('「お見積もり」ひすプロ');
   lines.push('■ 印刷代行');
-  lines.push('印刷費：' + yen(input.printCost));
+  lines.push(printCostLabel() + '：' + yen(input.printCost));
   lines.push('手数料：' + yen(r.fee));
   lines.push('送料：' + yen(input.shipping));
   if (r.designFee > 0) {
@@ -940,7 +1264,7 @@ function buildSheet() {
   if (activeTab === 'print') {
     const input = currentPrintInput();
     const r = calcPrintQuote(input, settings);
-    tbody.appendChild(sheetRow('印刷費', 1, input.printCost, input.printCost));
+    tbody.appendChild(sheetRow(printCostLabel(), 1, input.printCost, input.printCost));
     tbody.appendChild(sheetRow('手数料', 1, r.fee, r.fee));
     tbody.appendChild(sheetRow('送料', 1, input.shipping, input.shipping));
     if (r.designFee > 0) {
@@ -1003,6 +1327,7 @@ $('installBtn').addEventListener('click', async () => {
 
 // ---------- 初期表示 ----------
 $('dValidDays').value = settings.validDays;
+initMasterSelector();
 renderAll();
 </script>
 </body>
