@@ -76,6 +76,19 @@ cursor: pointer;
 font-family: inherit;
 margin-top: 10px;
 }
+.accept-btn {
+width: 100%;
+background: var(--card2);
+color: var(--text);
+border: 2px solid var(--border);
+border-radius: 12px;
+font-size: 15px; font-weight: 700;
+padding: 12px;
+cursor: pointer;
+font-family: inherit;
+margin-top: 10px;
+}
+.accept-btn:disabled { opacity: 0.45; cursor: not-allowed;}
 .msg { font-size: 15px; margin-top: 12px; min-height: 22px; text-align: center;}
 .msg.ok { color: var(--ok); font-weight: 700;}
 .msg.err { color: var(--danger);}
@@ -248,6 +261,8 @@ padding: 14px;
 <div class="stat wide">
 <div class="label">今日の買い出し対応（受付）</div>
 <span class="badge on" id="statAccepting">確認中…</span>
+<button type="button" class="accept-btn" id="acceptToggleBtn" style="display:none"></button>
+<div class="msg" id="acceptMsg" style="text-align:left; min-height:0; margin-top:8px"></div>
 </div>
 </div>
 
@@ -352,6 +367,20 @@ return s;
 }
 
 /* ===== 概要・リストの描画 ===== */
+let currentAccepting = null; // 今日の買い出し対応（受付）の現在状態。概要の取得前は null
+
+/** 受付切替ボタンの表示を現在状態に合わせる（受付中→お休みにする／お休み→再開する） */
+function renderAcceptButton() {
+const btn = document.getElementById('acceptToggleBtn');
+if (currentAccepting === null) {
+btn.style.display = 'none';
+return;
+}
+btn.style.display = 'block';
+btn.disabled = false;
+btn.textContent = currentAccepting ? '🛌 お休みにする（受付停止）' : '🟢 受付を再開する（対応できる）';
+}
+
 function renderSummary(d) {
 document.getElementById('statPending').textContent = d.pendingCount;
 document.getElementById('statInProgress').textContent = d.inProgressCount || 0;
@@ -369,6 +398,8 @@ badge.className = 'badge on';
 badge.textContent = 'お休み（受付停止中）';
 badge.className = 'badge off';
 }
+currentAccepting = d.accepting === true;
+renderAcceptButton();
 }
 
 async function refreshPending() {
@@ -544,6 +575,34 @@ try { renderUsual((await callAdmin('admin_usual')).senders || []);} catch (e) { 
 async function refreshSummary() {
 try { renderSummary(await callAdmin('admin_summary'));} catch (e) { /* 概要だけ失敗しても他は続ける */}
 }
+
+/* ===== 今日の買い出し対応（受付）の切替 ===== */
+async function toggleAccepting() {
+if (currentAccepting === null) return;
+const btn = document.getElementById('acceptToggleBtn');
+const msg = document.getElementById('acceptMsg');
+const next = !currentAccepting;
+const original = btn.textContent;
+btn.disabled = true;
+btn.textContent = '更新中…';
+msg.textContent = '';
+msg.className = 'msg';
+try {
+const res = await callAdmin('buyer_set', { accepting: next });
+if (typeof res.accepting === 'boolean') currentAccepting = res.accepting;
+msg.textContent = next ? '✅ 受付を再開しました（対応できる）' : '✅ お休みにしました（受付停止中）';
+msg.className = 'msg ok';
+renderAcceptButton();
+refreshSummary();
+} catch (err) {
+btn.disabled = false;
+btn.textContent = original;
+msg.textContent = '⚠️ 切り替えできませんでした。もう一度試してください。';
+msg.className = 'msg err';
+}
+}
+
+document.getElementById('acceptToggleBtn').addEventListener('click', toggleAccepting);
 
 /* ===== 店主からのお知らせ ===== */
 function renderNotice(notice) {
