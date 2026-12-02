@@ -98,6 +98,34 @@ input[type="number"] {
   font-family: inherit;
 }
 input[type="number"]:focus { border-color: var(--jade); }
+input[type="text"], textarea {
+  width: 100%;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 17px;
+  padding: 13px 14px;
+  outline: none;
+  font-family: inherit;
+}
+input[type="text"]:focus, textarea:focus { border-color: var(--jade); }
+textarea { resize: vertical; line-height: 1.6; }
+.sec-title { font-size: 17px; margin: 26px 0 12px; color: var(--jade-dark); }
+.printbtn {
+  width: 100%;
+  background: var(--card);
+  color: var(--jade-dark);
+  border: 2px solid var(--jade);
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 800;
+  padding: 15px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.printbtn:active { background: var(--jade-light); }
+.docinfo .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .row2 { display: flex; gap: 10px; }
 .row2 .field { flex: 1; }
 .seg { display: flex; gap: 8px; }
@@ -230,6 +258,56 @@ input[type="number"]:focus { border-color: var(--jade); }
   white-space: nowrap;
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== 見積書（画面では非表示、印刷時のみ表示） ===== */
+#sheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body { background: #fff !important; }
+  body { padding: 0; max-width: none; margin: 0; color: #000; }
+  body > *:not(#sheet) { display: none !important; }
+  #sheet { display: block !important; font-size: 11pt; line-height: 1.7; color: #000; }
+  .sheet-title {
+    text-align: center;
+    font-size: 22pt;
+    letter-spacing: .4em;
+    text-indent: .4em;
+    margin: 0 0 7mm;
+    padding-bottom: 3mm;
+    border-bottom: 2.5px solid #000;
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; margin-bottom: 5mm; }
+  .sheet-left { flex: 1; min-width: 0; }
+  .sheet-to { font-size: 14pt; font-weight: 700; border-bottom: 1px solid #000; padding-bottom: 1.5mm; margin: 0 0 4mm; min-height: 1.6em; }
+  .sheet-subject { margin: 0; font-size: 11.5pt; }
+  .sheet-meta { border-collapse: collapse; font-size: 10.5pt; white-space: nowrap; }
+  .sheet-meta th, .sheet-meta td { border: 1px solid #666; padding: 1.2mm 3mm; text-align: left; }
+  .sheet-meta th { background: #eee; font-weight: 700; }
+  .sheet-issuer { text-align: right; margin-bottom: 6mm; font-size: 11pt; }
+  .sheet-issuer p { margin: 0; }
+  .sheet-issuer .issuer-name { font-size: 14pt; font-weight: 700; }
+  .sheet-total {
+    font-size: 15pt;
+    font-weight: 700;
+    border: 2px solid #000;
+    padding: 2.5mm 4mm;
+    margin: 0 0 5mm;
+  }
+  .sheet-items { width: 100%; border-collapse: collapse; margin-bottom: 5mm; }
+  .sheet-items th, .sheet-items td { border: 1px solid #666; padding: 1.8mm 3mm; font-size: 11pt; }
+  .sheet-items thead th { background: #eee; }
+  .sheet-items .c-qty { width: 16mm; text-align: right; }
+  .sheet-items .c-unit { width: 30mm; text-align: right; }
+  .sheet-items .c-amt { width: 34mm; text-align: right; }
+  .sheet-items td.num { text-align: right; }
+  .sheet-items tfoot th { text-align: right; font-size: 12pt; }
+  .sheet-items tfoot td { text-align: right; font-weight: 700; font-size: 12pt; }
+  .sheet-notes { white-space: pre-line; font-size: 10.5pt; margin-bottom: 5mm; }
+  .sheet-remarks { border: 1px solid #666; padding: 2.5mm 3.5mm; min-height: 18mm; margin-bottom: 8mm; }
+  .sheet-remarks .remarks-title { font-weight: 700; margin: 0 0 1mm; font-size: 10.5pt; }
+  .sheet-remarks p { margin: 0; white-space: pre-line; }
+  .sheet-footer { text-align: center; font-size: 9.5pt; color: #333; border-top: 1px solid #999; padding-top: 2mm; margin: 0; }
+}
 </style>
 </head>
 <body>
@@ -310,6 +388,66 @@ input[type="number"]:focus { border-color: var(--jade); }
   <button class="copybtn" id="cutCopy" type="button">見積もりをコピー</button>
 </section>
 
+<section class="docinfo" id="docInfo">
+  <h2 class="sec-title">見積書情報</h2>
+  <div class="field">
+    <label for="dTo">宛名（お客様名）</label>
+    <input type="text" id="dTo" placeholder="例：株式会社○○">
+  </div>
+  <div class="field">
+    <label for="dSubject">件名</label>
+    <input type="text" id="dSubject" placeholder="例：名刺印刷代行のお見積もり">
+  </div>
+  <div class="field">
+    <label for="dValidDays">有効期限（発行日から何日まで）</label>
+    <input type="number" id="dValidDays" inputmode="numeric" min="1" step="1" value="30">
+  </div>
+  <div class="field">
+    <label for="dRemarks">備考</label>
+    <textarea id="dRemarks" rows="3" placeholder="任意（見積書の備考欄に印字されます）"></textarea>
+  </div>
+  <button class="printbtn" id="printBtn" type="button">🖨 見積書を印刷／PDFで保存</button>
+  <p class="note">今開いているタブ（印刷代行／カッティングシート）の内容で見積書を作ります。印刷ダイアログで「PDFとして保存」を選ぶと見積書PDFが作れます。</p>
+</section>
+
+<section id="sheet" aria-hidden="true">
+  <h1 class="sheet-title">御見積書</h1>
+  <div class="sheet-head">
+    <div class="sheet-left">
+      <p class="sheet-to"><span id="sheetTo"></span></p>
+      <p class="sheet-subject">件名：<span id="sheetSubject"></span></p>
+    </div>
+    <table class="sheet-meta">
+      <tr><th>発行日</th><td id="sheetDate"></td></tr>
+      <tr><th>見積番号</th><td id="sheetNo"></td></tr>
+      <tr><th>有効期限</th><td id="sheetValid"></td></tr>
+    </table>
+  </div>
+  <div class="sheet-issuer">
+    <p class="issuer-name">ひすプロ</p>
+    <p>古庄陸大</p>
+    <p id="sheetIssuerAddr" style="display:none"></p>
+    <p>TEL：<span id="sheetIssuerTel"></span></p>
+    <p id="sheetIssuerUrl"></p>
+  </div>
+  <p class="sheet-total">御見積金額：<span id="sheetTotal"></span>（税込）</p>
+  <table class="sheet-items">
+    <thead>
+      <tr><th class="c-item">品目</th><th class="c-qty">数量</th><th class="c-unit">単価</th><th class="c-amt">金額</th></tr>
+    </thead>
+    <tbody id="sheetItems"></tbody>
+    <tfoot>
+      <tr><th colspan="3">合計（税込）</th><td id="sheetTotal2"></td></tr>
+    </tfoot>
+  </table>
+  <div class="sheet-notes" id="sheetNotes"></div>
+  <div class="sheet-remarks">
+    <p class="remarks-title">備考</p>
+    <p id="sheetRemarks"></p>
+  </div>
+  <p class="sheet-footer">ひすプロ｜古庄陸大</p>
+</section>
+
 <div id="settingsModal" class="modal" style="display:none">
   <div class="modal-card">
     <h2>単価設定</h2>
@@ -352,6 +490,23 @@ input[type="number"]:focus { border-color: var(--jade); }
       <label for="sRevFee">追加修正料・1回（円）</label>
       <input type="number" id="sRevFee" inputmode="numeric" min="0" step="1">
     </div>
+    <h3>発行者情報・見積書</h3>
+    <div class="field">
+      <label for="sIssuerTel">電話番号（見積書に印字）</label>
+      <input type="text" id="sIssuerTel" inputmode="tel">
+    </div>
+    <div class="field">
+      <label for="sIssuerUrl">URL（見積書に印字）</label>
+      <input type="text" id="sIssuerUrl" inputmode="url">
+    </div>
+    <div class="field">
+      <label for="sIssuerAddr">住所（入力した場合のみ見積書に表示）</label>
+      <input type="text" id="sIssuerAddr" placeholder="空欄のままでは見積書に出ません">
+    </div>
+    <div class="field">
+      <label for="sValidDays">有効期限の初期値（発行日から何日）</label>
+      <input type="number" id="sValidDays" inputmode="numeric" min="1" step="1">
+    </div>
     <div class="modal-actions">
       <button id="settingsReset" type="button">初期値に戻す</button>
       <button id="settingsClose" type="button">閉じる</button>
@@ -366,7 +521,9 @@ input[type="number"]:focus { border-color: var(--jade); }
 // === CALC START ===
 const QUOTE_DEFAULT_SETTINGS = {
   print: { ratePct: 20, minFee: 2000, designOne: 12000, designTwo: 20000 },
-  cut: { unit: 1500, trace: 2000, newDesign: 5000, freeRevisions: 3, revisionFee: 500 }
+  cut: { unit: 1500, trace: 2000, newDesign: 5000, freeRevisions: 3, revisionFee: 500 },
+  issuer: { tel: '080-4699-6805', url: 'https://hisupro.com', address: '' },
+  validDays: 30
 };
 
 // 印刷代行: 手数料 = max(印刷費 × 手数料率, 最低手数料)。円未満は切り上げ。
@@ -411,10 +568,12 @@ function loadSettings() {
     if (!raw) return cloneDefaults();
     const parsed = JSON.parse(raw);
     const d = cloneDefaults();
-    // 欠けたキーは初期値で補う
+    // 欠けたキーは初期値で補う（発行者情報・有効期限など後から増えたキーも壊れない）
     return {
       print: Object.assign(d.print, parsed.print || {}),
-      cut: Object.assign(d.cut, parsed.cut || {})
+      cut: Object.assign(d.cut, parsed.cut || {}),
+      issuer: Object.assign(d.issuer, parsed.issuer || {}),
+      validDays: (typeof parsed.validDays === 'number' && parsed.validDays > 0) ? parsed.validDays : d.validDays
     };
   } catch (e) {
     return cloneDefaults();
@@ -586,7 +745,9 @@ async function copyText(text) {
 }
 
 // ---------- タブ ----------
+let activeTab = 'print';
 function switchTab(which) {
+  activeTab = which;
   const isPrint = which === 'print';
   $('panelPrint').style.display = isPrint ? '' : 'none';
   $('panelCut').style.display = isPrint ? 'none' : '';
@@ -635,6 +796,10 @@ function fillSettingsForm() {
   $('sCutNew').value = settings.cut.newDesign;
   $('sFreeRev').value = settings.cut.freeRevisions;
   $('sRevFee').value = settings.cut.revisionFee;
+  $('sIssuerTel').value = settings.issuer.tel;
+  $('sIssuerUrl').value = settings.issuer.url;
+  $('sIssuerAddr').value = settings.issuer.address;
+  $('sValidDays').value = settings.validDays;
 }
 
 function readSettingsForm() {
@@ -647,6 +812,11 @@ function readSettingsForm() {
   settings.cut.newDesign = numVal($('sCutNew').value);
   settings.cut.freeRevisions = intVal($('sFreeRev').value);
   settings.cut.revisionFee = numVal($('sRevFee').value);
+  settings.issuer.tel = $('sIssuerTel').value.trim();
+  settings.issuer.url = $('sIssuerUrl').value.trim();
+  settings.issuer.address = $('sIssuerAddr').value.trim();
+  settings.validDays = Math.max(1, intVal($('sValidDays').value) || QUOTE_DEFAULT_SETTINGS.validDays);
+  $('dValidDays').value = settings.validDays;
   saveSettings();
   renderAll();
 }
@@ -663,9 +833,137 @@ $('settingsReset').addEventListener('click', () => {
   settings = cloneDefaults();
   saveSettings();
   fillSettingsForm();
+  $('dValidDays').value = settings.validDays;
   renderAll();
   showToast('単価を初期値に戻しました');
 });
+
+// ---------- 見積書（印刷／PDF） ----------
+const SEQ_KEY = 'hisupro-quote-seq-v1';
+
+function dateKey(d) {
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+function fmtDateJP(d) {
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+
+// 今日の次の連番を覗く（消費しない）
+function peekQuoteSeq() {
+  const key = dateKey(new Date());
+  let seq = 1;
+  try {
+    const raw = localStorage.getItem(SEQ_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.date === key && typeof p.seq === 'number') seq = p.seq + 1;
+    }
+  } catch (e) { /* 読めなければ1から */ }
+  return { date: key, seq: seq };
+}
+
+let issuedQuote = null; // { date, seq, no } 発行済みの番号（再印刷でも同じ番号を使う）
+function consumeQuoteNo() {
+  const p = peekQuoteSeq();
+  const no = 'HS-' + p.date + '-' + String(p.seq).padStart(2, '0');
+  try { localStorage.setItem(SEQ_KEY, JSON.stringify({ date: p.date, seq: p.seq })); } catch (e) { /* 保存できなくても発行は続行 */ }
+  issuedQuote = { date: p.date, seq: p.seq, no: no };
+  return no;
+}
+function currentQuoteNo() {
+  const key = dateKey(new Date());
+  if (issuedQuote && issuedQuote.date === key) return issuedQuote.no;
+  const p = peekQuoteSeq();
+  return 'HS-' + p.date + '-' + String(p.seq).padStart(2, '0');
+}
+
+function sheetRow(item, qty, unit, amount) {
+  const tr = document.createElement('tr');
+  const c1 = document.createElement('td');
+  c1.textContent = item;
+  const c2 = document.createElement('td');
+  c2.className = 'num';
+  c2.textContent = qty.toLocaleString('ja-JP');
+  const c3 = document.createElement('td');
+  c3.className = 'num';
+  c3.textContent = yen(unit);
+  const c4 = document.createElement('td');
+  c4.className = 'num';
+  c4.textContent = yen(amount);
+  tr.appendChild(c1);
+  tr.appendChild(c2);
+  tr.appendChild(c3);
+  tr.appendChild(c4);
+  return tr;
+}
+
+// 印刷用シートへ、現在のタブの計算結果と見積書情報を反映する
+function buildSheet() {
+  const now = new Date();
+  $('sheetDate').textContent = fmtDateJP(now);
+  $('sheetNo').textContent = currentQuoteNo();
+  const days = Math.max(1, intVal($('dValidDays').value) || settings.validDays);
+  const valid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  $('sheetValid').textContent = fmtDateJP(valid) + 'まで有効';
+
+  const to = $('dTo').value.trim();
+  $('sheetTo').textContent = to ? to + '　様' : '';
+  $('sheetSubject').textContent = $('dSubject').value.trim();
+
+  $('sheetIssuerTel').textContent = settings.issuer.tel;
+  $('sheetIssuerUrl').textContent = settings.issuer.url;
+  const addrEl = $('sheetIssuerAddr');
+  if (settings.issuer.address) {
+    addrEl.textContent = settings.issuer.address;
+    addrEl.style.display = '';
+  } else {
+    addrEl.textContent = '';
+    addrEl.style.display = 'none';
+  }
+
+  const tbody = $('sheetItems');
+  tbody.textContent = '';
+  let total = 0;
+  const notes = ['本見積の金額は消費税込みです。'];
+  if (activeTab === 'print') {
+    const input = currentPrintInput();
+    const r = calcPrintQuote(input, settings);
+    tbody.appendChild(sheetRow('印刷費', 1, input.printCost, input.printCost));
+    tbody.appendChild(sheetRow('手数料', 1, r.fee, r.fee));
+    tbody.appendChild(sheetRow('送料', 1, input.shipping, input.shipping));
+    if (r.designFee > 0) {
+      tbody.appendChild(sheetRow('デザイン料（' + (input.design === 'one' ? '片面' : '両面') + '）', 1, r.designFee, r.designFee));
+    }
+    total = r.total;
+  } else {
+    const input = currentCutInput();
+    const r = calcCuttingQuote(input, settings);
+    let itemName = '製作費（カッティングシート）';
+    if (input.width > 0 && input.height > 0) {
+      itemName = '製作費（カッティングシート ' + input.width + 'cm × ' + input.height + 'cm）';
+    }
+    tbody.appendChild(sheetRow(itemName, input.count, settings.cut.unit, r.production));
+    if (r.designFee > 0) {
+      tbody.appendChild(sheetRow('デザイン料（' + (input.designType === 'trace' ? 'トレース' : '新規デザイン') + '）', 1, r.designFee, r.designFee));
+    }
+    if (r.revisionFeeTotal > 0) {
+      tbody.appendChild(sheetRow('追加修正料', r.extraRevisions, settings.cut.revisionFee, r.revisionFeeTotal));
+    }
+    total = r.total;
+    notes.push('※カッティングシートの料金は暫定です。正式なご案内の前に内容をご確認ください。');
+  }
+  $('sheetTotal').textContent = yen(total);
+  $('sheetTotal2').textContent = yen(total);
+  $('sheetNotes').textContent = notes.join('\n');
+  $('sheetRemarks').textContent = $('dRemarks').value.trim();
+}
+
+$('printBtn').addEventListener('click', () => {
+  consumeQuoteNo();
+  buildSheet();
+  window.print();
+});
+window.addEventListener('beforeprint', buildSheet);
 
 // ---------- PWA ----------
 if ('serviceWorker' in navigator) {
@@ -692,6 +990,7 @@ $('installBtn').addEventListener('click', async () => {
 });
 
 // ---------- 初期表示 ----------
+$('dValidDays').value = settings.validDays;
 renderAll();
 </script>
 </body>
