@@ -283,7 +283,18 @@ textarea { resize: vertical; line-height: 1.6; }
   .sheet-meta { border-collapse: collapse; font-size: 10.5pt; white-space: nowrap; }
   .sheet-meta th, .sheet-meta td { border: 1px solid #666; padding: 1.2mm 3mm; text-align: left; }
   .sheet-meta th { background: #eee; font-weight: 700; }
-  .sheet-issuer { text-align: right; margin-bottom: 6mm; font-size: 11pt; }
+  .sheet-issuer { position: relative; text-align: right; margin-bottom: 6mm; font-size: 11pt; padding-right: 13mm; }
+  .sheet-seal {
+    position: absolute;
+    top: -1mm;
+    right: 0.5mm;
+    width: 21mm;
+    height: 21mm;
+    opacity: .93;
+    transform: rotate(-2deg);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .sheet-issuer p { margin: 0; }
   .sheet-issuer .issuer-name { font-size: 14pt; font-weight: 700; }
   .sheet-total {
@@ -424,6 +435,7 @@ textarea { resize: vertical; line-height: 1.6; }
     </table>
   </div>
   <div class="sheet-issuer">
+    <img class="sheet-seal" src="hisupro-seal.svg" alt="" aria-hidden="true">
     <p class="issuer-name">ひすプロ</p>
     <p>古庄陸大</p>
     <p id="sheetIssuerAddr" style="display:none"></p>
