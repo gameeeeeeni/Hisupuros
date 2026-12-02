@@ -1,0 +1,2335 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="jarvis-manifest.webmanifest" />
+    <meta name="theme-color" content="#04090a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ジャービス" />
+    <link rel="icon" type="image/svg+xml" href="jarvis-icon.svg" />
+    <link rel="apple-touch-icon" href="jarvis-icon.svg" />
+    <title>ジャービス HUD</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #04090a;
+        --bg2: #071314;
+        --panel: rgba(10, 26, 27, 0.72);
+        --panel-line: rgba(64, 224, 178, 0.22);
+        --jade: #2fe6a8;
+        --jade-bright: #7dffd9;
+        --jade-dim: #1a7a5c;
+        --ink: #d9f5ec;
+        --ink-dim: #7fae9f;
+        --amber: #ffb648;
+        --red: #ff6b5e;
+        --mono: "Share Tech Mono", monospace;
+        --disp: "Orbitron", "Noto Sans JP", sans-serif;
+        --jp: "Noto Sans JP", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1100px 700px at 50% 42%, rgba(24, 92, 72, 0.20), transparent 62%),
+          linear-gradient(180deg, var(--bg2), var(--bg) 55%);
+        color: var(--ink);
+        font-family: var(--jp);
+        overflow-x: hidden;
+      }
+      /* faint blueprint grid */
+      body::before {
+        content: "";
+        position: fixed; inset: 0;
+        background:
+          linear-gradient(rgba(64, 224, 178, 0.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(64, 224, 178, 0.045) 1px, transparent 1px);
+        background-size: 44px 44px;
+        pointer-events: none;
+      }
+      body::after {
+        content: "";
+        position: fixed; inset: 0;
+        background: repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 3px);
+        pointer-events: none;
+      }
+      button { min-height: 2.75rem; font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+      .hud {
+        position: relative;
+        min-height: 100dvh;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 10px;
+        padding: 14px 18px 16px;
+        max-width: 1560px;
+        margin: 0 auto;
+      }
+
+      /* ---------- top status bar ---------- */
+      .topbar {
+        display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        padding: 8px 14px;
+        clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+      }
+      .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+      .brand .sys {
+        font-family: var(--disp); font-weight: 900; letter-spacing: 0.18em;
+        font-size: 1.05rem; color: var(--jade-bright);
+        text-shadow: 0 0 14px rgba(47, 230, 168, 0.55);
+        white-space: nowrap;
+      }
+      .brand .sub { font-size: 0.72rem; color: var(--ink-dim); letter-spacing: 0.14em; white-space: nowrap; }
+      .phase-chip {
+        font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em;
+        color: #06231a; background: var(--jade); padding: 3px 9px; font-weight: 700;
+        clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+        white-space: nowrap;
+      }
+      .top-right { margin-left: auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+      .status-dot { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.14em; color: var(--jade-bright); }
+      .status-dot i {
+        width: 9px; height: 9px; border-radius: 50%; background: var(--jade);
+        box-shadow: 0 0 10px var(--jade); animation: blink 2.2s ease-in-out infinite;
+      }
+      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+      .fs-btn {
+        background: transparent; color: var(--jade-bright);
+        border: 1px solid var(--panel-line); padding: 0 14px;
+        font-size: 0.78rem; letter-spacing: 0.1em;
+      }
+      .fs-btn:hover, .fs-btn:focus-visible { border-color: var(--jade); background: rgba(47, 230, 168, 0.08); outline: none; }
+      .pip-btn {
+        background: rgba(47, 230, 168, 0.12); color: var(--jade-bright);
+        border: 1px solid var(--jade); padding: 0 14px;
+        font-size: 0.78rem; letter-spacing: 0.08em; font-weight: 700;
+        box-shadow: 0 0 14px rgba(47, 230, 168, 0.22);
+      }
+      .pip-btn:hover, .pip-btn:focus-visible { background: rgba(47, 230, 168, 0.22); outline: none; }
+      .pip-btn.live { background: var(--jade); color: #06231a; }
+      #pipBtn2.live { background: rgba(47, 230, 168, 0.18); border-color: var(--jade); box-shadow: 0 0 16px rgba(47, 230, 168, 0.3); }
+      #pipBtn2.live .q { color: var(--jade-bright); }
+      /* in-page floating mini HUD: fallback when Document PiP is unavailable */
+      .float-mini {
+        position: fixed; right: 14px; bottom: 14px; z-index: 80;
+        width: min(320px, calc(100vw - 28px));
+        border: 1px solid var(--jade); background: rgba(4, 16, 15, 0.96);
+        box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 22px rgba(47,230,168,0.25);
+        padding: 12px 13px; display: none;
+      }
+      .float-mini.show { display: block; }
+      .float-mini.flash { animation: miniFlash 0.55s ease-in-out 3; }
+      @keyframes miniFlash { 0%,100% { box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 22px rgba(47,230,168,0.25); } 50% { box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 42px rgba(47,230,168,0.85); border-color: var(--jade-bright); } }
+      .fm-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+      .fm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 10px var(--jade); animation: blink 1.8s ease-in-out infinite; flex: none; }
+      .fm-title { font-family: var(--disp); font-size: 0.72rem; letter-spacing: 0.18em; color: var(--jade-bright); font-weight: 700; }
+      .fm-close { margin-left: auto; min-height: 2rem; padding: 0 9px; background: transparent; border: 1px solid var(--panel-line); color: var(--ink-dim); font-size: 0.72rem; }
+      .fm-clock { font-family: var(--disp); font-weight: 900; font-size: 1.65rem; line-height: 1; color: #effff9; font-variant-numeric: tabular-nums; }
+      .fm-state { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.16em; color: var(--jade-bright); margin-top: 5px; }
+      .fm-msg { font-size: 0.82rem; line-height: 1.55; color: var(--ink); margin-top: 8px; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .fm-kpis { display: flex; gap: 10px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.68rem; color: var(--ink-dim); margin-top: 8px; }
+      .fm-kpis b { color: var(--ink); font-size: 0.85rem; }
+      .fm-kpis .alert b { color: var(--amber); }
+      .fm-actions { display: flex; gap: 8px; margin-top: 10px; }
+      .fm-actions button { flex: 1; background: rgba(47,230,168,0.1); border: 1px solid rgba(64,224,178,0.4); color: var(--ink); font-size: 0.78rem; padding: 0 8px; }
+      .fm-note { font-size: 0.66rem; color: var(--ink-dim); line-height: 1.5; margin-top: 8px; }
+      /* pseudo-fullscreen fallback: used when native fullscreen is unavailable
+         (e.g. embedded views without the fullscreen permission) so the button
+         never leaves the page stuck — the HUD simply fills the viewport. */
+      body.immersive { overflow: hidden; }
+      body.immersive .hud {
+        position: fixed; inset: 0; z-index: 60;
+        width: 100%; max-width: none; height: 100dvh; min-height: 0;
+        overflow-y: auto;
+        background:
+          radial-gradient(1100px 700px at 50% 42%, rgba(24, 92, 72, 0.20), transparent 62%),
+          linear-gradient(180deg, var(--bg2), var(--bg) 55%);
+      }
+
+      /* ---------- main grid ---------- */
+      .stage {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr) 330px;
+        gap: 12px;
+        min-height: 0;
+      }
+      .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+      .panel {
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        padding: 12px 14px;
+        position: relative;
+      }
+      .panel::before {
+        content: ""; position: absolute; top: -1px; left: -1px; width: 14px; height: 14px;
+        border-top: 2px solid var(--jade); border-left: 2px solid var(--jade);
+      }
+      .panel::after {
+        content: ""; position: absolute; bottom: -1px; right: -1px; width: 14px; height: 14px;
+        border-bottom: 2px solid var(--jade); border-right: 2px solid var(--jade);
+      }
+      .panel.grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+      .panel h2 {
+        margin: 0 0 10px; font-size: 0.72rem; font-weight: 700;
+        letter-spacing: 0.28em; color: var(--ink-dim);
+        display: flex; align-items: center; gap: 8px;
+      }
+      .panel h2 .en { font-family: var(--mono); letter-spacing: 0.1em; color: var(--jade-dim); font-size: 0.66rem; }
+
+      /* KPI tiles */
+      .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+      .kpi {
+        border: 1px solid rgba(64, 224, 178, 0.14);
+        background: rgba(6, 20, 19, 0.55);
+        padding: 10px 10px 8px;
+      }
+      .kpi .num {
+        font-family: var(--disp); font-weight: 900; font-size: 2rem; line-height: 1;
+        color: var(--ink); text-shadow: 0 0 16px rgba(47, 230, 168, 0.35);
+      }
+      .kpi .lbl { margin-top: 6px; font-size: 0.72rem; color: var(--ink-dim); letter-spacing: 0.06em; }
+      .kpi.alert .num { color: var(--amber); text-shadow: 0 0 16px rgba(255, 182, 72, 0.45); }
+      .kpi.wide { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+      .kpi.wide .lbl { margin-top: 0; }
+      /* live-data badge in the KPI panel header: LIVE / 前回値 / 取得失敗 */
+      .live-badge { margin-left: auto; font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; padding: 2px 8px; border: 1px solid var(--panel-line); color: var(--ink-dim); }
+      .live-badge.live { background: var(--jade); border-color: var(--jade); color: #06231a; font-weight: 700; }
+      .live-badge.stale { color: var(--amber); border-color: rgba(255, 182, 72, 0.5); }
+      .live-badge.err { color: var(--red); border-color: rgba(255, 107, 94, 0.5); }
+      .kpi .num.stale { opacity: 0.45; }
+      .kpi .num.na { color: var(--ink-dim); text-shadow: none; }
+      .kpi .sub { display: block; font-size: 0.68rem; color: var(--amber); margin-top: 3px; letter-spacing: 0.04em; }
+
+      /* weather */
+      .wx-now { display: flex; align-items: baseline; gap: 12px; }
+      .wx-temp { font-family: var(--disp); font-weight: 700; font-size: 2.1rem; color: var(--ink); }
+      .wx-cond { font-size: 0.95rem; }
+      .wx-rows { margin-top: 8px; font-size: 0.8rem; color: var(--ink-dim); display: grid; gap: 4px; }
+      .wx-rows b { color: var(--ink); font-weight: 500; }
+      .wx-src { margin-top: 9px; font-size: 0.66rem; color: var(--jade-dim); font-family: var(--mono); letter-spacing: 0.04em; }
+
+      .sample-note { font-size: 0.68rem; color: var(--ink-dim); line-height: 1.6; border: 1px dashed rgba(64,224,178,0.25); padding: 8px 10px; }
+
+      /* ---------- center reactor ---------- */
+      .center {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 6px; min-height: 0; padding: 4px 0;
+      }
+      .reactor-wrap { position: relative; width: min(50vh, 92vw, 520px); aspect-ratio: 1; }
+      .reactor-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .spin-a { transform-origin: 200px 200px; animation: spin 46s linear infinite; }
+      .spin-b { transform-origin: 200px 200px; animation: spin-rev 30s linear infinite; }
+      .spin-c { transform-origin: 200px 200px; animation: spin 90s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes spin-rev { to { transform: rotate(-360deg); } }
+      .core-glow { filter: drop-shadow(0 0 18px rgba(47, 230, 168, 0.55)); }
+      .reactor-wrap.speaking .core-pulse { animation: corebeat 0.9s ease-in-out infinite; transform-origin: 200px 200px; }
+      .reactor-wrap.listening .core-pulse { animation: corebeat 1.6s ease-in-out infinite; transform-origin: 200px 200px; }
+      /* thinking state: a bridge question is waiting for MEG's reply —
+         rings spin faster and the core shifts to an amber glow */
+      .reactor-wrap.thinking .spin-a { animation-duration: 7s; }
+      .reactor-wrap.thinking .spin-b { animation-duration: 5s; }
+      .reactor-wrap.thinking .spin-c { animation-duration: 14s; }
+      .reactor-wrap.thinking .core-pulse { animation: corebeat 0.65s ease-in-out infinite; transform-origin: 200px 200px; }
+      .reactor-wrap.thinking .core-glow { filter: drop-shadow(0 0 24px rgba(255, 182, 72, 0.8)); }
+      .reactor-wrap.thinking .core-state { color: var(--amber); text-shadow: 0 0 10px rgba(255, 182, 72, 0.7); }
+      @keyframes corebeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+      .core-center {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; text-align: center; pointer-events: none;
+        padding: 0 18%;
+      }
+      .core-state {
+        font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.34em; color: var(--jade-bright);
+        text-shadow: 0 0 10px rgba(47, 230, 168, 0.6);
+      }
+      .core-clock {
+        font-family: var(--disp); font-weight: 900; font-size: clamp(2rem, 6.2vmin, 3.4rem);
+        letter-spacing: 0.04em; color: #effff9; line-height: 1.08;
+        text-shadow: 0 0 22px rgba(47, 230, 168, 0.65);
+        font-variant-numeric: tabular-nums;
+      }
+      .core-date { font-size: 0.82rem; color: var(--ink-dim); letter-spacing: 0.18em; margin-top: 4px; }
+      .wave { display: flex; gap: 3px; align-items: flex-end; height: 18px; margin-top: 12px; opacity: 0.25; }
+      .wave i { width: 3px; background: var(--jade-bright); height: 5px; }
+      .reactor-wrap.speaking .wave, .reactor-wrap.listening .wave { opacity: 1; }
+      .reactor-wrap.speaking .wave i, .reactor-wrap.listening .wave i { animation: wv 0.7s ease-in-out infinite alternate; }
+      .wave i:nth-child(2n) { animation-delay: 0.12s !important; }
+      .wave i:nth-child(3n) { animation-delay: 0.24s !important; }
+      .wave i:nth-child(4n) { animation-delay: 0.36s !important; }
+      .wave i:nth-child(5n) { animation-delay: 0.48s !important; }
+      @keyframes wv { from { height: 4px; } to { height: 17px; } }
+
+      /* transcript */
+      .transcript {
+        width: min(760px, 94%);
+        border: 1px solid var(--panel-line); background: rgba(6, 20, 19, 0.92);
+        padding: 10px 16px; text-align: center; min-height: 3.2rem;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+      }
+      .transcript .who { font-family: var(--mono); font-size: 0.7rem; color: var(--jade); letter-spacing: 0.2em; flex: none; }
+      .transcript .msg { font-size: 0.98rem; line-height: 1.55; }
+      /* a fresh reply pulses so it cannot be missed */
+      .transcript.flash { animation: replyFlash 1.1s ease-in-out 2; }
+      @keyframes replyFlash {
+        0%, 100% { box-shadow: 0 0 0 rgba(47, 230, 168, 0); }
+        50% { box-shadow: 0 0 28px rgba(47, 230, 168, 0.55); border-color: var(--jade); }
+      }
+
+      /* ---------- right column ---------- */
+      .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .tasks li {
+        display: flex; gap: 10px; align-items: flex-start;
+        border: 1px solid rgba(64, 224, 178, 0.12);
+        background: rgba(6, 20, 19, 0.5);
+        padding: 9px 10px; font-size: 0.84rem; line-height: 1.5;
+      }
+      .tasks .no {
+        font-family: var(--mono); color: var(--jade); font-size: 0.78rem; padding-top: 2px; flex: none;
+      }
+      .tasks .due { display: block; font-size: 0.7rem; color: var(--amber); margin-top: 2px; letter-spacing: 0.04em; }
+      .log {
+        font-family: var(--mono); font-size: 0.72rem; line-height: 1.75; color: var(--ink-dim);
+        overflow-y: auto; max-height: 220px; flex: 1; min-height: 0;
+        scrollbar-width: thin; scrollbar-color: var(--jade-dim) transparent;
+      }
+      .log .t { color: var(--jade-dim); }
+      .log .ok { color: var(--jade-bright); }
+      .log .warn { color: var(--amber); }
+      .roadmap { display: grid; gap: 6px; font-size: 0.76rem; color: var(--ink-dim); }
+      .roadmap .row { display: flex; gap: 9px; align-items: center; }
+      .roadmap .ph {
+        font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.08em;
+        border: 1px solid var(--panel-line); padding: 2px 7px; color: var(--ink-dim); flex: none;
+      }
+      .roadmap .row.on { color: var(--ink); }
+      .roadmap .row.on .ph { background: var(--jade); color: #06231a; border-color: var(--jade); font-weight: 700; }
+
+      /* ---------- command deck ---------- */
+      .deck {
+        border: 1px solid var(--panel-line); background: var(--panel);
+        padding: 12px 14px;
+        clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+      }
+      .deck .lbl { font-size: 0.68rem; letter-spacing: 0.28em; color: var(--ink-dim); margin-bottom: 9px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .deck .lbl .en { font-family: var(--mono); letter-spacing: 0.1em; color: var(--jade-dim); font-size: 0.64rem; }
+      .deck-toggle {
+        margin-left: auto;
+        background: transparent; color: var(--jade-bright);
+        border: 1px solid var(--panel-line); padding: 0 12px;
+        font-size: 0.74rem; letter-spacing: 0.12em;
+        display: inline-flex; align-items: center; gap: 8px;
+      }
+      .deck-toggle:hover, .deck-toggle:focus-visible { border-color: var(--jade); background: rgba(47, 230, 168, 0.08); outline: none; }
+      .deck-toggle .chev {
+        width: 8px; height: 8px; flex: none;
+        border-right: 2px solid var(--jade-bright); border-bottom: 2px solid var(--jade-bright);
+        transform: rotate(-135deg); transition: transform 0.18s ease;
+      }
+      .deck.closed .deck-toggle .chev { transform: rotate(45deg); }
+      /* closing the deck folds away the WHOLE command area (quick bar,
+         statuses, diagnostics and the preset body); only the header row
+         stays, with a compact mic button so speech input is still one
+         tap away while everything else is tucked out of sight */
+      .deck.closed .quick-bar,
+      .deck.closed .always-status,
+      .deck.closed .recog-status,
+      .deck.closed .recog-diag,
+      .deck.closed .recog-help,
+      .deck.closed .deck-body { display: none; }
+      .deck-mic {
+        display: none;
+        background: rgba(255, 182, 72, 0.12); color: var(--amber);
+        border: 1px solid rgba(255, 182, 72, 0.5);
+        padding: 0 14px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em;
+        align-items: center;
+      }
+      .deck-mic:hover, .deck-mic:focus-visible { background: rgba(255, 182, 72, 0.22); outline: none; }
+      .deck.closed .deck-mic { display: inline-flex; margin-left: auto; }
+      .deck.closed .deck-toggle { margin-left: 0; }
+      .quick-bar { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 9px; }
+      .quick-bar .cmd.mic { flex: 1 1 180px; }
+      .quick-bar .cmd.wake { flex: 1 1 180px; }
+      .quick-bar .cmd.always { flex: 1 1 180px; border-color: rgba(47, 230, 168, 0.55); }
+      .cmd.always.live { background: rgba(47, 230, 168, 0.16); box-shadow: 0 0 18px rgba(47, 230, 168, 0.3); border-color: var(--jade); }
+      .cmd.always.live .q { color: var(--jade-bright); }
+      /* always-sensing status: visible even when the preset menu is closed */
+      .always-status {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.05em;
+        color: var(--ink-dim); margin-bottom: 9px; line-height: 1.5;
+      }
+      .as-dot { width: 9px; height: 9px; border-radius: 50%; background: #3a5750; flex: none; }
+      .always-status.on .as-dot { background: var(--jade); box-shadow: 0 0 10px var(--jade); animation: blink 1.8s ease-in-out infinite; }
+      .always-status.on .as-text { color: var(--jade-bright); }
+      .always-status.waiting .as-dot { background: var(--amber); box-shadow: 0 0 10px rgba(255, 182, 72, 0.7); animation: blink 0.8s ease-in-out infinite; }
+      .always-status.waiting .as-text { color: var(--amber); }
+      /* recognition status: always visible so the listener state can be checked */
+      .recog-status {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.05em;
+        color: var(--ink-dim); margin-bottom: 9px; line-height: 1.5;
+      }
+      .rs-dot { width: 9px; height: 9px; border-radius: 50%; background: #3a5750; flex: none; }
+      .recog-status.listening .rs-dot { background: var(--jade); box-shadow: 0 0 10px var(--jade); animation: blink 1.6s ease-in-out infinite; }
+      .recog-status.listening .rs-text { color: var(--jade-bright); }
+      .recog-status.starting .rs-dot, .recog-status.restarting .rs-dot { background: var(--amber); box-shadow: 0 0 10px rgba(255, 182, 72, 0.7); animation: blink 0.7s ease-in-out infinite; }
+      .recog-status.error .rs-dot { background: var(--red); box-shadow: 0 0 10px rgba(255, 107, 94, 0.7); }
+      .recog-status.error .rs-text { color: var(--red); }
+      .rs-heard { overflow-wrap: anywhere; }
+      .rs-heard b { color: var(--ink); font-weight: 500; }
+      /* recognition diagnostics: session / result / last-error counters,
+         always visible so a silent recognizer can be told apart from a live one */
+      .recog-diag {
+        font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.04em;
+        color: var(--ink-dim); margin: -5px 0 9px; line-height: 1.55; overflow-wrap: anywhere;
+      }
+      .recog-diag.bad { color: var(--amber); }
+      /* plain-language cause + remedy, shown while recognition keeps failing */
+      .recog-help {
+        border: 1px solid rgba(255, 182, 72, 0.45); background: rgba(50, 34, 6, 0.4);
+        color: #ffd9a0; font-size: 0.78rem; line-height: 1.65;
+        padding: 9px 12px; margin: -3px 0 9px;
+      }
+      .deck-body > .wake-setting { margin-top: 9px; }
+      .cmds { display: flex; flex-wrap: wrap; gap: 9px; }
+      .cmd {
+        flex: 1 1 130px;
+        background: rgba(6, 24, 21, 0.7);
+        border: 1px solid rgba(64, 224, 178, 0.3);
+        color: var(--ink); padding: 10px 12px;
+        display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+        transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      }
+      .cmd .q { font-size: 0.92rem; font-weight: 700; }
+      .cmd .k { font-family: var(--mono); font-size: 0.64rem; color: var(--jade-dim); letter-spacing: 0.14em; }
+      .cmd:hover, .cmd:focus-visible { border-color: var(--jade); background: rgba(47, 230, 168, 0.1); box-shadow: 0 0 16px rgba(47, 230, 168, 0.18); outline: none; }
+      .cmd:active { background: rgba(47, 230, 168, 0.18); }
+      .cmd.mic { border-color: rgba(255, 182, 72, 0.45); }
+      .cmd.mic .q { color: var(--amber); }
+      .cmd.mic.live { background: rgba(255, 182, 72, 0.14); box-shadow: 0 0 16px rgba(255, 182, 72, 0.25); }
+
+      /* wake word row */
+      .wake-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 9px; }
+      .cmd.wake { flex: 1 1 200px; border-color: rgba(47, 230, 168, 0.5); }
+      .cmd.wake.live { background: rgba(47, 230, 168, 0.16); box-shadow: 0 0 18px rgba(47, 230, 168, 0.3); border-color: var(--jade); }
+      .cmd.wake.live .q { color: var(--jade-bright); }
+      .wake-setting {
+        flex: 2 1 280px; display: flex; flex-direction: column; gap: 6px;
+        border: 1px solid rgba(64, 224, 178, 0.14); background: rgba(6, 20, 19, 0.5);
+        padding: 9px 12px;
+      }
+      .wake-setting label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+      .wake-setting label .en { font-family: var(--mono); font-weight: 400; font-size: 0.62rem; letter-spacing: 0.1em; color: var(--jade-dim); }
+      .wake-input-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .wake-input-row input {
+        flex: 0 1 180px; min-height: 2.75rem; padding: 8px 12px;
+        background: rgba(6, 24, 21, 0.85); border: 1px solid rgba(64, 224, 178, 0.35);
+        color: var(--ink); font-family: var(--jp); font-size: 1rem;
+      }
+      .wake-input-row input:focus-visible { border-color: var(--jade); outline: none; box-shadow: 0 0 12px rgba(47, 230, 168, 0.2); }
+      .wake-note { font-size: 0.7rem; color: var(--ink-dim); line-height: 1.5; }
+
+      /* wide screens: pin the HUD to exactly one screen, deck always visible */
+      @media (min-width: 1081px) {
+        .hud { height: 100dvh; }
+        .stage, .col { min-height: 0; }
+        .log { max-height: none; }
+      }
+      /* short wide screens (e.g. Chromebook 1366x768): tighten density */
+      @media (min-width: 1081px) and (max-height: 840px) {
+        .panel { padding: 10px 12px; }
+        .kpi .num { font-size: 1.65rem; }
+        .wx-temp { font-size: 1.8rem; }
+        .tasks li { padding: 7px 9px; font-size: 0.8rem; }
+        .reactor-wrap { width: min(44vh, 92vw, 520px); }
+      }
+      @media (max-width: 1080px) {
+        .stage { grid-template-columns: 1fr 1fr; }
+        .center { grid-column: 1 / -1; order: -1; }
+        .reactor-wrap { width: min(52vh, 88vw, 480px); }
+      }
+      @media (max-width: 640px) {
+        .hud { padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
+        .stage { grid-template-columns: 1fr; gap: 10px; }
+        .center { order: -1; gap: 4px; }
+        .topbar { padding: 7px 10px; gap: 8px; }
+        .brand .sys { font-size: 0.92rem; }
+        .brand .sub { display: none; }
+        .phase-chip { font-size: 0.62rem; }
+        .top-right { gap: 10px; }
+        .fs-btn { padding: 0 10px; font-size: 0.72rem; }
+        .reactor-wrap { width: min(78vw, 340px); }
+        .core-clock { font-size: clamp(1.7rem, 11vw, 2.6rem); }
+        .core-state { font-size: 0.64rem; letter-spacing: 0.26em; }
+        .core-date { font-size: 0.74rem; }
+        .transcript { width: 100%; padding: 9px 12px; min-height: 3rem; }
+        .transcript .msg { font-size: 0.9rem; text-align: left; }
+        .panel { padding: 10px 11px; }
+        .kpi .num { font-size: 1.7rem; }
+        .tasks li { font-size: 0.82rem; }
+        .log { max-height: 150px; }
+        /* command deck stays reachable at the bottom of the phone screen */
+        .deck {
+          position: sticky; bottom: 0; z-index: 5;
+          /* fully opaque: page content scrolls underneath the sticky deck,
+             and any translucency lets the panels behind ghost through,
+             making both the buttons and MEG's reply unreadable */
+          background: #050f10;
+          box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
+          padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        }
+        .deck .cmd { background: rgba(6, 24, 21, 0.97); }
+        .deck .wake-setting { background: rgba(6, 20, 19, 0.97); }
+        .cmds { gap: 8px; }
+        .cmd { flex: 1 1 44%; min-height: 3.6rem; padding: 9px 11px; }
+        .cmd .q { font-size: 0.88rem; }
+        .quick-bar { gap: 8px; margin-bottom: 8px; }
+        .quick-bar .cmd.mic, .quick-bar .cmd.wake, .quick-bar .cmd.always { flex: 1 1 44%; align-items: center; }
+        .cmd.mic .q { font-size: 1rem; }
+      }
+      /* ---------- boot sequence overlay (MAGI-style) ---------- */
+      .boot {
+        --b-amber: #ff9e2c;
+        position: fixed; inset: 0; z-index: 100;
+        background:
+          radial-gradient(800px 520px at 50% 38%, rgba(255, 158, 44, 0.07), transparent 60%),
+          radial-gradient(900px 600px at 50% 45%, rgba(24, 92, 72, 0.16), transparent 62%),
+          #030607;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; overflow-y: auto;
+        transition: opacity 0.6s ease, visibility 0.6s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .boot.done { opacity: 0; visibility: hidden; pointer-events: none; }
+      .boot-inner { width: min(560px, 92vw); padding: 28px 6px; text-align: center; animation: bootFadeIn 0.5s ease both; }
+      @keyframes bootFadeIn { from { opacity: 0; } to { opacity: 1; } }
+      .boot-title {
+        font-family: var(--disp); font-weight: 900; letter-spacing: 0.3em;
+        font-size: clamp(1.5rem, 6vw, 2.2rem); color: #f4fffb;
+        text-shadow: 0 0 24px rgba(47, 230, 168, 0.5);
+      }
+      .boot-sub {
+        margin-top: 7px; font-family: var(--mono); font-size: 0.66rem;
+        letter-spacing: 0.32em; color: var(--b-amber);
+      }
+      .boot-rule { height: 1px; margin: 16px auto 4px; width: min(420px, 84%); background: linear-gradient(90deg, transparent, rgba(255, 158, 44, 0.55), transparent); }
+      .boot-core { position: relative; width: min(200px, 52vw); aspect-ratio: 1; margin: 10px auto 2px; }
+      .boot-core svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .boot-spin-a { transform-origin: 100px 100px; animation: spin 26s linear infinite; }
+      .boot-spin-b { transform-origin: 100px 100px; animation: spin-rev 18s linear infinite; }
+      .boot-ignite { transform-origin: 100px 100px; animation: ignite 1.15s cubic-bezier(0.2, 1.35, 0.3, 1) 0.25s both; }
+      @keyframes ignite {
+        0% { transform: scale(0.15); opacity: 0; }
+        55% { opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .boot-flash {
+        transform-origin: 100px 100px; opacity: 0;
+        animation: flashRing 1.3s ease-out 0.85s both;
+      }
+      @keyframes flashRing {
+        0% { transform: scale(0.45); opacity: 0.9; }
+        100% { transform: scale(1.25); opacity: 0; }
+      }
+      .boot-core-label {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.3em; color: var(--jade-bright);
+        text-shadow: 0 0 8px rgba(47, 230, 168, 0.7); pointer-events: none;
+        animation: bootFadeIn 0.8s ease 1s both;
+      }
+      .boot-list { list-style: none; margin: 14px auto 0; padding: 0; width: min(460px, 94%); text-align: left; display: grid; gap: 5px; }
+      .boot-list li {
+        display: flex; align-items: baseline; gap: 10px;
+        font-size: 0.84rem; letter-spacing: 0.04em; color: var(--ink);
+        opacity: 0; transform: translateY(7px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+        border-bottom: 1px dashed rgba(255, 158, 44, 0.14); padding-bottom: 5px;
+      }
+      .boot-list li.show { opacity: 1; transform: none; }
+      .boot-list .b-name { flex: 1; min-width: 0; }
+      .boot-list .b-en { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.14em; color: var(--ink-dim); margin-left: 7px; }
+      .boot-list .b-unit {
+        font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.1em; flex: none;
+        color: #0a0f0a; background: var(--b-amber); padding: 2px 7px; font-weight: 700;
+      }
+      .boot-list .b-stat { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.18em; color: var(--ink-dim); flex: none; }
+      .boot-list li.ok .b-stat { color: var(--jade-bright); text-shadow: 0 0 9px rgba(47, 230, 168, 0.55); }
+      .boot-list li.warn .b-stat { color: var(--b-amber); }
+      .boot-final {
+        margin-top: 16px; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.22em; color: var(--jade-bright);
+        text-shadow: 0 0 16px rgba(47, 230, 168, 0.6);
+        opacity: 0; transform: translateY(6px); transition: opacity 0.4s ease, transform 0.4s ease;
+      }
+      .boot-final.show { opacity: 1; transform: none; }
+      .boot-final .b-en { display: block; margin-top: 5px; font-family: var(--mono); font-weight: 400; font-size: 0.62rem; letter-spacing: 0.3em; color: var(--ink-dim); }
+      .boot-progress { margin: 16px auto 0; width: min(460px, 94%); height: 4px; background: rgba(255, 158, 44, 0.15); }
+      .boot-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--b-amber), var(--jade)); transition: width 0.32s ease; box-shadow: 0 0 10px rgba(47, 230, 168, 0.45); }
+      .boot-foot {
+        margin: 9px auto 0; width: min(460px, 94%);
+        display: flex; justify-content: space-between; align-items: baseline;
+        font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.16em; color: var(--ink-dim);
+      }
+      .boot-skip { animation: blink 1.8s ease-in-out infinite; color: var(--b-amber); }
+      @media (prefers-reduced-motion: reduce) {
+        .spin-a, .spin-b, .spin-c, .status-dot i, .wave i, .core-pulse, .transcript.flash { animation: none !important; }
+        .boot-ignite, .boot-flash, .boot-spin-a, .boot-spin-b, .boot-core-label, .boot-inner, .boot-skip { animation: none !important; }
+        .boot-list li, .boot-final { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ======= boot sequence overlay (MAGI-style) ======= -->
+    <div class="boot" id="boot" role="button" aria-label="起動シーケンス（タップでスキップ）">
+      <div class="boot-inner">
+        <div class="boot-title">MEG&nbsp;SYSTEM</div>
+        <div class="boot-sub">MULTI-AGENT GUIDANCE INTERFACE — BOOT SEQUENCE</div>
+        <div class="boot-rule"></div>
+        <div class="boot-core" aria-hidden="true">
+          <svg viewBox="0 0 200 200">
+            <defs>
+              <radialGradient id="bootCoreGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#baffE9" />
+                <stop offset="38%" stop-color="#2fe6a8" />
+                <stop offset="80%" stop-color="#0d5c40" />
+                <stop offset="100%" stop-color="#063626" />
+              </radialGradient>
+            </defs>
+            <g class="boot-spin-a">
+              <circle cx="100" cy="100" r="94" fill="none" stroke="#ff9e2c" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="3 10" />
+              <circle cx="100" cy="100" r="84" fill="none" stroke="#2fe6a8" stroke-opacity="0.5" stroke-width="4" stroke-dasharray="40 16 8 16" />
+            </g>
+            <g class="boot-spin-b">
+              <circle cx="100" cy="100" r="70" fill="none" stroke="#7dffd9" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="90 30 18 30" />
+            </g>
+            <circle class="boot-flash" cx="100" cy="100" r="52" fill="none" stroke="#7dffd9" stroke-width="2" />
+            <g class="boot-ignite">
+              <circle cx="100" cy="100" r="46" fill="url(#bootCoreGrad)" opacity="0.95" style="filter: drop-shadow(0 0 16px rgba(47,230,168,0.65))" />
+              <circle cx="100" cy="100" r="46" fill="none" stroke="#7dffd9" stroke-opacity="0.8" stroke-width="1.5" />
+              <circle cx="100" cy="100" r="34" fill="none" stroke="#eafff6" stroke-opacity="0.35" stroke-width="1" />
+            </g>
+          </svg>
+          <div class="boot-core-label">CORE ONLINE</div>
+        </div>
+        <ul class="boot-list" id="bootList">
+          <li data-boot-item><span class="b-name">コアモジュール点火<span class="b-en">CORE IGNITION</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-name">音声合成モジュール<span class="b-en">SPEECH SYNTHESIS</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-name">音声認識モジュール<span class="b-en">SPEECH RECOGNITION</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-name">コンソール・データリンク<span class="b-en">CONSOLE LINK</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-unit">UNIT-01</span><span class="b-name">統括 めぐ<span class="b-en">MEG — COMMAND</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-unit">UNIT-02</span><span class="b-name">制作・分析 ミナ<span class="b-en">MINA — CREATE / ANALYZE</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-unit">UNIT-03</span><span class="b-name">実務・チェック バル<span class="b-en">BAL — OPERATION / CHECK</span></span><span class="b-stat">…</span></li>
+          <li data-boot-item><span class="b-unit">UNIT-04</span><span class="b-name">調査・トレンド キャス<span class="b-en">CAS — RESEARCH / TREND</span></span><span class="b-stat">…</span></li>
+        </ul>
+        <div class="boot-final" id="bootFinal">全ユニット応答正常 — 起動完了<span class="b-en">ALL UNITS RESPONDING — SYSTEM READY</span></div>
+        <div class="boot-progress"><div class="boot-bar" id="bootBar"></div></div>
+        <div class="boot-foot"><span id="bootPct">0%</span><span class="boot-skip">TAP TO SKIP</span></div>
+      </div>
+    </div>
+
+    <div class="hud">
+
+      <!-- ======= top status bar ======= -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="sys">MEG&nbsp;SYSTEM</span>
+          <span class="sub">ひすプロ オフィス / 音声対話HUD</span>
+        </div>
+        <span class="phase-chip">PHASE 2 — MEG LINK</span>
+        <div class="top-right">
+          <span class="status-dot"><i></i>ONLINE</span>
+          <button class="pip-btn" id="pipBtn" type="button">◱ ミニHUDを浮かせる</button>
+          <button class="fs-btn" id="fsBtn" type="button">全画面表示</button>
+        </div>
+      </header>
+
+      <!-- ======= stage ======= -->
+      <div class="stage">
+
+        <!-- left column -->
+        <div class="col">
+          <section class="panel" aria-label="コンソールKPI">
+            <h2>コンソール <span class="en">CONSOLE KPI</span><span class="live-badge" id="kpiBadge">接続中</span></h2>
+            <div class="kpis">
+              <div class="kpi alert">
+                <div class="num na" id="kpiShiji">—</div>
+                <div class="lbl">未対応の指示</div>
+              </div>
+              <div class="kpi">
+                <div class="num na" id="kpiTask">—</div>
+                <div class="lbl">社長タスク</div>
+              </div>
+              <div class="kpi">
+                <div class="num na" id="kpiAnken">—</div>
+                <div class="lbl">進行中の案件</div>
+              </div>
+              <div class="kpi">
+                <div class="num na" id="kpiDoc">—</div>
+                <div class="lbl">未処理の書類</div>
+              </div>
+              <div class="kpi wide alert">
+                <div class="num na" id="kpiTabako">—</div>
+                <div class="lbl">タバコ買い出し 未対応<span class="sub" id="kpiTabakoSub"></span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-label="天気">
+            <h2>天気 — 小倉南区 <span class="en">WEATHER</span></h2>
+            <div class="wx-now">
+              <span class="wx-temp">15°</span>
+              <span class="wx-cond">曇り</span>
+            </div>
+            <div class="wx-rows">
+              <span>湿度 <b>91%</b> ／ 風 <b>南東 3km/h</b></span>
+              <span>明日 12/3：<b>雨</b>　最高 <b>20°</b> ／ 最低 <b>11°</b>　降水確率 <b>80%</b></span>
+            </div>
+            <div class="wx-src">SNAPSHOT 2026-12-02 / weather.com（取得時点の情報）</div>
+          </section>
+
+          <p class="sample-note" id="dataNote">コンソールに接続しています…</p>
+        </div>
+
+        <!-- center reactor -->
+        <div class="center">
+          <div class="reactor-wrap" id="reactor">
+            <svg viewBox="0 0 400 400" role="img" aria-label="HUDコア">
+              <defs>
+                <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#baffE9" />
+                  <stop offset="34%" stop-color="#2fe6a8" />
+                  <stop offset="78%" stop-color="#0d5c40" />
+                  <stop offset="100%" stop-color="#063626" />
+                </radialGradient>
+                <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#7dffd9" />
+                  <stop offset="100%" stop-color="#1a9e72" />
+                </linearGradient>
+              </defs>
+
+              <!-- tick ring (generated) -->
+              <g id="ticks" stroke="#2fe6a8" opacity="0.5"></g>
+
+              <!-- outer rotating dashed rings -->
+              <g class="spin-c">
+                <circle cx="200" cy="200" r="186" fill="none" stroke="#2fe6a8" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="3 11" />
+              </g>
+              <g class="spin-a">
+                <circle cx="200" cy="200" r="168" fill="none" stroke="#2fe6a8" stroke-opacity="0.55" stroke-width="5" stroke-dasharray="46 18 10 18" />
+                <circle cx="200" cy="200" r="160" fill="none" stroke="#2fe6a8" stroke-opacity="0.2" stroke-width="1.5" />
+              </g>
+              <g class="spin-b">
+                <circle cx="200" cy="200" r="146" fill="none" stroke="#7dffd9" stroke-opacity="0.5" stroke-width="2.5" stroke-dasharray="130 42 26 42" />
+              </g>
+
+              <!-- seconds progress arc -->
+              <circle cx="200" cy="200" r="128" fill="none" stroke="#2fe6a8" stroke-opacity="0.14" stroke-width="7" />
+              <circle id="secArc" cx="200" cy="200" r="128" fill="none" stroke="url(#arcGrad)" stroke-width="7"
+                      stroke-linecap="round" transform="rotate(-90 200 200)"
+                      stroke-dasharray="804.2" stroke-dashoffset="804.2" />
+
+              <!-- inner rings + core -->
+              <circle cx="200" cy="200" r="112" fill="none" stroke="#2fe6a8" stroke-opacity="0.3" stroke-width="1.5" stroke-dasharray="2 7" class="spin-a" style="transform-origin:200px 200px" />
+              <g class="core-pulse">
+                <circle class="core-glow" cx="200" cy="200" r="92" fill="url(#coreGrad)" opacity="0.92" />
+                <circle cx="200" cy="200" r="92" fill="none" stroke="#7dffd9" stroke-opacity="0.7" stroke-width="1.5" />
+                <circle cx="200" cy="200" r="74" fill="none" stroke="#eafff6" stroke-opacity="0.35" stroke-width="1" />
+              </g>
+            </svg>
+            <div class="core-center">
+              <div class="core-state" id="coreState">STANDBY</div>
+              <div class="core-clock" id="coreClock">--:--:--</div>
+              <div class="core-date" id="coreDate">----/--/--</div>
+              <div class="wave" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="transcript" aria-live="polite">
+            <span class="who">MEG</span>
+            <span class="msg" id="transcript">常時感知がオンのため、起動すると自動で聞き取りが始まります。ボタンを押さずに呼び名や「OKめぐ」で呼んでください。</span>
+          </div>
+        </div>
+
+        <!-- right column -->
+        <div class="col">
+          <section class="panel" aria-label="社長タスク">
+            <h2>社長タスク <span class="en">PRESIDENT TASKS</span></h2>
+            <ul class="tasks" id="taskList">
+              <li>取得中…</li>
+            </ul>
+          </section>
+
+          <section class="panel grow" aria-label="システムログ">
+            <h2>システムログ <span class="en">SYSTEM LOG</span></h2>
+            <div class="log" id="log"></div>
+          </section>
+
+          <section class="panel" aria-label="開発フェーズ">
+            <h2>フェーズ <span class="en">ROADMAP</span></h2>
+            <div class="roadmap">
+              <div class="row on"><span class="ph">PHASE 1</span>円形HUD＋定型応答（この試作）</div>
+              <div class="row on"><span class="ph">PHASE 2</span>めぐ連携（実データ表示＋橋渡し会話）</div>
+              <div class="row on"><span class="ph">PHASE 3</span>ウェイクワード常時待機（常時感知で自動開始）</div>
+              <div class="row on"><span class="ph">MINI</span>ミニHUD（PiP）— 他タブでも隅に常駐して呼びかけ待機</div>
+              <div class="row"><span class="ph">NOTIFY</span>プッシュ通知連携（PCとスマホへ同時通知／後日対応）</div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ======= command deck ======= -->
+      <footer class="deck" id="deck">
+        <div class="lbl">定型コマンド <span class="en">VOICE COMMANDS — ボタンを押すか、マイクで話しかけてください</span>
+          <button class="deck-mic" id="deckMicBtn" type="button">マイクで話す</button>
+          <button class="deck-toggle" id="deckToggle" type="button" aria-expanded="true" aria-controls="deckBody"><span id="deckToggleText">閉じる</span><span class="chev" aria-hidden="true"></span></button>
+        </div>
+        <div class="quick-bar" aria-label="音声操作">
+          <button class="cmd mic" type="button" id="micBtn"><span class="q">マイクで話す</span><span class="k">MIC / SPEECH — 押して話しかける</span></button>
+          <button class="cmd wake" type="button" id="wakeBtn" aria-pressed="false">
+            <span class="q">呼びかけ待機</span>
+            <span class="k" id="wakeState">WAKE WORD — OFF</span>
+          </button>
+          <button class="cmd always" type="button" id="alwaysBtn" aria-pressed="true">
+            <span class="q">常時感知</span>
+            <span class="k" id="alwaysState">ALWAYS SENSING — ON（自動開始）</span>
+          </button>
+          <button class="cmd" type="button" id="pipBtn2">
+            <span class="q">◱ ミニHUDを浮かせる</span>
+            <span class="k">PICTURE IN PICTURE — 他タブでも隅に常駐（Chromebook推奨）</span>
+          </button>
+        </div>
+        <div class="always-status on" id="alwaysStatus" aria-live="polite">
+          <span class="as-dot" aria-hidden="true"></span>
+          <span class="as-text" id="asText">常時感知： オン — 起動するとボタンなしで自動的に聞き取りを始めます</span>
+        </div>
+        <div class="recog-status" id="recogStatus" aria-live="polite">
+          <span class="rs-dot" aria-hidden="true"></span>
+          <span class="rs-text" id="rsText">音声認識： 準備中…</span>
+          <span class="rs-heard" id="rsHeard"></span>
+        </div>
+        <div class="recog-diag" id="recogDiag" aria-live="polite">診断： —</div>
+        <div class="recog-help" id="recogHelp" hidden></div>
+        <div class="deck-body" id="deckBody">
+        <div class="cmds">
+          <button class="cmd" type="button" data-cmd="greet"><span class="q">「おはよう」</span><span class="k">KEY 1 / GREETING</span></button>
+          <button class="cmd" type="button" data-cmd="time"><span class="q">「今何時？」</span><span class="k">KEY 2 / TIME</span></button>
+          <button class="cmd" type="button" data-cmd="weather"><span class="q">「天気は？」</span><span class="k">KEY 3 / WEATHER</span></button>
+          <button class="cmd" type="button" data-cmd="tabako"><span class="q">「タバコの未対応は？」</span><span class="k">KEY 4 / TOBACCO</span></button>
+          <button class="cmd" type="button" data-cmd="tasks"><span class="q">「社長タスクは？」</span><span class="k">KEY 5 / TASKS</span></button>
+          <button class="cmd" type="button" data-cmd="summary"><span class="q">「今日の数字は？」</span><span class="k">KEY 6 / SUMMARY</span></button>
+        </div>
+          <div class="wake-setting">
+            <label for="wakeWordInput">この端末での呼び名 <span class="en">WAKE WORD — 端末ごとに保存されます</span></label>
+            <div class="wake-input-row">
+              <input id="wakeWordInput" type="text" maxlength="12" autocomplete="off" value="めぐ" />
+              <span class="wake-note" id="wakeNote">この端末だけに保存されます。Chromebookとスマホで別々の呼び名にできます。</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- in-page floating mini HUD (fallback / same-tab use) -->
+    <aside class="float-mini" id="floatMini" aria-label="ミニHUD">
+      <div class="fm-head"><span class="fm-dot" aria-hidden="true"></span><span class="fm-title">MEG — MINI HUD</span><button class="fm-close" id="fmClose" type="button">閉じる</button></div>
+      <div class="fm-clock" id="fmClock">--:--:--</div>
+      <div class="fm-state" id="fmState">STANDBY</div>
+      <div class="fm-msg" id="fmMsg">待機中です。</div>
+      <div class="fm-kpis"><span class="alert">タバコ <b id="fmTabako">—</b></span><span>社長タスク <b id="fmTask">—</b></span><span class="alert">未対応指示 <b id="fmShiji">—</b></span></div>
+      <div class="fm-actions"><button type="button" id="fmListen">用件を聞く</button><button type="button" id="fmTop">大きく開く</button></div>
+      <p class="fm-note">ChromebookのChromeでは上の「ミニHUDを浮かせる」で別ウィンドウ化でき、他のタブを開いても最前面に残ります。これは同じタブ内用の簡易版です。</p>
+    </aside>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- Phase 2: live data link (MAGI console + tobacco GAS) ---------- */
+        var MAGI_URL = "https://script.google.com/macros/s/AKfycbwcekyXwRvRJT_l1a3ExZQhgMnlWCjgy4YNN2HrCwc7GA56QY8zhwjSGMD1wNFjaPx-zg/exec";
+        var TABAKO_URL = "https://script.google.com/macros/s/AKfycbyxDw6X84RP74Hgy-HyceYIR49Yj_QdjWLDTyQoMoq_V6n6EuSolCmemXpqYOsgZqeM/exec";
+        /* done判定はコンソール画面と完全に同じ定義 */
+        var DONE_RE = /完了|対応済み|終了/;
+        function isDone(item) { return DONE_RE.test(String((item && item.status) || "")); }
+        function asArr(v) { return (v && typeof v.length === "number") ? v : []; }
+
+        var live = {
+          magiOk: false, tabakoOk: false, tabakoKnown: false,
+          shiji: null, task: null, anken: null, doc: null,
+          tabako: null, tabakoDoing: 0,
+          tasks: [], lastOkAt: 0
+        };
+        var fetchAttempted = false;
+
+        /* last successful values, kept so a failed refresh can show the
+           previous numbers dimmed and marked instead of inventing new ones */
+        var KPI_CACHE_KEY = "meg_hud_kpi_cache_v1";
+        var cacheLoaded = false;
+        (function loadCache() {
+          try {
+            var c = JSON.parse(localStorage.getItem(KPI_CACHE_KEY) || "null");
+            if (c && typeof c.shiji === "number") {
+              live.shiji = c.shiji; live.task = c.task; live.anken = c.anken; live.doc = c.doc;
+              live.tasks = asArr(c.tasks).slice();
+              if (c.tabakoKnown && typeof c.tabako === "number") {
+                live.tabakoKnown = true; live.tabako = c.tabako;
+                live.tabakoDoing = typeof c.tabakoDoing === "number" ? c.tabakoDoing : 0;
+              }
+              cacheLoaded = true;
+            }
+          } catch (e) { /* storage unavailable: no cache */ }
+        })();
+        function saveCache() {
+          try {
+            localStorage.setItem(KPI_CACHE_KEY, JSON.stringify({
+              shiji: live.shiji, task: live.task, anken: live.anken, doc: live.doc,
+              tabako: live.tabako, tabakoDoing: live.tabakoDoing, tabakoKnown: live.tabakoKnown,
+              tasks: live.tasks, at: Date.now()
+            }));
+          } catch (e) { /* ignore */ }
+        }
+
+        function fetchJson(url, options) {
+          var ctrl = ("AbortController" in window) ? new AbortController() : null;
+          var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+          var opts = options || {};
+          if (ctrl) opts.signal = ctrl.signal;
+          return fetch(url, opts).then(function (r) {
+            if (timer) clearTimeout(timer);
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          }, function (e) {
+            if (timer) clearTimeout(timer);
+            throw e;
+          });
+        }
+
+        function magiState() {
+          return live.magiOk ? "live" : (cacheLoaded ? "stale" : (fetchAttempted ? "error" : "loading"));
+        }
+        function setKpi(id, val, stale) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (val === null || val === undefined) {
+            el.textContent = "—";
+            el.classList.add("na"); el.classList.remove("stale");
+          } else {
+            el.textContent = val;
+            el.classList.remove("na"); el.classList.toggle("stale", !!stale);
+          }
+        }
+        function renderKpis() {
+          var st = magiState();
+          var showMagi = st === "live" || st === "stale";
+          setKpi("kpiShiji", showMagi ? live.shiji : null, st === "stale");
+          setKpi("kpiTask", showMagi ? live.task : null, st === "stale");
+          setKpi("kpiAnken", showMagi ? live.anken : null, st === "stale");
+          setKpi("kpiDoc", showMagi ? live.doc : null, st === "stale");
+          /* tobacco: "—" until the GAS returns a real pendingCount */
+          setKpi("kpiTabako", live.tabakoKnown ? live.tabako : null, live.tabakoKnown && !live.tabakoOk);
+          var sub = document.getElementById("kpiTabakoSub");
+          if (sub) sub.textContent = (live.tabakoKnown && live.tabakoDoing > 0) ? "対応中 " + live.tabakoDoing + "件" : "";
+          var badge = document.getElementById("kpiBadge");
+          if (badge) {
+            badge.className = "live-badge" + (st === "live" ? " live" : st === "stale" ? " stale" : st === "error" ? " err" : "");
+            badge.textContent = st === "live" ? "LIVE" : st === "stale" ? "前回値" : st === "error" ? "取得失敗" : "接続中";
+          }
+          var note = document.getElementById("dataNote");
+          if (note) {
+            var msg;
+            if (st === "live") {
+              var d = new Date(live.lastOkAt || Date.now());
+              msg = "メグシステム コンソールの実データを表示中です（60秒ごとに自動更新）。最終取得 " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+            } else if (st === "stale") {
+              msg = "コンソールから取得できませんでした。前回成功時の値を薄く表示しています。";
+            } else if (st === "error") {
+              msg = "コンソールから取得できませんでした。接続を確認してください。";
+            } else {
+              msg = "コンソールに接続しています…";
+            }
+            if (live.tabakoOk && !live.tabakoKnown) msg += " タバコ件数は連携の開通待ちのため「—」表示です。";
+            else if (fetchAttempted && !live.tabakoOk) msg += " タバコ件数も取得できていません。";
+            note.textContent = msg;
+          }
+        }
+        function renderTasks() {
+          var ul = document.getElementById("taskList");
+          if (!ul) return;
+          ul.innerHTML = "";
+          if (!live.tasks.length) {
+            var li = document.createElement("li");
+            var st = magiState();
+            li.textContent = st === "live" ? "未完了の社長タスクはありません" : st === "error" ? "取得できませんでした" : "取得中…";
+            ul.appendChild(li);
+            return;
+          }
+          var list = live.tasks.slice(0, 8);
+          for (var i = 0; i < list.length; i++) {
+            var li2 = document.createElement("li");
+            var no = document.createElement("span");
+            no.className = "no"; no.textContent = pad(i + 1);
+            var tx = document.createElement("span");
+            tx.textContent = list[i];
+            li2.appendChild(no); li2.appendChild(tx);
+            ul.appendChild(li2);
+          }
+        }
+        function renderLive() { renderKpis(); renderTasks(); }
+
+        function refreshMagi() {
+          fetchAttempted = true;
+          return fetchJson(MAGI_URL + "?_=" + Date.now()).then(function (data) {
+            if (!data || typeof data !== "object") throw new Error("bad data");
+            var directives = asArr(data.directives), cases = asArr(data.cases), tasks = asArr(data.tasks);
+            /* 集計定義はコンソール画面と同一 */
+            live.shiji = directives.filter(function (d) { return d && d.status === "未対応"; }).length;
+            var openTasks = tasks.filter(function (t) { return !isDone(t); });
+            live.task = openTasks.length;
+            live.tasks = openTasks.map(function (t) { return String((t && t.text) || "").trim(); }).filter(function (s) { return !!s; });
+            live.anken = cases.filter(function (c) { return !isDone(c); }).length;
+            live.doc = directives.filter(function (d) { return !isDone(d); }).length
+              + cases.filter(function (c) { return !isDone(c); }).length
+              + openTasks.length;
+            live.magiOk = true;
+            live.lastOkAt = Date.now();
+            saveCache();
+            renderLive();
+            log("コンソール実データを取得（指示 " + live.shiji + " / 社長タスク " + live.task + " / 案件 " + live.anken + " / 書類 " + live.doc + "）", "ok");
+          }).catch(function (e) {
+            live.magiOk = false;
+            renderLive();
+            log("コンソール取得に失敗: " + (e && e.message ? e.message : e), "warn");
+          });
+        }
+        function refreshTabako() {
+          return fetchJson(TABAKO_URL + "?mode=kpi&_=" + Date.now()).then(function (data) {
+            live.tabakoOk = true;
+            if (data && typeof data.pendingCount === "number") {
+              live.tabakoKnown = true;
+              live.tabako = data.pendingCount;
+              live.tabakoDoing = typeof data.inProgressCount === "number" ? data.inProgressCount : 0;
+              log("タバコ実データを取得（未対応 " + live.tabako + "件" + (live.tabakoDoing > 0 ? " / 対応中 " + live.tabakoDoing + "件" : "") + "）", "ok");
+            } else {
+              /* GAS再デプロイ前は { ok:true } だけが返る: 件数は不明として「—」 */
+              live.tabakoKnown = false;
+              log("タバコ件数: 連携の開通待ちです（件数はまだ返っていません）", "warn");
+            }
+            saveCache();
+            renderLive();
+          }).catch(function (e) {
+            live.tabakoOk = false;
+            renderLive();
+            log("タバコ件数の取得に失敗: " + (e && e.message ? e.message : e), "warn");
+          });
+        }
+
+        /* ---------- Phase 2: bridge conversation ----------
+           An utterance that matches no preset command is sent to MEG as a
+           question. Replies are display + speech ONLY: a reply never makes
+           the HUD press buttons or change settings. State is kept per
+           utterance id, so several questions can be in flight at once. */
+        var pendingQuestions = {};
+        function thinkingCount() { return Object.keys(pendingQuestions).length; }
+        function updateThinkingVisual() {
+          var on = thinkingCount() > 0;
+          reactor.classList.toggle("thinking", on);
+          if (on && !speaking) coreState.textContent = "THINKING";
+        }
+        function newUtteranceId() {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+          return "q-" + Date.now() + "-" + Math.floor(Math.random() * 1e9);
+        }
+        function extractReplies(res) {
+          if (!res) return [];
+          if (Object.prototype.toString.call(res) === "[object Array]") return res;
+          if (res.replies && typeof res.replies.length === "number") return res.replies;
+          if (res.items && typeof res.items.length === "number") return res.items;
+          return [];
+        }
+        function finishQuestion(q) {
+          q.done = true;
+          if (q.timer) clearTimeout(q.timer);
+          if (q.waitTimer) clearTimeout(q.waitTimer);
+          if (q.slowTimer) clearTimeout(q.slowTimer);
+          delete pendingQuestions[q.id];
+          updateThinkingVisual();
+          if (!thinkingCount() && !speaking) {
+            coreState.textContent = wakeEnabled ? "WAKE LISTENING" : "STANDBY";
+          }
+        }
+        function bridgeFail(q) {
+          finishQuestion(q);
+          log("めぐ連携: まだ連携が開通していないみたい", "warn");
+          say("ごめん、今はまだ連携が開通していないみたい。もう少し待ってね。", null);
+        }
+        function schedulePoll(q, interval) {
+          if (q.timer) clearTimeout(q.timer);
+          if (q.done) return;
+          q.timer = setTimeout(function () { pollReply(q, interval); }, interval);
+        }
+        function pollReply(q, interval) {
+          if (q.done || q.rowIndex === null) return;
+          fetchJson(MAGI_URL + "?mode=voice_replies&since=" + (q.rowIndex - 1) + "&_=" + Date.now()).then(function (res) {
+            if (q.done) return;
+            var replies = extractReplies(res);
+            for (var i = 0; i < replies.length; i++) {
+              var r = replies[i];
+              if (!r) continue;
+              var rid = r.id || r.voiceId || r.questionId;
+              if (rid === q.id) {
+                var txt = String(r.text || r.reply || r.answer || "").trim();
+                if (txt) {
+                  finishQuestion(q);
+                  if (typeof flashMiniHUD === "function") flashMiniHUD();
+                  log("めぐ: " + txt, "ok");
+                  say(txt, null); /* 読み上げと表示のみ。返信で何かを実行することはしない */
+                  return;
+                }
+              }
+            }
+            schedulePoll(q, interval);
+          }).catch(function () {
+            if (!q.done) schedulePoll(q, interval);
+          });
+        }
+        function sendQuestion(text) {
+          var id = newUtteranceId();
+          var q = {
+            id: id, text: text, rowIndex: null, done: false, saidWait: false,
+            timer: null, waitTimer: null, slowTimer: null
+          };
+          pendingQuestions[id] = q;
+          updateThinkingVisual();
+          log("あなた: 「" + text + "」");
+          log("めぐ: …考え中");
+          transcript.textContent = "…考え中（めぐに聞いています）";
+          fetchJson(MAGI_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ type: "voice", id: id, text: text })
+          }).then(function (res) {
+            if (q.done) return;
+            if (!res || res.ok !== true || typeof res.rowIndex !== "number") { bridgeFail(q); return; }
+            q.rowIndex = res.rowIndex;
+            log("めぐへの質問を送信しました（返信を待っています）", "ok");
+            schedulePoll(q, 4000);
+            q.waitTimer = setTimeout(function () {
+              if (q.done || q.saidWait) return;
+              q.saidWait = true;
+              say("ちょっと待ってね、今考えてるよ。", "めぐ: 考え中（30秒経過）");
+            }, 30000);
+            q.slowTimer = setTimeout(function () {
+              if (q.done) return;
+              say("ごめん、少し時間がかかってるみたい。あとで答えるね。返事が来たら知らせるよ。", "めぐ: 回答に時間がかかっています（低頻度で確認を継続）");
+              schedulePoll(q, 30000);
+            }, 120000);
+          }).catch(function () {
+            if (!q.done) bridgeFail(q);
+          });
+        }
+
+        var reactor = document.getElementById("reactor");
+        var coreState = document.getElementById("coreState");
+        var coreClock = document.getElementById("coreClock");
+        var coreDate = document.getElementById("coreDate");
+        var transcript = document.getElementById("transcript");
+        var logEl = document.getElementById("log");
+        var secArc = document.getElementById("secArc");
+        var ARC_LEN = 804.2; /* 2πr, r=128 */
+
+        /* ---------- tick ring ---------- */
+        (function buildTicks() {
+          var g = document.getElementById("ticks");
+          var NS = "http://www.w3.org/2000/svg";
+          for (var i = 0; i < 60; i++) {
+            var a = (i * 6) * Math.PI / 180;
+            var long = i % 5 === 0;
+            var r1 = long ? 192 : 196, r2 = 199;
+            var line = document.createElementNS(NS, "line");
+            line.setAttribute("x1", 200 + r1 * Math.cos(a));
+            line.setAttribute("y1", 200 + r1 * Math.sin(a));
+            line.setAttribute("x2", 200 + r2 * Math.cos(a));
+            line.setAttribute("y2", 200 + r2 * Math.sin(a));
+            line.setAttribute("stroke-width", long ? 2 : 1);
+            g.appendChild(line);
+          }
+        })();
+
+        /* ---------- clock ---------- */
+        var WD = ["日", "月", "火", "水", "木", "金", "土"];
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        function tickClock() {
+          var now = new Date();
+          coreClock.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+          coreDate.textContent = now.getFullYear() + "/" + pad(now.getMonth() + 1) + "/" + pad(now.getDate()) + "（" + WD[now.getDay()] + "）";
+          var frac = (now.getSeconds() * 1000 + now.getMilliseconds()) / 60000;
+          secArc.setAttribute("stroke-dashoffset", String(ARC_LEN * (1 - frac)));
+        }
+        tickClock();
+        setInterval(tickClock, 200);
+
+        /* ---------- log ---------- */
+        function stamp() {
+          var n = new Date();
+          return pad(n.getHours()) + ":" + pad(n.getMinutes()) + ":" + pad(n.getSeconds());
+        }
+        function log(msg, cls) {
+          var div = document.createElement("div");
+          var t = document.createElement("span");
+          t.className = "t"; t.textContent = "[" + stamp() + "] ";
+          div.appendChild(t);
+          var s = document.createElement("span");
+          if (cls) s.className = cls;
+          s.textContent = msg;
+          div.appendChild(s);
+          logEl.prepend(div);
+          while (logEl.children.length > 40) logEl.removeChild(logEl.lastChild);
+        }
+
+        /* ---------- audio blip ---------- */
+        var actx = null;
+        function blip(freq) {
+          try {
+            if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+            if (actx.state === "suspended") actx.resume();
+            var o = actx.createOscillator(), g = actx.createGain();
+            o.type = "sine"; o.frequency.value = freq || 880;
+            g.gain.setValueAtTime(0.045, actx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.14);
+            o.connect(g); g.connect(actx.destination);
+            o.start(); o.stop(actx.currentTime + 0.15);
+          } catch (e) { /* audio unavailable: ignore */ }
+        }
+
+        /* ---------- speech output ---------- */
+        var speaking = false;
+        var speechEndHook = null; /* set by the wake-word engine to resume listening */
+        function setState(mode, label) {
+          reactor.classList.remove("speaking", "listening");
+          if (mode) reactor.classList.add(mode);
+          coreState.textContent = label;
+        }
+        function pickVoice() {
+          var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+          for (var i = 0; i < vs.length; i++) {
+            if (vs[i].lang && vs[i].lang.indexOf("ja") === 0) return vs[i];
+          }
+          return null;
+        }
+        if (window.speechSynthesis) speechSynthesis.onvoiceschanged = function () {};
+
+        function say(text, logMsg) {
+          transcript.textContent = text;
+          if (logMsg) log(logMsg, "ok");
+          /* make the reply impossible to miss: pulse the transcript box,
+             and if it sits off-screen (phone layout, page scrolled down to
+             the panels) bring it into view */
+          var tbox = transcript.parentElement;
+          if (tbox) {
+            tbox.classList.remove("flash");
+            void tbox.offsetWidth;
+            tbox.classList.add("flash");
+            var tr = tbox.getBoundingClientRect();
+            if (tr.bottom < 40 || tr.top > window.innerHeight - 40) {
+              try { tbox.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { /* ignore */ }
+            }
+          }
+          if (!window.speechSynthesis) {
+            log("音声合成が使えない環境です。テキストのみで応答します", "warn");
+            if (speechEndHook) speechEndHook();
+            return;
+          }
+          /* pause recognition while speaking so MEG does not hear herself */
+          if (typeof stopRecog === "function") stopRecog();
+          speaking = true;
+          speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = "ja-JP";
+          u.rate = 1.04; u.pitch = 1.05;
+          var v = pickVoice(); if (v) u.voice = v;
+          u.onstart = function () { speaking = true; setState("speaking", "SPEAKING"); };
+          u.onend = u.onerror = function () {
+            speaking = false; setState("", "STANDBY");
+            if (speechEndHook) speechEndHook();
+          };
+          speechSynthesis.speak(u);
+          /* safety: some environments never fire onend */
+          setTimeout(function () {
+            if (speaking) {
+              speaking = false; setState("", "STANDBY");
+              if (speechEndHook) speechEndHook();
+            }
+          }, Math.max(4000, text.length * 260));
+        }
+
+        /* ---------- commands ---------- */
+        function greetHead() {
+          var h = new Date().getHours();
+          return h < 5 ? "お疲れさまです" : h < 11 ? "おはようございます" : h < 18 ? "こんにちは" : "お疲れさまです";
+        }
+        var COMMANDS = {
+          greet: function () {
+            var parts = [];
+            if (live.magiOk) parts.push("未対応の指示が" + live.shiji + "件");
+            if (live.tabakoKnown) parts.push("タバコの買い出しが" + live.tabako + "件");
+            var tail = parts.length
+              ? parts.join("、") + "残っています。"
+              : "今はコンソールの数字を取得できていません。";
+            say(greetHead() + "、りくとさん。メグシステム、待機中です。" + tail, "CMD 挨拶 → 状況サマリを応答");
+          },
+          time: function () {
+            var n = new Date();
+            say("現在、" + n.getHours() + "時" + n.getMinutes() + "分です。", "CMD 時刻 → " + pad(n.getHours()) + ":" + pad(n.getMinutes()));
+          },
+          weather: function () {
+            say("小倉南区は曇り、気温15度、湿度91パーセントです。明日は雨の予報で、最高気温は20度まで上がります。お出かけの際は傘をお忘れなく。", "CMD 天気 → 小倉南区スナップショットを応答");
+          },
+          tabako: function () {
+            if (live.tabakoKnown) {
+              say("タバコの買い出し、未対応が" + live.tabako + "件あります。" + (live.tabakoDoing > 0 ? "対応中が" + live.tabakoDoing + "件あります。" : "") + "店用端末の買い出し管理アプリから確認できます。", "CMD タバコ → 未対応 " + live.tabako + "件（実データ）");
+            } else if (live.tabakoOk) {
+              say("タバコの件数は、まだ連携の開通待ちで取得できていません。", "CMD タバコ → 件数は開通待ち");
+            } else {
+              say("ごめんなさい、今はタバコの件数を取得できていません。", "CMD タバコ → 取得できていない");
+            }
+          },
+          tasks: function () {
+            if (!live.magiOk) {
+              say("ごめんなさい、今は社長タスクを取得できていません。", "CMD 社長タスク → 取得できていない");
+              return;
+            }
+            if (live.task === 0) {
+              say("社長タスクは残っていません。お疲れさまです。", "CMD 社長タスク → 0件（実データ）");
+              return;
+            }
+            say("社長タスクは" + live.task + "件残っています。直近のものは、" + (live.tasks[0] || "") + "です。", "CMD 社長タスク → " + live.task + "件（実データ）");
+          },
+          summary: function () {
+            if (!live.magiOk) {
+              say("ごめんなさい、今はコンソールの数字を取得できていません。", "CMD 今日の数字 → 取得できていない");
+              return;
+            }
+            var t = live.tabakoKnown ? "タバコの買い出し未対応" + live.tabako + "件" : "タバコの件数は取得できていません";
+            say("今日の数字です。未対応の指示" + live.shiji + "件、社長タスク" + live.task + "件、進行中の案件" + live.anken + "件、未処理の書類" + live.doc + "件、" + t + "です。", "CMD 今日の数字 → KPI一括応答（実データ）");
+          }
+        };
+        function runCommand(name) {
+          if (COMMANDS[name]) { blip(920); COMMANDS[name](); }
+        }
+
+        var cmdBtns = document.querySelectorAll("[data-cmd]");
+        for (var i = 0; i < cmdBtns.length; i++) {
+          cmdBtns[i].addEventListener("click", function () { runCommand(this.getAttribute("data-cmd")); });
+        }
+        document.addEventListener("keydown", function (e) {
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          var map = { "1": "greet", "2": "time", "3": "weather", "4": "tabako", "5": "tasks", "6": "summary" };
+          if (map[e.key]) runCommand(map[e.key]);
+        });
+
+        /* ---------- speech input + wake word ---------- */
+        var micBtn = document.getElementById("micBtn");
+        var wakeBtn = document.getElementById("wakeBtn");
+        var wakeStateEl = document.getElementById("wakeState");
+        var wakeInput = document.getElementById("wakeWordInput");
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var recog = null;
+        var recogRunning = false;   /* recognition session is live */
+        var oneShot = false;        /* mic button one-shot mode */
+        var wakeEnabled = false;    /* wake-word standby mode */
+        var expectingCommand = false; /* wake word heard; next utterance is the command */
+        var greetingPending = false;  /* greeting is playing; ignore results until it ends */
+        var startPending = false;     /* recog.start() called, onstart not yet received */
+        var pendingText = "";         /* latest interim text, used if the session ends with no final result (common on Android) */
+        var restartTimer = null;
+
+        function matchCommand(text) {
+          if (/何時|時刻|時間/.test(text)) return "time";
+          if (/天気|雨|気温/.test(text)) return "weather";
+          if (/タバコ|たばこ|買い出し|買出し/.test(text)) return "tabako";
+          if (/タスク|やること|予定/.test(text)) return "tasks";
+          if (/数字|状況|サマリ|まとめ/.test(text)) return "summary";
+          if (/おはよう|こんにちは|こんばんは|ただいま|お疲れ/.test(text)) return "greet";
+          return null;
+        }
+
+        /* ----- wake word setting (stored per device) ----- */
+        var WAKE_KEY = "meg_hud_wake_word";
+        var wakeWord = "めぐ";
+        try {
+          var savedWake = window.localStorage ? localStorage.getItem(WAKE_KEY) : null;
+          if (savedWake && savedWake.trim()) wakeWord = savedWake.trim();
+        } catch (e) { /* storage unavailable: keep default */ }
+        wakeInput.value = wakeWord;
+
+        function toHira(s) {
+          return String(s || "").replace(/[ァ-ヶ]/g, function (c) {
+            return String.fromCharCode(c.charCodeAt(0) - 0x60);
+          });
+        }
+        function normText(s) {
+          return toHira(s).toLowerCase().replace(/[\s、。・,.!?！？「」『』]/g, "");
+        }
+        /* wake patterns: the wake word alone, plus "OK"-style prefixes —
+           「めぐ」「OKめぐ」「オッケーめぐ」「ねえめぐ」などどれでも反応する。
+           Japanese recognition returns the OK part as ok / おっけー / おーけー etc. */
+        function wakePatterns() {
+          var w = normText(wakeWord);
+          if (!w) return [];
+          var prefixes = ["ok", "おっけー", "おっけい", "おーけー", "おーけい", "おけー", "おけい", "へい", "ねえ", "ねぇ"];
+          var pats = [w];
+          for (var i = 0; i < prefixes.length; i++) pats.push(prefixes[i] + w);
+          pats.sort(function (a, b) { return b.length - a.length; }); /* longest first so the prefix is consumed */
+          return pats;
+        }
+        /* search every transcript candidate (all alternatives, interim + final)
+           for a wake pattern; returns the text after the pattern, or null */
+        function findWake(texts) {
+          var pats = wakePatterns();
+          if (!pats.length) return null;
+          for (var i = 0; i < texts.length; i++) {
+            if (!texts[i]) continue;
+            var n = normText(texts[i]);
+            for (var j = 0; j < pats.length; j++) {
+              var idx = n.indexOf(pats[j]);
+              if (idx >= 0) return { rest: n.slice(idx + pats[j].length) };
+            }
+          }
+          return null;
+        }
+        var wakeNoteEl = document.getElementById("wakeNote");
+        function updateWakeUI() {
+          wakeBtn.classList.toggle("live", wakeEnabled);
+          wakeBtn.setAttribute("aria-pressed", wakeEnabled ? "true" : "false");
+          wakeStateEl.textContent = wakeEnabled
+            ? "WAKE WORD — 待機中「" + wakeWord + "」／「OK" + wakeWord + "」"
+            : "WAKE WORD — 「" + wakeWord + "」で待機";
+          if (wakeNoteEl) wakeNoteEl.textContent = "この端末だけに保存されます。「" + wakeWord + "」「OK" + wakeWord + "」「オッケー" + wakeWord + "」のどれでも反応します。Chromebookとスマホで別々の呼び名にできます。";
+        }
+        wakeInput.addEventListener("change", function () {
+          var v = wakeInput.value.trim();
+          wakeWord = v || "めぐ";
+          wakeInput.value = wakeWord;
+          try { localStorage.setItem(WAKE_KEY, wakeWord); } catch (e) { /* ignore */ }
+          updateWakeUI();
+          log("呼び名を「" + wakeWord + "」に設定（この端末に保存）", "ok");
+          transcript.textContent = "この端末での呼び名は「" + wakeWord + "」です。";
+        });
+        updateWakeUI();
+
+        /* ----- recognition status display ----- */
+        var rsEl = document.getElementById("recogStatus");
+        var rsText = document.getElementById("rsText");
+        var rsHeard = document.getElementById("rsHeard");
+        var restartCount = 0;
+        /* ----- recognition health diagnostics -----
+           Counts what the recognizer actually does (sessions started,
+           result events received, last error) so the screen can show WHY
+           nothing is heard: never started, starting-then-dying in a loop,
+           an error type, or simply silence in the room. */
+        var recogDiag = {
+          sessions: 0, results: 0, lastResultAt: 0,
+          lastError: "", lastErrorAt: 0,
+          emptyStreak: 0,          /* consecutive sessions that ended fast with no result */
+          netStreak: 0,            /* consecutive "network" errors */
+          sessionStartAt: 0, sessionGotResult: false, sessionErrored: false,
+          degraded: false          /* results are not coming back: sessions keep dying */
+        };
+        var deafRecoveryTried = false;
+        var recogDiagEl = document.getElementById("recogDiag");
+        var recogHelpEl = document.getElementById("recogHelp");
+        function fmtClock(ts) {
+          if (!ts) return "なし";
+          var d = new Date(ts);
+          return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+        }
+        function updateDiag() {
+          if (!recogDiagEl) return;
+          var txt = "診断： セッション開始 " + recogDiag.sessions + "回 ／ 結果受信 " + recogDiag.results + "回"
+            + " ／ 最終結果 " + fmtClock(recogDiag.lastResultAt)
+            + " ／ 最終エラー " + (recogDiag.lastError ? recogDiag.lastError + "（" + fmtClock(recogDiag.lastErrorAt) + "）" : "なし");
+          if (recogDiag.emptyStreak >= 2) txt += " ／ 結果なし終了 " + recogDiag.emptyStreak + "回連続";
+          recogDiagEl.textContent = txt;
+          recogDiagEl.classList.toggle("bad", recogDiag.degraded || recogDiag.emptyStreak >= 2);
+          updateRecogHelp();
+        }
+        /* while recognition keeps failing, say WHY and what to do about it
+           in plain words, right under the diagnostics line */
+        function updateRecogHelp() {
+          if (!recogHelpEl) return;
+          var msg = "";
+          if (recogDiag.netStreak >= 2) {
+            msg = "聞き取れていない原因： 音声認識の通信エラー（network）が続いています。音声認識はネット経由で処理されるため、接続が不安定だと声が届きません。対処： Wi-Fi／モバイル通信の接続を確認して、ページを開き直してください。";
+          } else if (recogDiag.degraded) {
+            msg = "聞き取れていない原因： 認識が始まっても結果が返らずに終了しています。マイクの取り合い・通信状態・マイク許可のいずれかが疑われます。対処： 接続を確認する／ページを開き直す／Chromeのマイク許可を確認してください。";
+          }
+          recogHelpEl.hidden = !msg;
+          if (msg) recogHelpEl.textContent = msg;
+        }
+        function errorHint(err) {
+          switch (err) {
+            case "network": return "通信エラーです。ネット接続を確認してください（音声認識はオンライン処理です）";
+            case "audio-capture": return "マイクを取得できませんでした。他の機能とマイクを取り合っている可能性があります";
+            case "not-allowed": case "service-not-allowed": return "マイクの使用が許可されていません。ブラウザのマイク許可を確認してください";
+            case "language-not-supported": return "この環境では日本語の音声認識が使えません";
+            case "no-speech": return "音声が検出されませんでした";
+            case "aborted": return "認識が中断されました";
+            default: return "下の診断とシステムログで詳細を確認できます";
+          }
+        }
+        function setRecogStatus(mode, text) {
+          rsEl.className = "recog-status" + (mode ? " " + mode : "");
+          rsText.textContent = text;
+        }
+        function showHeard(text, isFinal) {
+          rsHeard.textContent = "";
+          rsHeard.appendChild(document.createTextNode("聞き取り： "));
+          var b = document.createElement("b");
+          var t = text.length > 28 ? text.slice(0, 28) + "…" : text;
+          b.textContent = "「" + t + "」" + (isFinal ? "" : "（認識中）");
+          rsHeard.appendChild(b);
+        }
+        function listeningStatusText() {
+          if (expectingCommand && !greetingPending) return "音声認識： 聞き取り中 — 用件をどうぞ";
+          var s = "音声認識： 聞き取り中 — 「" + wakeWord + "」／「OK" + wakeWord + "」と呼んでください";
+          if (restartCount > 0) s += "（自動再開 " + restartCount + "回）";
+          return s;
+        }
+
+        /* ----- recognition engine -----
+           Android Chrome notes: a recognition session ends after a short
+           pause, final results often arrive late or never for short phrases,
+           and start() must not be called again until the previous session has
+           fully ended. So: interimResults stay ON and the wake word is matched
+           against interim transcripts too, sessions auto-restart while wake
+           standby is on, and an interim-only utterance is still used when the
+           session ends without a final result. */
+        function startRecog() {
+          if (!recog || recogRunning || startPending || speaking) return;
+          startPending = true;
+          setRecogStatus("starting", "音声認識： 開始中…");
+          try { recog.start(); }
+          catch (e) {
+            startPending = false;
+            if (wakeEnabled) scheduleRestart(1200);
+          }
+        }
+        function stopRecog() {
+          if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+          startPending = false;
+          if (recog && recogRunning) {
+            recogRunning = false;
+            try { recog.stop(); } catch (e) { /* ignore */ }
+          }
+        }
+        function scheduleRestart(delay) {
+          if (!wakeEnabled || speaking || recogRunning) return;
+          if (restartTimer) clearTimeout(restartTimer);
+          var d = delay || 400;
+          /* sessions that keep dying with no result: back off instead of
+             hammering start() in a tight loop */
+          if (recogDiag.emptyStreak >= 2) d = Math.max(d, Math.min(15000, 1500 * recogDiag.emptyStreak));
+          if (recogDiag.degraded) {
+            setRecogStatus("error", "音声認識： 開始しても結果が返らず、すぐ終了しています — マイクの取り合い・通信・マイク許可を確認してください（下の診断に詳細）");
+          } else {
+            var t = "音声認識： 止まったため自動で再開しています…";
+            if (recogDiag.lastError && Date.now() - recogDiag.lastErrorAt < 30000) {
+              t += "（直前のエラー： " + recogDiag.lastError + "）";
+            }
+            setRecogStatus("restarting", t);
+          }
+          restartTimer = setTimeout(function () {
+            restartTimer = null;
+            if (wakeEnabled && !speaking && !recogRunning) {
+              restartCount++;
+              startRecog();
+            }
+          }, d);
+        }
+        /* after MEG finishes speaking, resume wake standby — or, when
+           wake standby is off, start a one-shot listen so the following
+           utterance is taken as a command */
+        speechEndHook = function () {
+          greetingPending = false;
+          if (wakeEnabled) scheduleRestart();
+          else if (expectingCommand) startRecog();
+          updateThinkingVisual(); /* restore the THINKING core state if a bridge reply is still pending */
+        };
+
+        /* shared "MEG was called" response, used by the wake word:
+           greet, then take the next utterance as a command */
+        function beginCommandListen(sourceLabel) {
+          if (speaking) return;
+          if (typeof flashMiniHUD === "function") flashMiniHUD();
+          blip(1320);
+          expectingCommand = true;
+          greetingPending = true;
+          pendingText = "";
+          setState("listening", "LISTENING");
+          log(sourceLabel, "ok");
+          say("はい、りくとさん。どうぞ。", null);
+        }
+
+        function handleCommandText(text) {
+          var cmd = matchCommand(text);
+          if (cmd) { runCommand(cmd); }
+          else { sendQuestion(text); } /* 定型に一致しない発話は「めぐへの質問」として橋渡しする */
+        }
+
+        if (SR) {
+          recog = new SR();
+          recog.lang = "ja-JP";
+          recog.continuous = true;      /* best effort; Android ends sessions anyway, restart logic covers it */
+          recog.interimResults = true;   /* wake word is matched on interim results too (Android finals are unreliable) */
+          recog.maxAlternatives = 3;     /* check every candidate transcript for the wake word */
+          recog.onstart = function () {
+            startPending = false;
+            recogRunning = true;
+            recogDiag.sessions++;
+            recogDiag.sessionStartAt = Date.now();
+            recogDiag.sessionGotResult = false;
+            recogDiag.sessionErrored = false;
+            updateDiag();
+            if (typeof syncAlwaysStatus === "function") syncAlwaysStatus();
+            if (expectingCommand && !greetingPending) setState("listening", "LISTENING");
+            else if (wakeEnabled) setState("", "WAKE LISTENING");
+            else setState("listening", "LISTENING");
+            updateThinkingVisual(); /* a pending bridge reply keeps the THINKING label */
+            setRecogStatus("listening", listeningStatusText());
+          };
+          recog.onresult = function (ev) {
+            var finalText = "", interimText = "";
+            var texts = [];
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+              var res = ev.results[i];
+              for (var j = 0; j < res.length; j++) texts.push(res[j].transcript);
+              if (res.isFinal) finalText += res[0].transcript;
+              else interimText += res[0].transcript;
+            }
+            var heard = finalText || interimText;
+            if (heard) {
+              showHeard(heard, !!finalText);
+              /* a result event actually arrived: the recognizer is alive */
+              recogDiag.sessionGotResult = true;
+              recogDiag.results++;
+              recogDiag.lastResultAt = Date.now();
+              if (recogDiag.emptyStreak || recogDiag.degraded || recogDiag.netStreak) {
+                recogDiag.emptyStreak = 0;
+                recogDiag.degraded = false;
+                recogDiag.netStreak = 0;
+              }
+              updateDiag();
+            }
+
+            if (expectingCommand) {
+              if (greetingPending) return; /* leftover results from the wake utterance itself */
+              if (finalText) {
+                expectingCommand = false;
+                pendingText = "";
+                log("音声入力: 「" + finalText + "」");
+                handleCommandText(finalText);
+              } else if (interimText) {
+                pendingText = interimText; /* fallback if the session ends with no final (Android) */
+              }
+              return;
+            }
+            if (wakeEnabled) {
+              if (speaking) return;
+              var hit = findWake(texts.concat([finalText, interimText]));
+              if (!hit) {
+                if (finalText) log("聞き取り（呼びかけなし）: 「" + finalText + "」");
+                return; /* not a call: keep waiting */
+              }
+              var cmd = hit.rest ? matchCommand(hit.rest) : null;
+              if (cmd) { blip(1320); log("呼びかけ検出: 「" + wakeWord + "」＋用件", "ok"); runCommand(cmd); return; }
+              beginCommandListen("呼びかけ検出: 「" + wakeWord + "」");
+              return;
+            }
+            if (oneShot) {
+              if (finalText) {
+                oneShot = false;
+                pendingText = "";
+                micBtn.classList.remove("live");
+                log("音声入力: 「" + finalText + "」");
+                handleCommandText(finalText);
+              } else if (interimText) {
+                pendingText = interimText;
+              }
+            }
+          };
+          recog.onend = function () {
+            recogRunning = false;
+            startPending = false;
+            micBtn.classList.remove("live");
+            /* health check: a session that ends within ~1.5s without any
+               result event is the signature of a recognizer that is not
+               really capturing (mic contention, service trouble). Count
+               them; at 3 in a row, declare it on screen and free the mic. */
+            var sessDur = recogDiag.sessionStartAt ? Date.now() - recogDiag.sessionStartAt : 0;
+            /* a session counts as failed when it produced no result AND
+               either died almost immediately OR ended with an error — a
+               "network" error can take several seconds to surface, so a
+               duration-only check misses exactly the failure seen in the
+               field (sessions starting, zero results, error: network) */
+            var sessionFailed = recogDiag.sessionStartAt && !recogDiag.sessionGotResult
+              && (recogDiag.sessionErrored || sessDur < 1500);
+            if (sessionFailed) {
+              recogDiag.emptyStreak++;
+              if (recogDiag.emptyStreak >= 3 && !recogDiag.degraded) {
+                recogDiag.degraded = true;
+                log("音声認識: 結果が返らないまま終了するセッションが続いています", "warn");
+              }
+            } else if (recogDiag.sessionGotResult) {
+              recogDiag.emptyStreak = 0;
+              recogDiag.degraded = false;
+            }
+            recogDiag.sessionStartAt = 0;
+            recogDiag.sessionGotResult = false;
+            recogDiag.sessionErrored = false;
+            updateDiag();
+            if (typeof syncAlwaysStatus === "function") syncAlwaysStatus();
+            /* session ended with only an interim transcript: still use it */
+            if (!greetingPending && pendingText && (expectingCommand || oneShot)) {
+              var t = pendingText;
+              pendingText = "";
+              expectingCommand = false;
+              oneShot = false;
+              log("音声入力: 「" + t + "」");
+              handleCommandText(t);
+              return;
+            }
+            pendingText = "";
+            if (wakeEnabled) { scheduleRestart(); return; }
+            if (!speaking) {
+              setState("", "STANDBY");
+              setRecogStatus("", "音声認識： 停止中");
+            }
+          };
+          recog.onerror = function (ev) {
+            recogRunning = false;
+            startPending = false;
+            micBtn.classList.remove("live");
+            /* keep the error type on screen (status + diagnostics) instead
+               of letting the auto-restart message overwrite the reason */
+            if (ev.error && ev.error !== "aborted") {
+              recogDiag.lastError = ev.error;
+              recogDiag.lastErrorAt = Date.now();
+              if (ev.error !== "no-speech") recogDiag.sessionErrored = true;
+              if (ev.error === "network") {
+                recogDiag.netStreak++;
+              } else if (ev.error !== "no-speech") {
+                recogDiag.netStreak = 0;
+              }
+              updateDiag();
+            }
+            if (typeof syncAlwaysStatus === "function") syncAlwaysStatus();
+            if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+              wakeEnabled = false; oneShot = false; expectingCommand = false; greetingPending = false;
+              updateWakeUI();
+              if (!speaking) setState("", "STANDBY");
+              setRecogStatus("error", "音声認識： マイクの使用が許可されていません");
+              if (typeof syncAlwaysStatus === "function") setTimeout(syncAlwaysStatus, 300);
+              log("音声認識エラー: " + ev.error, "warn");
+              transcript.textContent = "マイクの使用が許可されていません。ブラウザのマイク許可を確認してください。";
+              return;
+            }
+            if (ev.error !== "aborted" && ev.error !== "no-speech") {
+              log("音声認識エラー: " + ev.error, "warn");
+              setRecogStatus("error", "音声認識： エラー「" + ev.error + "」— " + errorHint(ev.error));
+            }
+            if (wakeEnabled) scheduleRestart(700);
+            else if (!speaking) {
+              setState("", "STANDBY");
+              setRecogStatus("", "音声認識： 停止中");
+            }
+          };
+          micBtn.addEventListener("click", function () {
+            if (wakeEnabled) {
+              /* already listening: treat as a call and take the next utterance as a command */
+              blip(1320);
+              expectingCommand = true;
+              pendingText = "";
+              setState("listening", "LISTENING");
+              setRecogStatus("listening", listeningStatusText());
+              transcript.textContent = "どうぞ、話してください。";
+              log("マイクボタン: 用件の聞き取りを開始");
+              return;
+            }
+            if (oneShot) { stopRecog(); oneShot = false; pendingText = ""; return; }
+            blip(1180);
+            oneShot = true;
+            startRecog();
+            if (recogRunning || startPending) {
+              micBtn.classList.add("live");
+              setState("listening", "LISTENING");
+              transcript.textContent = "聞き取り中…「今何時？」「タバコの未対応は？」などと話しかけてください。";
+              log("音声認識を開始");
+            } else {
+              oneShot = false;
+              log("音声認識を開始できませんでした", "warn");
+            }
+          });
+          wakeBtn.addEventListener("click", function () {
+            if (wakeEnabled) {
+              wakeEnabled = false; expectingCommand = false; oneShot = false; greetingPending = false; pendingText = "";
+              stopRecog();
+              updateWakeUI();
+              setState("", "STANDBY");
+              setRecogStatus("", "音声認識： 停止中（呼びかけ待機はオフです）");
+              transcript.textContent = "呼びかけ待機を終了しました。";
+              log("呼びかけ待機: OFF");
+              return;
+            }
+            blip(1180);
+            wakeEnabled = true;
+            restartCount = 0;
+            recogDiag.emptyStreak = 0;
+            recogDiag.degraded = false;
+            recogDiag.netStreak = 0;
+            deafRecoveryTried = false;
+            updateDiag();
+            updateWakeUI();
+            startRecog();
+            setState("", "WAKE LISTENING");
+            transcript.textContent = "呼びかけ待機中です。「" + wakeWord + "」「OK" + wakeWord + "」と呼んでください。続けて用件まで言っても反応します。";
+            log("呼びかけ待機: ON — 「" + wakeWord + "」で反応します", "ok");
+          });
+          setRecogStatus("", "音声認識： 停止中 — 「呼びかけ待機」を押すと聞き取りを開始します");
+        } else {
+          setRecogStatus("error", "音声認識： このブラウザでは使えません（Chromeで開いてください）");
+          micBtn.addEventListener("click", function () {
+            blip(520);
+            transcript.textContent = "このブラウザでは音声認識が使えません。ボタン操作で応答します。";
+            log("音声認識: 非対応ブラウザ", "warn");
+          });
+          wakeBtn.addEventListener("click", function () {
+            blip(520);
+            transcript.textContent = "このブラウザでは音声認識が使えないため、呼びかけ待機は使えません。Chromeで開いてください。";
+            log("呼びかけ待機: 非対応ブラウザ", "warn");
+          });
+        }
+
+        updateDiag();
+
+        /* ---------- recognition health watchdog ----------
+           A session that stays open for a long time yet never returns a
+           single result is likely deaf. Recover once: restart the session,
+           and say what happened on screen instead of failing silently. */
+        setInterval(function () {
+          updateDiag();
+          if (!wakeEnabled || speaking || !recogRunning) return;
+          if (!recogDiag.sessionStartAt) return;
+          if (Date.now() - recogDiag.sessionStartAt < 30000) return;
+          if (recogDiag.sessionGotResult || recogDiag.results > 0) return;
+          if (deafRecoveryTried) return;
+          deafRecoveryTried = true;
+          log("音声認識: セッションは続いているのに30秒以上結果が返っていません。復旧を試みます", "warn");
+          setRecogStatus("error", "音声認識： 聞き取り中のはずが結果が返っていません — 復旧中です");
+          stopRecog();
+          scheduleRestart(800);
+        }, 5000);
+
+        /* ---------- always sensing: start listening automatically, no button press ----------
+           When ON (the default, stored per device), wake-word listening
+           starts by itself as soon as the boot sequence finishes, and
+           resumes by itself when the page becomes visible again. Browsers
+           only allow the mic to start after a user gesture or with a
+           previously granted permission, so if the very first automatic
+           attempt is blocked, the first tap anywhere on the page (not on
+           a button) starts sensing instead — still no need to hunt for
+           the wake button. Turning 常時感知 OFF stops it and returns to
+           manual button operation. */
+        var alwaysBtn = document.getElementById("alwaysBtn");
+        var alwaysStateEl = document.getElementById("alwaysState");
+        var alwaysStatusEl = document.getElementById("alwaysStatus");
+        var asText = document.getElementById("asText");
+        var ALWAYS_KEY = "meg_hud_always_on";
+        var alwaysOn = true;
+        try {
+          if (window.localStorage && localStorage.getItem(ALWAYS_KEY) === "0") alwaysOn = false;
+        } catch (e) { /* storage unavailable: keep default ON */ }
+
+        function setAlwaysStatus(mode, text) {
+          alwaysStatusEl.className = "always-status" + (mode ? " " + mode : "");
+          asText.textContent = text;
+        }
+        function updateAlwaysUI() {
+          alwaysBtn.classList.toggle("live", alwaysOn);
+          alwaysBtn.setAttribute("aria-pressed", alwaysOn ? "true" : "false");
+          alwaysStateEl.textContent = alwaysOn ? "ALWAYS SENSING — ON（自動開始）" : "ALWAYS SENSING — OFF（手動）";
+        }
+        function syncAlwaysStatus() {
+          if (!alwaysOn) {
+            setAlwaysStatus("", "常時感知： オフ — 呼びかけ待機はボタンで開始します");
+            return;
+          }
+          /* report the recognizer's real state, not just the enabled flag:
+             "稼働中" is only shown while a session is actually live */
+          if (wakeEnabled && recogDiag.degraded) {
+            setAlwaysStatus("waiting", "常時感知： 音声認識が不安定です — 結果が返らず再開を繰り返しています（下の診断を確認）");
+            return;
+          }
+          if (wakeEnabled) {
+            var label = (recogRunning || startPending)
+              ? "「" + wakeWord + "」「OK" + wakeWord + "」の呼びかけ"
+              : "音声認識（自動再開の処理中）";
+            setAlwaysStatus("on", "常時感知： 稼働中 — ボタンを押さずに" + label + "で呼べます");
+          } else {
+            setAlwaysStatus("waiting", "常時感知： 開始待ち — 画面を一度タップすると感知を始めます（ブラウザがマイク開始に操作を求める場合があります）");
+          }
+        }
+        function startSensing(reason) {
+          if (!alwaysOn) return;
+          if (SR && !wakeEnabled) wakeBtn.click();
+          if (reason) log("常時感知: " + reason, "ok");
+          setTimeout(syncAlwaysStatus, 900);
+        }
+        function stopSensing() {
+          if (wakeEnabled) wakeBtn.click();
+          syncAlwaysStatus();
+        }
+        alwaysBtn.addEventListener("click", function () {
+          alwaysOn = !alwaysOn;
+          try { localStorage.setItem(ALWAYS_KEY, alwaysOn ? "1" : "0"); } catch (e) { /* ignore */ }
+          updateAlwaysUI();
+          if (alwaysOn) {
+            blip(1180);
+            transcript.textContent = "常時感知をオンにしました。ボタンを押さずに呼びかけてください。";
+            startSensing("オン — 感知を自動開始します");
+          } else {
+            blip(620);
+            stopSensing();
+            transcript.textContent = "常時感知をオフにしました。呼びかけ待機はボタンで開始します。";
+            log("常時感知: OFF（この端末に保存）");
+          }
+        });
+        /* first tap anywhere (except on controls) also arms sensing when the
+           browser blocked the automatic start — no button hunt needed */
+        document.addEventListener("pointerdown", function (e) {
+          if (!alwaysOn) return;
+          if (e.target && e.target.closest && e.target.closest("button, input, select, a")) return;
+          if (!wakeEnabled) startSensing("タップを感知して自動開始しました");
+        });
+        /* coming back to the tab / unlocking the screen resumes sensing */
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && alwaysOn) {
+            setTimeout(function () { startSensing("画面復帰 — 感知を再開しました"); }, 500);
+          }
+        });
+        updateAlwaysUI();
+        syncAlwaysStatus();
+
+        /* ---------- command deck open/close (stored per device) ---------- */
+        var deck = document.getElementById("deck");
+        var deckToggle = document.getElementById("deckToggle");
+        var deckToggleText = document.getElementById("deckToggleText");
+        var DECK_KEY = "meg_hud_deck_closed";
+        function setDeckClosed(closed, announce) {
+          deck.classList.toggle("closed", closed);
+          deckToggle.setAttribute("aria-expanded", closed ? "false" : "true");
+          deckToggleText.textContent = closed ? "開く" : "閉じる";
+          if (announce) log(closed ? "定型コマンド: コマンド領域全体を閉じました（マイクはバーのボタンから使えます）" : "定型コマンド: 開きました", "ok");
+        }
+        var deckMicBtn = document.getElementById("deckMicBtn");
+        if (deckMicBtn) deckMicBtn.addEventListener("click", function () { micBtn.click(); });
+        var deckClosedInit = false;
+        try { deckClosedInit = localStorage.getItem(DECK_KEY) === "1"; } catch (e) { /* storage unavailable */ }
+        setDeckClosed(deckClosedInit, false);
+        deckToggle.addEventListener("click", function () {
+          blip(760);
+          var closed = !deck.classList.contains("closed");
+          setDeckClosed(closed, true);
+          try { localStorage.setItem(DECK_KEY, closed ? "1" : "0"); } catch (e) { /* ignore */ }
+        });
+
+        /* ---------- fullscreen ----------
+           Native fullscreen is requested defensively: inside embedded views
+           (such as an app iframe without the fullscreen permission) the call
+           can reject, throw, or leave the page in a stuck state. Any failure
+           falls back to a pseudo-fullscreen mode that fills the viewport with
+           CSS instead, so the button always responds and can always exit. */
+        var fsBtn = document.getElementById("fsBtn");
+        var immersive = false;
+        function fsActive() { return !!document.fullscreenElement || immersive; }
+        function syncFsBtn() { fsBtn.textContent = fsActive() ? "全画面を終了" : "全画面表示"; }
+        function enterImmersive(reason) {
+          if (immersive) return;
+          immersive = true;
+          document.body.classList.add("immersive");
+          syncFsBtn();
+          log("ブラウザの全画面が使えない表示環境のため、画面いっぱいに広げて表示します（もう一度押すと戻ります）", "warn");
+          transcript.textContent = "画面いっぱいに広げて表示中です。戻すときは「全画面を終了」を押してください。";
+          if (reason) log("全画面リクエスト結果: " + reason, "warn");
+        }
+        function exitImmersive() {
+          immersive = false;
+          document.body.classList.remove("immersive");
+          syncFsBtn();
+          log("通常表示に戻りました");
+        }
+        fsBtn.addEventListener("click", function () {
+          blip(760);
+          if (document.fullscreenElement) {
+            var xp = document.exitFullscreen ? document.exitFullscreen() : null;
+            if (xp && xp.catch) xp.catch(function () { syncFsBtn(); });
+            return;
+          }
+          if (immersive) { exitImmersive(); return; }
+          var req = document.documentElement.requestFullscreen;
+          if (document.fullscreenEnabled && req) {
+            try {
+              var p = req.call(document.documentElement);
+              if (p && p.catch) {
+                p.catch(function (err) { enterImmersive(err && err.name ? err.name : "rejected"); });
+              }
+              /* some embedded views neither resolve nor reject promptly while
+                 the frame stays non-fullscreen; verify after a short wait */
+              setTimeout(function () {
+                if (!document.fullscreenElement && !immersive) enterImmersive("no-change");
+              }, 600);
+            } catch (e) {
+              enterImmersive(e && e.name ? e.name : "threw");
+            }
+          } else {
+            enterImmersive("unsupported");
+          }
+        });
+        /* ---------- mini HUD: Picture-in-Picture (Document PiP) ----------
+           Chromebook / desktop Chrome: opens a small always-on-top window
+           via documentPictureInPicture so the HUD stays in a corner while
+           other tabs are in front. The opener page keeps running speech
+           recognition; the mini window mirrors clock / state / transcript /
+           KPI and flashes when MEG is called. Clicking it focuses the main
+           HUD. Where Document PiP is unavailable, an in-page floating mini
+           HUD is shown instead (same tab only — a web page cannot float
+           over other apps). */
+        var pipBtn = document.getElementById("pipBtn");
+        var pipBtn2 = document.getElementById("pipBtn2");
+        var floatMini = document.getElementById("floatMini");
+        var pipWin = null;
+        var pipEls = null;
+        var miniSyncTimer = null;
+
+        var PIP_CSS = ""
+          + "*{box-sizing:border-box}html,body{margin:0;height:100%}"
+          + "body{background:#04090a;color:#d9f5ec;font-family:'Noto Sans JP',sans-serif;padding:12px 14px;overflow:hidden;background-image:radial-gradient(420px 260px at 50% 30%,rgba(24,92,72,.35),transparent 65%)}"
+          + "body.flash{animation:mf .55s ease-in-out 3}@keyframes mf{50%{background-color:#0a2e22}}"
+          + ".head{display:flex;align-items:center;gap:8px}.dot{width:9px;height:9px;border-radius:50%;background:#2fe6a8;box-shadow:0 0 10px #2fe6a8;animation:bl 1.8s ease-in-out infinite;flex:none}@keyframes bl{50%{opacity:.35}}"
+          + ".title{font-family:Orbitron,sans-serif;font-size:.68rem;letter-spacing:.18em;color:#7dffd9;font-weight:700}"
+          + ".live{margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:.6rem;letter-spacing:.12em;color:#7fae9f}"
+          + ".clock{font-family:Orbitron,sans-serif;font-weight:900;font-size:2rem;line-height:1.05;color:#effff9;margin-top:10px;font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(47,230,168,.55)}"
+          + ".state{font-family:'Share Tech Mono',monospace;font-size:.64rem;letter-spacing:.18em;color:#7dffd9;margin-top:4px}"
+          + ".msg{font-size:.82rem;line-height:1.55;margin-top:9px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}"
+          + ".kpis{display:flex;gap:12px;flex-wrap:wrap;font-family:'Share Tech Mono',monospace;font-size:.66rem;color:#7fae9f;margin-top:8px}.kpis b{color:#effff9;font-size:.88rem}.kpis .a b{color:#ffb648}"
+          + ".row{display:flex;gap:8px;margin-top:11px}button{flex:1;min-height:2.6rem;background:rgba(47,230,168,.1);border:1px solid rgba(64,224,178,.45);color:#d9f5ec;font-size:.8rem;cursor:pointer;font-family:inherit}button:hover{background:rgba(47,230,168,.2)}"
+          + ".note{font-size:.62rem;color:#7fae9f;line-height:1.5;margin-top:9px}"
+          + ".core{width:54px;height:54px;border-radius:50%;margin:2px auto 0;background:radial-gradient(circle at 50% 40%,#baffe9,#2fe6a8 38%,#0d5c40 80%,#063626);box-shadow:0 0 18px rgba(47,230,168,.6);animation:pu 2.4s ease-in-out infinite}@keyframes pu{50%{transform:scale(1.06)}}"
+          + ".center{text-align:center}";
+
+        function pipSupported() { return "documentPictureInPicture" in window && !!window.documentPictureInPicture; }
+        function setPipBtnLive(on) {
+          [pipBtn, pipBtn2].forEach(function (b) {
+            if (!b) return;
+            b.classList.toggle("live", on);
+            b.textContent = on ? "◱ ミニHUDを閉じる" : "◱ ミニHUDを浮かせる";
+            /* pipBtn2 has inner spans; restore its structure when turning off/on */
+            if (b === pipBtn2) {
+              b.innerHTML = "";
+              var q = document.createElement("span"); q.className = "q"; q.textContent = on ? "◱ ミニHUDを閉じる" : "◱ ミニHUDを浮かせる";
+              var k = document.createElement("span"); k.className = "k"; k.textContent = "PICTURE IN PICTURE — 他タブでも隅に常駐（Chromebook推奨）";
+              b.appendChild(q); b.appendChild(k);
+            }
+          });
+        }
+        function miniData() {
+          return {
+            clock: coreClock.textContent,
+            state: coreState.textContent,
+            msg: transcript.textContent,
+            recog: rsText ? rsText.textContent : "",
+            tabako: document.getElementById("kpiTabako").textContent,
+            task: document.getElementById("kpiTask").textContent,
+            shiji: document.getElementById("kpiShiji").textContent,
+            listening: !!(wakeEnabled || recogRunning)
+          };
+        }
+        function syncMini() {
+          var d = miniData();
+          if (pipWin && pipEls && !pipWin.closed) {
+            pipEls.clock.textContent = d.clock;
+            pipEls.state.textContent = d.state + (d.listening ? " — 聞き取り中" : "");
+            pipEls.msg.textContent = d.msg;
+            pipEls.tabako.textContent = d.tabako;
+            pipEls.task.textContent = d.task;
+            pipEls.shiji.textContent = d.shiji;
+            pipEls.recog.textContent = d.recog;
+          }
+          if (floatMini && floatMini.classList.contains("show")) {
+            document.getElementById("fmClock").textContent = d.clock;
+            document.getElementById("fmState").textContent = d.state + (d.listening ? " — 聞き取り中" : "");
+            document.getElementById("fmMsg").textContent = d.msg;
+            document.getElementById("fmTabako").textContent = d.tabako;
+            document.getElementById("fmTask").textContent = d.task;
+            document.getElementById("fmShiji").textContent = d.shiji;
+          }
+        }
+        function ensureMiniSync() {
+          if (miniSyncTimer) return;
+          miniSyncTimer = setInterval(syncMini, 300);
+        }
+        function flashMiniHUD() {
+          try {
+            if (pipWin && pipWin.document && pipWin.document.body) {
+              pipWin.document.body.classList.remove("flash");
+              void pipWin.document.body.offsetWidth;
+              pipWin.document.body.classList.add("flash");
+            }
+          } catch (e) { /* ignore */ }
+          if (floatMini && floatMini.classList.contains("show")) {
+            floatMini.classList.remove("flash");
+            void floatMini.offsetWidth;
+            floatMini.classList.add("flash");
+          }
+        }
+        /* expose for beginCommandListen (defined earlier in this scope) */
+        window.__megFlashMini = flashMiniHUD;
+        function focusMain() {
+          try { window.focus(); } catch (e) { /* ignore */ }
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        function triggerListen() {
+          focusMain();
+          /* same behaviour as tapping the mic / being called */
+          beginCommandListen("ミニHUD: 「用件を聞く」が押されました");
+          if (!wakeEnabled && SR) { /* ensure a one-shot session follows the greeting */
+            expectingCommand = true;
+          }
+        }
+        function closeMini() {
+          if (pipWin) { try { pipWin.close(); } catch (e) { /* ignore */ } pipWin = null; pipEls = null; }
+          if (floatMini) floatMini.classList.remove("show");
+          setPipBtnLive(false);
+          log("ミニHUD: 閉じました");
+        }
+        function openFloatMini(reason) {
+          floatMini.classList.add("show");
+          ensureMiniSync(); syncMini();
+          setPipBtnLive(true);
+          log("ミニHUD: " + reason, "warn");
+          transcript.textContent = "ミニHUDを表示しました（このタブ内用）。ChromebookのChromeでは別ウィンドウで浮かせて、他のタブを開いても隅に残せます。";
+        }
+        async function openMiniHUD() {
+          if (pipWin || (floatMini && floatMini.classList.contains("show"))) { closeMini(); return; }
+          blip(920);
+          if (!pipSupported()) {
+            openFloatMini("このブラウザでは別ウィンドウ表示（Document PiP）に未対応のため、タブ内ミニHUDを表示します");
+            return;
+          }
+          try {
+            pipWin = await window.documentPictureInPicture.requestWindow({ width: 340, height: 300 });
+          } catch (e) {
+            openFloatMini("別ウィンドウを開けなかったため、タブ内ミニHUDを表示します");
+            return;
+          }
+          var doc = pipWin.document;
+          doc.title = "MEG — ミニHUD";
+          var meta = doc.createElement("meta"); meta.setAttribute("charset", "utf-8"); doc.head.appendChild(meta);
+          var font = doc.createElement("link");
+          font.rel = "stylesheet";
+          font.href = "https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+JP:wght@400;700&family=Share+Tech+Mono&display=swap";
+          doc.head.appendChild(font);
+          var st = doc.createElement("style"); st.textContent = PIP_CSS; doc.head.appendChild(st);
+          doc.body.innerHTML = ""
+            + '<div class="head"><span class="dot"></span><span class="title">MEG — MINI HUD</span><span class="live">ALWAYS ON TOP</span></div>'
+            + '<div class="center"><div class="core" aria-hidden="true"></div></div>'
+            + '<div class="clock" id="mClock">--:--:--</div>'
+            + '<div class="state" id="mState">STANDBY</div>'
+            + '<div class="msg" id="mMsg">待機中です。</div>'
+            + '<div class="kpis"><span class="a">タバコ <b id="mTabako">-</b></span><span>社長タスク <b id="mTask">-</b></span><span class="a">未対応指示 <b id="mShiji">-</b></span></div>'
+            + '<div class="state" id="mRecog" style="letter-spacing:.04em;text-transform:none"></div>'
+            + '<div class="row"><button type="button" id="mListen">用件を聞く</button><button type="button" id="mFocus">大きく開く</button></div>'
+            + '<p class="note">他のタブを開いてもこの窓は最前面に残ります。呼びかけに反応すると光ります。Androidアプリの上には表示できません。</p>';
+          pipEls = {
+            clock: doc.getElementById("mClock"), state: doc.getElementById("mState"),
+            msg: doc.getElementById("mMsg"), recog: doc.getElementById("mRecog"),
+            tabako: doc.getElementById("mTabako"), task: doc.getElementById("mTask"), shiji: doc.getElementById("mShiji")
+          };
+          doc.getElementById("mListen").addEventListener("click", triggerListen);
+          doc.getElementById("mFocus").addEventListener("click", focusMain);
+          doc.body.addEventListener("click", function (e) { if (e.target === doc.body) focusMain(); });
+          pipWin.addEventListener("pagehide", function () {
+            pipWin = null; pipEls = null; setPipBtnLive(false);
+            log("ミニHUD: 別ウィンドウが閉じられました");
+          });
+          ensureMiniSync(); syncMini();
+          setPipBtnLive(true);
+          log("ミニHUD: 別ウィンドウで表示しました — 他のタブを開いても隅に残ります", "ok");
+          transcript.textContent = "ミニHUDを浮かせました。Chromebookで他のタブを開いても、隅のミニHUDが最前面に残って呼びかけに反応します。タップすると大きく開きます。";
+        }
+        if (pipBtn) pipBtn.addEventListener("click", openMiniHUD);
+        if (pipBtn2) pipBtn2.addEventListener("click", openMiniHUD);
+        var fmClose = document.getElementById("fmClose");
+        if (fmClose) fmClose.addEventListener("click", closeMini);
+        var fmListen = document.getElementById("fmListen");
+        if (fmListen) fmListen.addEventListener("click", triggerListen);
+        var fmTop = document.getElementById("fmTop");
+        if (fmTop) fmTop.addEventListener("click", focusMain);
+
+        document.addEventListener("fullscreenchange", syncFsBtn);
+        document.addEventListener("fullscreenerror", function () {
+          if (!document.fullscreenElement) enterImmersive("fullscreenerror");
+        });
+        syncFsBtn();
+
+        /* ---------- boot sequence ---------- */
+        log("MEG SYSTEM HUD — Phase 1 prototype", "ok");
+        log(window.matchMedia("(max-width: 640px)").matches
+          ? "表示デバイス: スマホレイアウト（縦画面最適化）"
+          : "表示デバイス: Chromebook想定 / 横画面レイアウト");
+        log("コンソール連携: 実データの取得を開始します（60秒ごとに自動更新）", "ok");
+        renderLive(); /* show cached 前回値 dimmed until the first fetch lands */
+        refreshMagi();
+        refreshTabako();
+        setInterval(function () { refreshMagi(); refreshTabako(); }, 60000);
+        log("音声合成: " + (window.speechSynthesis ? "利用可能" : "利用不可") + " / 音声認識: " + (SR ? "利用可能" : "非対応"));
+        log("呼びかけ待機: 「" + wakeWord + "」「OK" + wakeWord + "」（この端末の設定）");
+        log(pipSupported() ? "ミニHUD: 別ウィンドウ表示（Document PiP）に対応 — 他タブでも隅に常駐できます" : "ミニHUD: このブラウザは別ウィンドウ表示に未対応のため、タブ内ミニHUDを表示します", pipSupported() ? "ok" : "warn");
+        log(alwaysOn ? "常時感知: ON — 起動後にボタンなしで自動開始します（この端末の設定）" : "常時感知: OFF — 呼びかけ待機はボタンで開始します", alwaysOn ? "ok" : "warn");
+
+        /* ---------- boot sequence overlay ----------
+           Core ignites, diagnostics + the four units come online one by one,
+           then the overlay fades into the main HUD. Tap anywhere to skip.
+           The greeting tries to speak when the sequence completes; if the
+           browser blocks speech before any user gesture, it is deferred to
+           the first tap instead of being forced. */
+        var GREETING = "メグシステム、起動しました。りくとさん、下のボタンかマイクで話しかけてください。";
+        var greetingTried = false;
+        function greetAfterBoot() {
+          if (greetingTried) return;
+          greetingTried = true;
+          say(GREETING, "起動シーケンス完了");
+          if (!window.speechSynthesis) return;
+          setTimeout(function () {
+            if (!speechSynthesis.speaking && !speechSynthesis.pending) {
+              log("自動再生制限のため、挨拶は最初のタップ後に再生します", "warn");
+              var retry = function () {
+                document.removeEventListener("pointerdown", retry);
+                if (!speechSynthesis.speaking && !speechSynthesis.pending) say(GREETING, "起動挨拶（初回タップ後）");
+              };
+              document.addEventListener("pointerdown", retry);
+            }
+          }, 900);
+        }
+
+        var bootEl = document.getElementById("boot");
+        var bootItems = bootEl.querySelectorAll("[data-boot-item]");
+        var bootFinal = document.getElementById("bootFinal");
+        var bootBar = document.getElementById("bootBar");
+        var bootPct = document.getElementById("bootPct");
+        var BOOT_STEPS = [
+          { status: "OK", cls: "ok" },
+          { status: window.speechSynthesis ? "OK" : "N/A", cls: window.speechSynthesis ? "ok" : "warn" },
+          { status: SR ? "OK" : "N/A", cls: SR ? "ok" : "warn" },
+          { status: "CONNECTING", cls: "warn" },
+          { status: "ONLINE", cls: "ok" },
+          { status: "ONLINE", cls: "ok" },
+          { status: "ONLINE", cls: "ok" },
+          { status: "ONLINE", cls: "ok" }
+        ];
+        var bootFinished = false;
+        var bootTimers = [];
+        function revealBootItem(i) {
+          var li = bootItems[i];
+          if (!li || li.classList.contains("show")) return;
+          var step = BOOT_STEPS[i] || { status: "OK", cls: "ok" };
+          li.classList.add("show", step.cls);
+          li.querySelector(".b-stat").textContent = step.status;
+          var p = Math.round(((i + 1) / bootItems.length) * 100);
+          bootBar.style.width = p + "%";
+          bootPct.textContent = p + "%";
+        }
+        function finishBoot(skipped) {
+          if (bootFinished) return;
+          bootFinished = true;
+          for (var i = 0; i < bootTimers.length; i++) clearTimeout(bootTimers[i]);
+          for (var k = 0; k < bootItems.length; k++) revealBootItem(k);
+          bootFinal.classList.add("show");
+          blip(skipped ? 1180 : 1320);
+          setTimeout(function () {
+            bootEl.classList.add("done");
+            setTimeout(function () {
+              if (bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
+            }, 700);
+          }, skipped ? 80 : 480);
+          greetAfterBoot();
+          /* always sensing: begin listening on our own, without any button press */
+          if (typeof startSensing === "function") {
+            setTimeout(function () { startSensing("起動完了 — 感知を自動開始しました"); }, 700);
+          }
+        }
+        (function runBoot() {
+          var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var first = reduced ? 120 : 620;
+          var step = reduced ? 70 : 330;
+          for (var i = 0; i < bootItems.length; i++) {
+            (function (idx) {
+              bootTimers.push(setTimeout(function () { revealBootItem(idx); }, first + idx * step));
+            })(i);
+          }
+          bootTimers.push(setTimeout(function () { finishBoot(false); }, first + bootItems.length * step + 260));
+          /* safety: never trap the user behind the overlay */
+          setTimeout(function () { finishBoot(true); }, 9000);
+        })();
+        bootEl.addEventListener("pointerdown", function () { finishBoot(true); });
+      })();
+    </script>
+    <script>
+      /* ===== PWA: ジャービスHUD専用のService Worker登録とインストール導線 ===== */
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("jarvis-sw.js").catch(function () {});
+        });
+      }
+      (function () {
+        var deferredPrompt = null;
+        function isStandalone() {
+          return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        }
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredPrompt = e;
+          if (isStandalone()) return;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "アプリとして入れる";
+          btn.setAttribute("aria-label", "ジャービスHUDをアプリとしてインストール");
+          btn.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:9999;padding:0 18px;min-height:44px;border-radius:999px;border:1px solid rgba(64,224,178,.55);background:rgba(7,19,20,.92);color:#7dffd9;font-family:'Noto Sans JP',sans-serif;font-size:14px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer;";
+          btn.addEventListener("click", function () {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function () {
+              deferredPrompt = null;
+              if (btn.parentNode) btn.parentNode.removeChild(btn);
+            });
+          });
+          document.body.appendChild(btn);
+          window.addEventListener("appinstalled", function () {
+            deferredPrompt = null;
+            if (btn.parentNode) btn.parentNode.removeChild(btn);
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>
