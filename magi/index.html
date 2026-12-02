@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="magi-manifest.webmanifest">
+<meta name="theme-color" content="#14100c">
 <title>メグシステム｜ひすプロ AIチーム</title>
 <style>
   :root {
@@ -460,6 +462,8 @@
     <h1>メグシステム</h1>
     <p>ひすプロ AIチーム 仮想オフィス ― 統括：めぐ</p>
   </header>
+
+  <button id="installBtn" type="button" style="display:none;width:100%;background:#2a2119;color:#f3e9d8;border:2px solid #00a381;border-radius:10px;font-size:15px;padding:12px;margin:0 0 16px;cursor:pointer">📲 コンソールをアプリとしてインストール</button>
 
   <!-- ===== KPI（大きな数字） ===== -->
   <div class="kpi-strip">
@@ -1200,6 +1204,36 @@ placeChars();
 startStrolling();
 document.getElementById('directiveSend').addEventListener('click', sendDirective);
 loadData();
+</script>
+<script>
+/* ===== PWA：コンソール専用のService Worker登録とインストール導線 ===== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('magi-sw.js').catch(() => {});
+  });
+}
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'block';
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'none';
+});
+const installBtnEl = document.getElementById('installBtn');
+if (installBtnEl) {
+  installBtnEl.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installBtnEl.style.display = 'none';
+  });
+}
 </script>
 </body>
 </html>
