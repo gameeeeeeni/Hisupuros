@@ -1,0 +1,26 @@
+{
+ "name": "タバコ買い出し管理",
+ "short_name": "買い出し管理",
+ "description": "タバコ買い出しリクエストの店主用管理画面",
+ "lang": "ja",
+ "start_url": "admin.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#14161a",
+ "theme_color": "#14161a",
+ "icons": [
+  {
+   "src": "admin-icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  },
+  {
+   "src": "admin-icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "maskable"
+  }
+ ]
+}

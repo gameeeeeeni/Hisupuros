@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="admin-manifest.webmanifest">
+<meta name="theme-color" content="#14161a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="買い出し管理">
+<link rel="icon" type="image/svg+xml" href="admin-icon.svg">
 <title>タバコ買い出し 管理画面</title>
 <style>
 :root {
@@ -206,6 +213,7 @@ padding: 14px;
 
 <h1>🚬 タバコ買い出し 管理画面</h1>
 <div class="sub">店主専用です。未対応の注文の確認と、スタッフごとの「いつものタバコ」が見られます。</div>
+<button id="installBtn" type="button" style="display:none;width:100%;background:#2a2f3a;color:#f2f3f5;border:2px solid #ffb340;border-radius:14px;font-size:16px;padding:13px;margin:0 0 16px;cursor:pointer">📲 この管理画面をアプリとしてインストール</button>
 
 <!-- 管理キー入力 -->
 <div id="keyGate">
@@ -756,6 +764,36 @@ btn.disabled = false;
 /* ===== 初期表示：キーが保存済みならそのまま表示 ===== */
 if (adminKey()) {
 tryUnlock(adminKey());
+}
+</script>
+<script>
+/* ===== PWA：管理画面専用のService Worker登録とインストール導線 ===== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('admin-sw.js').catch(() => {});
+  });
+}
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'block';
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'none';
+});
+const installBtnEl = document.getElementById('installBtn');
+if (installBtnEl) {
+  installBtnEl.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installBtnEl.style.display = 'none';
+  });
 }
 </script>
 </body>
