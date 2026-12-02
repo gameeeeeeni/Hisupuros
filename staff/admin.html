@@ -251,6 +251,14 @@ padding: 14px;
 </div>
 </div>
 
+<h2>プッシュ通知</h2>
+<div class="uform">
+<div class="sub" style="margin:0 0 8px">新しい注文が来たら、この端末にもプッシュ通知が届くようにします（LINE・Telegram の通知はそのまま残ります）。</div>
+<button type="button" class="bigbtn" id="pushBtn">🔔 プッシュ通知を有効にする</button>
+<div class="msg" id="pushMsg"></div>
+<div class="sub" style="margin: 6px 0 0">通知の音は Android の設定 → アプリ →「買い出し管理」→ 通知 から、このアプリ専用の音に変更できます。</div>
+</div>
+
 <h2>店主からのお知らせ</h2>
 <div class="uform">
 <div class="sub" style="margin:0 0 6px">現在の掲示</div>
@@ -297,6 +305,9 @@ padding: 14px;
 <script>
 // ★デプロイ後に、GASのウェブアプリURLをここへ入れる（送信ページ index.html の GAS_URL と同じもの）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbyxDw6X84RP74Hgy-HyceYIR49Yj_QdjWLDTyQoMoq_V6n6EuSolCmemXpqYOsgZqeM/exec';
+
+// Web Push の VAPID 公開鍵（Cloudflare Worker 側の VAPID_PUBLIC_KEY と同じ値。秘密鍵はここには置かない）
+const VAPID_PUBLIC_KEY = 'BC6kj1b2OenRVzMdf80i4hCqctWzRRVUiHeGlpadZglEo4LjX3dkn5SczyNn3-iCeNymTMSmwlgGMpztvCpv28o';
 
 const KEY_STORAGE = 'tabako_admin_key';
 
@@ -711,6 +722,7 @@ try {
 await loadAll();
 document.getElementById('keyGate').style.display = 'none';
 document.getElementById('main').style.display = 'block';
+refreshPushStatus();
 } catch (err) {
 saveAdminKey('');
 if (err && err.message === 'invalid key') {
@@ -758,6 +770,90 @@ msg.textContent = '⚠️ 更新できませんでした。';
 msg.className = 'msg err';
 } finally {
 btn.disabled = false;
+}
+});
+
+/* ===== Web Push：管理アプリへのプッシュ通知 ===== */
+function urlBase64ToUint8Array(base64String) {
+const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+const raw = atob(base64);
+const arr = new Uint8Array(raw.length);
+for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+return arr;
+}
+
+function pushSupported() {
+return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+}
+
+async function refreshPushStatus() {
+const btn = document.getElementById('pushBtn');
+const msg = document.getElementById('pushMsg');
+if (!btn) return;
+if (!pushSupported()) {
+btn.disabled = true;
+btn.textContent = '🔔 この端末・ブラウザはプッシュ通知に対応していません';
+return;
+}
+if (Notification.permission === 'denied') {
+btn.disabled = true;
+btn.textContent = '🔕 通知がブロックされています';
+msg.textContent = '⚠️ 通知が許可されていません。Android の設定 → アプリ →「買い出し管理」→ 通知 から許可してください。';
+msg.className = 'msg err';
+return;
+}
+try {
+const reg = await navigator.serviceWorker.ready;
+const sub = await reg.pushManager.getSubscription();
+if (sub) {
+btn.disabled = true;
+btn.textContent = '🔔 プッシュ通知は有効です';
+msg.textContent = '✅ この端末はプッシュ通知を受け取る設定になっています。';
+msg.className = 'msg ok';
+}
+} catch (e) { /* 状態確認に失敗してもボタンは押せるままにする */ }
+}
+
+document.getElementById('pushBtn').addEventListener('click', async () => {
+const btn = document.getElementById('pushBtn');
+const msg = document.getElementById('pushMsg');
+msg.textContent = '';
+msg.className = 'msg';
+if (!pushSupported()) {
+msg.textContent = '⚠️ この端末・ブラウザはプッシュ通知に対応していません。';
+msg.className = 'msg err';
+return;
+}
+btn.disabled = true;
+btn.textContent = '設定中…';
+try {
+const permission = await Notification.requestPermission();
+if (permission !== 'granted') {
+msg.textContent = '⚠️ 通知が許可されませんでした。Android の設定から通知を許可してください。';
+msg.className = 'msg err';
+btn.disabled = false;
+btn.textContent = '🔔 プッシュ通知を有効にする';
+return;
+}
+const reg = await navigator.serviceWorker.ready;
+let sub = await reg.pushManager.getSubscription();
+if (!sub) {
+sub = await reg.pushManager.subscribe({
+userVisibleOnly: true,
+applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+});
+}
+// 購読情報を GAS に保存する（callAdmin は失敗時に例外を投げる）
+await callAdmin('admin_push_subscribe', { subscription: sub.toJSON() });
+msg.textContent = '✅ プッシュ通知を有効にしました。新しい注文が来ると、この端末にも通知が届きます。';
+msg.className = 'msg ok';
+btn.textContent = '🔔 プッシュ通知は有効です';
+} catch (err) {
+msg.textContent = '⚠️ 設定できませんでした。電波の良い場所でもう一度試してください。';
+msg.className = 'msg err';
+btn.disabled = false;
+btn.textContent = '🔔 プッシュ通知を有効にする';
 }
 });
 
