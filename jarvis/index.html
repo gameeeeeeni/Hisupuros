@@ -512,12 +512,33 @@
         -webkit-tap-highlight-color: transparent;
       }
       .boot.done { opacity: 0; visibility: hidden; pointer-events: none; }
-      .boot-inner { width: min(560px, 92vw); padding: 28px 6px; text-align: center; animation: bootFadeIn 0.5s ease both; }
+      .boot::before { /* faint grid that fades in as power comes up */
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background:
+          linear-gradient(rgba(47, 230, 168, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(47, 230, 168, 0.05) 1px, transparent 1px);
+        background-size: 44px 44px;
+        animation: bootGridIn 1.8s ease 0.2s both;
+      }
+      @keyframes bootGridIn { from { opacity: 0; } to { opacity: 1; } }
+      .boot::after { /* scanline sweep across the whole screen */
+        content: ""; position: absolute; left: 0; right: 0; top: -18%; height: 18%; pointer-events: none;
+        background: linear-gradient(180deg, transparent, rgba(125, 255, 217, 0.13), rgba(125, 255, 217, 0.02), transparent);
+        animation: bootScan 2.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both;
+      }
+      @keyframes bootScan { from { top: -18%; } to { top: 108%; } }
+      .boot-inner { width: min(560px, 92vw); padding: 28px 6px; text-align: center; animation: bootFadeIn 0.5s ease both; position: relative; z-index: 1; }
       @keyframes bootFadeIn { from { opacity: 0; } to { opacity: 1; } }
       .boot-title {
         font-family: var(--disp); font-weight: 900; letter-spacing: 0.3em;
         font-size: clamp(1.5rem, 6vw, 2.2rem); color: #f4fffb;
         text-shadow: 0 0 24px rgba(47, 230, 168, 0.5);
+        animation: bootTitleIn 1.1s cubic-bezier(0.2, 0.9, 0.25, 1) 0.1s both;
+      }
+      @keyframes bootTitleIn {
+        0% { opacity: 0; letter-spacing: 0.62em; filter: blur(5px); transform: translateY(6px); }
+        60% { opacity: 1; filter: blur(0); }
+        100% { letter-spacing: 0.3em; transform: none; }
       }
       .boot-sub {
         margin-top: 7px; font-family: var(--mono); font-size: 0.66rem;
@@ -525,6 +546,16 @@
       }
       .boot-rule { height: 1px; margin: 16px auto 4px; width: min(420px, 84%); background: linear-gradient(90deg, transparent, rgba(255, 158, 44, 0.55), transparent); }
       .boot-core { position: relative; width: min(200px, 52vw); aspect-ratio: 1; margin: 10px auto 2px; }
+      .boot-ring {
+        position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+        border: 2px solid rgba(125, 255, 217, 0.55);
+        opacity: 0; animation: bootRing 1.5s ease-out 0.35s both;
+      }
+      .boot-ring.r2 { animation-delay: 0.65s; border-color: rgba(255, 158, 44, 0.5); }
+      @keyframes bootRing {
+        0% { transform: scale(0.42); opacity: 0.85; }
+        100% { transform: scale(1.55); opacity: 0; }
+      }
       .boot-core svg { width: 100%; height: 100%; display: block; overflow: visible; }
       .boot-spin-a { transform-origin: 100px 100px; animation: spin 26s linear infinite; }
       .boot-spin-b { transform-origin: 100px 100px; animation: spin-rev 18s linear infinite; }
@@ -571,10 +602,20 @@
         text-shadow: 0 0 16px rgba(47, 230, 168, 0.6);
         opacity: 0; transform: translateY(6px); transition: opacity 0.4s ease, transform 0.4s ease;
       }
-      .boot-final.show { opacity: 1; transform: none; }
+      .boot-final.show { opacity: 1; transform: none; animation: bootFinalGlow 0.9s ease-in-out 2; }
+      @keyframes bootFinalGlow {
+        0%, 100% { text-shadow: 0 0 16px rgba(47, 230, 168, 0.6); }
+        50% { text-shadow: 0 0 34px rgba(47, 230, 168, 0.95), 0 0 60px rgba(47, 230, 168, 0.5); }
+      }
       .boot-final .b-en { display: block; margin-top: 5px; font-family: var(--mono); font-weight: 400; font-size: 0.62rem; letter-spacing: 0.3em; color: var(--ink-dim); }
       .boot-progress { margin: 16px auto 0; width: min(460px, 94%); height: 4px; background: rgba(255, 158, 44, 0.15); }
       .boot-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--b-amber), var(--jade)); transition: width 0.32s ease; box-shadow: 0 0 10px rgba(47, 230, 168, 0.45); }
+      .boot-bar.full { box-shadow: 0 0 18px rgba(47, 230, 168, 0.9), 0 0 34px rgba(47, 230, 168, 0.45); }
+      .hud.booted { animation: hudIn 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+      @keyframes hudIn {
+        0% { opacity: 0.2; transform: scale(0.982); filter: brightness(1.7); }
+        100% { opacity: 1; transform: none; filter: none; }
+      }
       .boot-foot {
         margin: 9px auto 0; width: min(460px, 94%);
         display: flex; justify-content: space-between; align-items: baseline;
@@ -584,6 +625,7 @@
       @media (prefers-reduced-motion: reduce) {
         .spin-a, .spin-b, .spin-c, .status-dot i, .wave i, .core-pulse, .transcript.flash { animation: none !important; }
         .boot-ignite, .boot-flash, .boot-spin-a, .boot-spin-b, .boot-core-label, .boot-inner, .boot-skip { animation: none !important; }
+        .boot::before, .boot::after, .boot-ring, .boot-title, .hud.booted { animation: none !important; }
         .boot-list li, .boot-final { transition: none; }
       }
     </style>
@@ -596,6 +638,8 @@
         <div class="boot-sub">MULTI-AGENT GUIDANCE INTERFACE — BOOT SEQUENCE</div>
         <div class="boot-rule"></div>
         <div class="boot-core" aria-hidden="true">
+          <span class="boot-ring"></span>
+          <span class="boot-ring r2"></span>
           <svg viewBox="0 0 200 200">
             <defs>
               <radialGradient id="bootCoreGrad" cx="50%" cy="50%" r="50%">
@@ -1251,6 +1295,44 @@
             o.connect(g); g.connect(actx.destination);
             o.start(); o.stop(actx.currentTime + 0.15);
           } catch (e) { /* audio unavailable: ignore */ }
+        }
+
+        /* boot fanfare synth: layered tones on the shared audio context.
+           Browsers may keep the context suspended until the first tap;
+           in that case the sounds simply stay silent (visuals still run). */
+        function bootTone(freq, delay, dur, type, vol, slideTo) {
+          try {
+            if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+            if (actx.state === "suspended") actx.resume();
+            var t0 = actx.currentTime + (delay || 0);
+            var o = actx.createOscillator(), g = actx.createGain();
+            o.type = type || "sine";
+            o.frequency.setValueAtTime(freq, t0);
+            if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g); g.connect(actx.destination);
+            o.start(t0); o.stop(t0 + dur + 0.05);
+          } catch (e) { /* audio unavailable: ignore */ }
+        }
+        function bootPowerSound() {
+          bootTone(150, 0, 0.55, "sine", 0.11, 42);         /* ignition thump */
+          bootTone(110, 0.05, 0.85, "sawtooth", 0.016, 660); /* rising charge */
+          bootTone(220, 0.05, 0.85, "triangle", 0.03, 880);
+        }
+        function bootStepSound(i) {
+          var base = 620 + i * 45;
+          bootTone(base, 0, 0.09, "square", 0.016);
+          bootTone(base * 1.5, 0.07, 0.12, "sine", 0.038);
+          if (i >= 4) bootTone([523, 587, 659, 784][i - 4] || 880, 0.07, 0.3, "triangle", 0.033); /* unit chime */
+        }
+        function bootFanfare() {
+          var notes = [523, 659, 784, 1047];
+          for (var i = 0; i < notes.length; i++) bootTone(notes[i], i * 0.09, 0.34, "triangle", 0.05);
+          bootTone(1319, 0.38, 0.5, "sine", 0.045);
+          bootTone(262, 0.36, 0.55, "sine", 0.035);
+          bootTone(1568, 0.44, 0.4, "sine", 0.02);
         }
 
         /* ---------- speech output ---------- */
@@ -2316,8 +2398,10 @@
           var step = BOOT_STEPS[i] || { status: "OK", cls: "ok" };
           li.classList.add("show", step.cls);
           li.querySelector(".b-stat").textContent = step.status;
+          if (!bootFinished) bootStepSound(i);
           var p = Math.round(((i + 1) / bootItems.length) * 100);
           bootBar.style.width = p + "%";
+          if (p >= 100) bootBar.classList.add("full");
           bootPct.textContent = p + "%";
         }
         function finishBoot(skipped) {
@@ -2326,7 +2410,9 @@
           for (var i = 0; i < bootTimers.length; i++) clearTimeout(bootTimers[i]);
           for (var k = 0; k < bootItems.length; k++) revealBootItem(k);
           bootFinal.classList.add("show");
-          blip(skipped ? 1180 : 1320);
+          if (skipped) blip(1180); else bootFanfare();
+          var hudEl = document.querySelector(".hud");
+          if (hudEl) hudEl.classList.add("booted");
           setTimeout(function () {
             bootEl.classList.add("done");
             setTimeout(function () {
@@ -2341,6 +2427,7 @@
         }
         (function runBoot() {
           var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!reduced) bootPowerSound();
           var first = reduced ? 120 : 620;
           var step = reduced ? 70 : 330;
           for (var i = 0; i < bootItems.length; i++) {
