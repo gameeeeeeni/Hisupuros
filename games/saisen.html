@@ -626,6 +626,22 @@
       white-space: nowrap;
     }
 
+    /* v3.0 統計画面の行 */
+    .stat-list { margin-bottom: 10px; }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      background: var(--panel-soft);
+      border: 2px solid #594661;
+      padding: 7px 11px;
+      margin-bottom: 6px;
+      font-size: 0.76rem;
+    }
+    .stat-label { color: var(--text-muted); }
+    .stat-value { font-weight: bold; white-space: nowrap; }
+
     .setting-box {
       background: var(--panel-soft);
       border: 2px solid #594661;
@@ -1324,10 +1340,37 @@
       <div class="item-list" id="incidentRecordList"></div>
 
       <div class="section-title">
-        <span>🏆 実績ボーナス（オフライン還元UP）</span>
-        <span style="font-size:0.7rem; color:var(--text-muted);">達成で自動適用</span>
+        <span>🏆 実績（段階式・v3）</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">達成で自動適用・報酬は到達段の値</span>
+      </div>
+      <div class="item-list" id="achievementV3List"></div>
+
+      <div class="section-title">
+        <span>🎖️ 入門実績</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">オフライン還元UP</span>
       </div>
       <div class="item-list" id="achievementList"></div>
+    </section>
+
+    <!-- タブ：統計（v3.0） -->
+    <section class="pixel-box tab-panel" id="panel-stats">
+      <div class="section-title">
+        <span>📊 経営の部</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">いまの神社の数字</span>
+      </div>
+      <div class="stat-list" id="statsOpsList"></div>
+
+      <div class="section-title">
+        <span>🌀 巡りの部</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">この巡りと周回の記録</span>
+      </div>
+      <div class="stat-list" id="statsEraList"></div>
+
+      <div class="section-title">
+        <span>📚 蓄積の部</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">通算の積み上げ</span>
+      </div>
+      <div class="stat-list" id="statsTotalList"></div>
     </section>
 
     <!-- タブ4：設定（難易度・音・購入・表示・データを集約） -->
@@ -1411,8 +1454,10 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v2</strong>（デザイン刷新フェーズ2.6 / 2026-12-01）</div>
+        <div><strong>博麗お賽銭クリッカー v3.0</strong>（戦略拡張v3 第1弾 / 2026-12-03）</div>
         <div style="margin-top:4px;">
+          ・v3.0：統計画面（経営／巡り／蓄積の3部）を追加。神社の成長が数字で見えるようにした<br>
+          ・v3.0：実績を段階式に拡充（10種×3段階・報酬も多様化）。これまでの実績は「入門実績」として引き続き有効<br>
           ・フェーズ2.6：仲間キャラがお賽銭箱の周りを囲む配置にした（解放したキャラが箱の両脇や上下に集まって賑わう）<br>
           ・フェーズ2.5：お賽銭箱とステージ上の仲間キャラをひと回り大きくした<br>
           ・フェーズ2.4：ステージのどこをタップしても奉納できるようにした（お賽銭箱以外でもOK。仲間キャラのタップは今までどおりセリフ切替だけ）<br>
@@ -1441,6 +1486,7 @@
       <button class="tab-btn active" data-tab="shop">🏮 強化・施設</button>
       <button class="tab-btn" data-tab="chara">👘 仲間・推し</button>
       <button class="tab-btn" data-tab="spell">✨ 札束・記録</button>
+      <button class="tab-btn" data-tab="stats">📊 統計</button>
       <button class="tab-btn" data-tab="system">⚙️ 設定</button>
     </nav>
   </div><!-- /app -->
@@ -1473,7 +1519,7 @@
     <div class="pixel-box modal-card">
       <div class="modal-title">🗑️ 全データ初期化</div>
       <div id="resetStep1">
-        <p>v2の全セーブデータ（賽銭・施設・推しLv・スペルカード・異変解決回数など）を初期化します。</p>
+        <p>全セーブデータ（賽銭・施設・推しLv・スペルカード・異変解決回数・統計など）を初期化します。</p>
         <p style="margin-top:6px; color:var(--accent-orange);">この操作は取り消せません。本当に進みますか？</p>
         <div class="modal-btns">
           <button class="mini-btn" id="cancelResetBtn">キャンセル</button>
@@ -1501,6 +1547,7 @@
       maxOfflineSec: 12 * 3600,
       baseOfflineRate: 0.20,
       maxOfflineRate: 0.85,
+      statsSampleSec: 1, // v3統計基盤：ピーク値・プレイ時間のサンプリング間隔(秒)
 
       // 異変解決（転生）バランス
       calmFirstTarget: 100000,       // 「穏やか」初回（0周目）目標賽銭
@@ -1861,6 +1908,146 @@
       }
     ];
 
+    // =========================================================
+    // v3 実績（段階式・要素4）：定義はデータ化し、報酬は「到達段の値」で適用する。
+    // 達成段は state.achTiers に保持し、一度達成した段は下がらない。
+    // v3.0では「既存カウンタ＋v3統計カウンタで判定できる分」を実装。
+    // 残り（結界の守り人／時の旅人／挑戦者／大結界の先）は各システム実装時に追加する。
+    // =========================================================
+    const ACHIEVEMENT_DEFS_V3 = [
+      {
+        id: 'ach_saisen_road',
+        name: '賽銭の道',
+        icon: '💰',
+        valueKind: 'money',
+        thresholds: [10000, 1000000, 100000000],
+        value: (st) => st.totalEarnedSaisen || 0,
+        rewards: [
+          { prodBonus: 0.03, text: '全生産 +3%' },
+          { prodBonus: 0.06, text: '全生産 +6%' },
+          { prodBonus: 0.10, text: '全生産 +10%' }
+        ]
+      },
+      {
+        id: 'ach_resolver',
+        name: '異変解決者',
+        icon: '🌸',
+        valueKind: 'count',
+        thresholds: [1, 5, 15],
+        value: (st) => st.totalIncidents || 0,
+        rewards: [
+          { ptGainBonus: 0.05, text: '解決pt獲得 +5%' },
+          { ptGainBonus: 0.10, text: '解決pt獲得 +10%' },
+          { ptGainBonus: 0.20, text: '解決pt獲得 +20%' }
+        ]
+      },
+      {
+        id: 'ach_popular',
+        name: '人気の神社',
+        icon: '⛩️',
+        valueKind: 'count',
+        thresholds: [50, 150, 300],
+        value: (st) => st.peakVisitors || 0,
+        rewards: [
+          { buzzBonus: 0.05, text: '賑わい効率 +5%' },
+          { buzzBonus: 0.10, text: '賑わい効率 +10%' },
+          { buzzBonus: 0.15, text: '賑わい効率 +15%' }
+        ]
+      },
+      {
+        id: 'ach_festival',
+        name: '祭りの主',
+        icon: '🎆',
+        valueKind: 'count',
+        thresholds: [10, 50, 200],
+        value: (st) => st.totalFeverCount || 0,
+        rewards: [
+          { feverSecBonus: 1, text: 'フィーバー持続 +1秒' },
+          { feverSecBonus: 2, text: 'フィーバー持続 +2秒' },
+          { feverSecBonus: 3, text: 'フィーバー持続 +3秒' }
+        ]
+      },
+      {
+        id: 'ach_oshi_power',
+        name: '推しの力',
+        icon: '💖',
+        valueKind: 'count',
+        thresholds: [5, 15, 30],
+        value: (st) => Object.values(st.charas || {}).reduce((s, c) => s + (c.oshiLv || 0), 0),
+        rewards: [
+          { oshiBonus: 0.05, text: '推し効果 +5%' },
+          { oshiBonus: 0.10, text: '推し効果 +10%' },
+          { oshiBonus: 0.20, text: '推し効果 +20%' }
+        ]
+      },
+      {
+        id: 'ach_manager',
+        name: '施設経営者',
+        icon: '🏮',
+        valueKind: 'count',
+        thresholds: [25, 75, 150],
+        value: (st) => st.maxFacilitiesThisEra || 0,
+        rewards: [
+          { facilitySupplyBonus: 0.04, text: '施設供給 +4%' },
+          { facilitySupplyBonus: 0.08, text: '施設供給 +8%' },
+          { facilitySupplyBonus: 0.12, text: '施設供給 +12%' }
+        ]
+      },
+      {
+        id: 'ach_collector',
+        name: '記録蒐集家',
+        icon: '📜',
+        valueKind: 'count',
+        thresholds: [3, 6, 10],
+        value: (st) => INCIDENT_RECORD_DEFS.filter(r => (st.incidentCount || 0) >= r.requiredIncidents).length,
+        rewards: [
+          { offlineBonus: 0.03, text: 'オフライン還元 +3%' },
+          { offlineBonus: 0.05, text: 'オフライン還元 +5%' },
+          { offlineBonus: 0.08, text: 'オフライン還元 +8%' }
+        ]
+      },
+      {
+        id: 'ach_regular',
+        name: '連日の参拝',
+        icon: '🌅',
+        valueKind: 'count',
+        thresholds: [5, 20, 50],
+        value: (st) => st.offlineReturnCount || 0,
+        rewards: [
+          { offlineCapHours: 1, text: 'オフライン上限 +1時間' },
+          { offlineCapHours: 2, text: 'オフライン上限 +2時間' },
+          { offlineCapHours: 4, text: 'オフライン上限 +4時間' }
+        ]
+      },
+      {
+        id: 'ach_big_click',
+        name: '一撃奉納',
+        icon: '👆',
+        valueKind: 'money',
+        thresholds: [1000, 100000, 1000000],
+        value: (st) => st.bestClickGain || 0,
+        rewards: [
+          { clickBonus: 0.05, text: 'クリック +5%' },
+          { clickBonus: 0.10, text: 'クリック +10%' },
+          { clickBonus: 0.20, text: 'クリック +20%' }
+        ]
+      },
+      {
+        id: 'ach_speed',
+        name: '周回の達人',
+        icon: '⏱️',
+        valueKind: 'time',
+        invert: true, // 小さいほど良い（最速タイム）。0は未記録
+        thresholds: [1800, 900, 480],
+        value: (st) => st.fastestCalmSec || 0,
+        rewards: [
+          { ptGainBonus: 0.05, text: '解決pt獲得 +5%' },
+          { ptGainBonus: 0.10, text: '解決pt獲得 +10%' },
+          { ptGainBonus: 0.15, text: '解決pt獲得 +15%' }
+        ]
+      }
+    ];
+
     // ドット絵スプライト生成（画像読込失敗時は絵文字フォールバックへ自動切替）
     function renderSpriteHtml(charaDef, badgeText = '') {
       const safeSrc = charaDef.spriteSrc;
@@ -1912,7 +2099,7 @@
     function createInitialState() {
       const now = Date.now();
       return {
-        version: 2,
+        version: 3,
         saisen: 0,
         totalEarnedSaisen: 0,
         incidentCount: 0,
@@ -1943,7 +2130,32 @@
         spells: {
           spell_dream_seal: 0,
           spell_star_light: 0
-        }
+        },
+        // ===== v3 統計基盤カウンタ（要素7）=====
+        // 通算解決回数は totalIncidents として incidentCount から分離保持する
+        // （v3.1の大結界で incidentCount がリセットされても通算は残る）
+        totalIncidents: 0,
+        totalTaps: 0,
+        totalPlaySec: 0,
+        totalFeverCount: 0,
+        peakVisitors: 0,
+        bestSps: 0,
+        bestClickGain: 0,
+        maxFacilitiesThisEra: 0,
+        fastestCalmSec: 0,     // 0 = 未記録
+        fastestIncidentSec: 0, // 0 = 未記録
+        eraStartedAt: now,
+        runStartedAt: now,
+        incidentsThisEra: 0,
+        earnedThisEra: 0,
+        barrierCount: 0,
+        totalBarrierPtEarned: 0,
+        offlineReturnCount: 0,
+        totalOfflineEarned: 0,
+        totalTimeAccelUsedSec: 0,
+        challengeClears: 0,
+        // v3実績の到達段（id -> 0..3）。一度達成した段は下がらない
+        achTiers: {}
       };
     }
 
@@ -1966,7 +2178,9 @@
       }
     }
 
-    // 既存キー toho_saisen_idle_full_v1 を引き継ぎ、v2新フィールドはデフォルト初期化
+    // 既存キー toho_saisen_idle_full_v1 を引き継ぎ、v3新フィールドはデフォルト初期化する。
+    // 既存プレイヤーの資産（キャラ・推しLv・スペカ・記録・実績）は一切減らさない。
+    // totalIncidents は移行時に incidentCount の現値をコピーして開始する。
     function loadGameAndCalcOffline() {
       const init = createInitialState();
       try {
@@ -1978,7 +2192,7 @@
         const parsed = JSON.parse(raw);
 
         gameState = {
-          version: 2,
+          version: 3,
           saisen: Number(parsed.saisen) || 0,
           totalEarnedSaisen: Number(parsed.totalEarnedSaisen) || Number(parsed.saisen) || 0,
           incidentCount: Number(parsed.incidentCount) || 0,
@@ -1994,7 +2208,31 @@
           facilities: Object.assign({}, init.facilities, parsed.facilities || {}),
           upgrades: Object.assign({}, init.upgrades, parsed.upgrades || {}),
           charas: {},
-          spells: Object.assign({}, init.spells, parsed.spells || {})
+          spells: Object.assign({}, init.spells, parsed.spells || {}),
+          // ===== v3 統計基盤カウンタ（なければ初期値）=====
+          totalIncidents: parsed.totalIncidents != null
+            ? (Number(parsed.totalIncidents) || 0)
+            : (Number(parsed.incidentCount) || 0), // 移行：通算は現 incidentCount をコピー
+          totalTaps: Number(parsed.totalTaps) || 0,
+          totalPlaySec: Number(parsed.totalPlaySec) || 0,
+          totalFeverCount: Number(parsed.totalFeverCount) || 0,
+          peakVisitors: Number(parsed.peakVisitors) || 0,
+          bestSps: Number(parsed.bestSps) || 0,
+          bestClickGain: Number(parsed.bestClickGain) || 0,
+          maxFacilitiesThisEra: Number(parsed.maxFacilitiesThisEra) || 0,
+          fastestCalmSec: Number(parsed.fastestCalmSec) || 0,
+          fastestIncidentSec: Number(parsed.fastestIncidentSec) || 0,
+          eraStartedAt: Number(parsed.eraStartedAt) || Date.now(),
+          runStartedAt: Number(parsed.runStartedAt) || Date.now(),
+          incidentsThisEra: Number(parsed.incidentsThisEra) || 0,
+          earnedThisEra: Number(parsed.earnedThisEra) || 0,
+          barrierCount: Number(parsed.barrierCount) || 0,
+          totalBarrierPtEarned: Number(parsed.totalBarrierPtEarned) || 0,
+          offlineReturnCount: Number(parsed.offlineReturnCount) || 0,
+          totalOfflineEarned: Number(parsed.totalOfflineEarned) || 0,
+          totalTimeAccelUsedSec: Number(parsed.totalTimeAccelUsedSec) || 0,
+          challengeClears: Number(parsed.challengeClears) || 0,
+          achTiers: (parsed.achTiers && typeof parsed.achTiers === 'object') ? parsed.achTiers : {}
         };
 
         CHARA_DEFS.forEach(def => {
@@ -2007,9 +2245,15 @@
 
         SoundEngine.enabled = gameState.soundEnabled;
 
+        // v3実績の到達段を先に確定させる（オフライン上限+時間などの報酬を今回の計算へ反映するため）
+        if (typeof window.refreshAchievements === 'function') window.refreshAchievements();
+
         const now = Date.now();
         const elapsedSec = Math.max(0, Math.floor((now - gameState.lastSavedAt) / 1000));
-        const cappedSec = Math.min(elapsedSec, BALANCE_TABLE.maxOfflineSec);
+        const maxOfflineSec = (typeof window.getMaxOfflineSec === 'function')
+          ? window.getMaxOfflineSec()
+          : BALANCE_TABLE.maxOfflineSec;
+        const cappedSec = Math.min(elapsedSec, maxOfflineSec);
 
         if (cappedSec >= 10 && typeof window.getTotalSps === 'function' && typeof window.getOfflineRate === 'function') {
           const sps = window.getTotalSps();
@@ -2018,9 +2262,13 @@
           if (earned > 0) {
             gameState.saisen += earned;
             gameState.totalEarnedSaisen += earned;
+            gameState.earnedThisEra = (gameState.earnedThisEra || 0) + earned;
+            gameState.offlineReturnCount = (gameState.offlineReturnCount || 0) + 1;
+            gameState.totalOfflineEarned = (gameState.totalOfflineEarned || 0) + earned;
             pendingWelcomeInfo = {
               elapsedSec: cappedSec,
               ratePercent: Math.round(rate * 100),
+              capHours: Math.round(maxOfflineSec / 3600),
               earned
             };
           }
@@ -2108,17 +2356,17 @@
     }
 
     function getOshiPowerMult(oshiLv) {
-      return 1 + (oshiLv || 0) * BALANCE_TABLE.oshiMultPerLv;
+      return 1 + (oshiLv || 0) * BALANCE_TABLE.oshiMultPerLv * (1 + getAchievementV3Bonuses().oshiBonus);
     }
 
-    // 参拝客数の算出
+    // 参拝客数の算出（実績「施設経営者」で施設供給が伸びる）
     function getVisitorCount() {
       let visitors = 0;
       FACILITY_DEFS.forEach(f => {
         const cnt = gameState.facilities[f.id] || 0;
         visitors += cnt * (f.visitorPerUnit || 0);
       });
-      return visitors;
+      return visitors * (1 + getAchievementV3Bonuses().facilitySupplyBonus);
     }
 
     // キャラの「お手伝い」＆「推しLv」ボーナス集計
@@ -2155,7 +2403,7 @@
       const visitors = getVisitorCount();
       const { charaBuzzBonus } = getCharaBonuses();
       const baseBuzz = visitors * BALANCE_TABLE.buzzPerVisitor;
-      return 1 + baseBuzz * (1 + charaBuzzBonus);
+      return 1 + baseBuzz * (1 + charaBuzzBonus + getAchievementV3Bonuses().buzzBonus);
     }
 
     // 全員育成シナジー
@@ -2202,6 +2450,9 @@
         }
       });
 
+      // v3実績「記録蒐集家」のオフライン還元
+      rate += getAchievementV3Bonuses().offlineBonus;
+
       const { charaOfflineBonus } = getCharaBonuses();
       const { offlineBonus: recOfflineBonus } = getIncidentRecordBonuses();
       rate += charaOfflineBonus + recOfflineBonus;
@@ -2214,6 +2465,130 @@
       });
 
       return Math.min(rate, BALANCE_TABLE.maxOfflineRate);
+    }
+
+    // =========================================================
+    // v3 実績（段階式）＆統計基盤のヘルパー
+    // =========================================================
+    // 実績の到達段を現在のカウンタから算出する（invert は「小さいほど良い」）
+    function getAchTierComputed(def, st) {
+      const v = def.value(st);
+      let tier = 0;
+      def.thresholds.forEach((th, i) => {
+        const ok = def.invert ? (v > 0 && v <= th) : (v >= th);
+        if (ok) tier = Math.max(tier, i + 1);
+      });
+      return tier;
+    }
+
+    // 到達段を state.achTiers へ反映する（一度達成した段は下がらない）
+    function refreshAchievements() {
+      if (!gameState.achTiers || typeof gameState.achTiers !== 'object') gameState.achTiers = {};
+      ACHIEVEMENT_DEFS_V3.forEach(def => {
+        const t = getAchTierComputed(def, gameState);
+        if (t > (gameState.achTiers[def.id] || 0)) gameState.achTiers[def.id] = t;
+      });
+    }
+
+    // v3実績の報酬合算（同種ボーナスは実績間で加算、同一実績内は到達段の値で上書き）
+    function getAchievementV3Bonuses() {
+      const b = {
+        prodBonus: 0, ptGainBonus: 0, buzzBonus: 0, feverSecBonus: 0,
+        oshiBonus: 0, facilitySupplyBonus: 0, offlineBonus: 0,
+        offlineCapHours: 0, clickBonus: 0
+      };
+      const tiers = gameState.achTiers || {};
+      ACHIEVEMENT_DEFS_V3.forEach(def => {
+        const t = Math.min(3, Math.max(0, Number(tiers[def.id]) || 0));
+        if (t <= 0) return;
+        const r = def.rewards[t - 1] || {};
+        Object.keys(b).forEach(k => { if (r[k]) b[k] += r[k]; });
+      });
+      return b;
+    }
+
+    // オフライン計算の上限秒（基本12時間＋実績「連日の参拝」の加算）
+    function getMaxOfflineSec() {
+      return BALANCE_TABLE.maxOfflineSec + getAchievementV3Bonuses().offlineCapHours * 3600;
+    }
+
+    // フィーバー持続秒（基本値＋実績「祭りの主」の加算）
+    function getFeverDurationSec() {
+      return BALANCE_TABLE.feverDurationSec + getAchievementV3Bonuses().feverSecBonus;
+    }
+
+    // 実績達成率（入門実績の達成数＋v3実績の到達段数 ／ 全段数）
+    function getAchievementRate() {
+      const legacyDone = ACHIEVEMENT_DEFS.filter(a => a.check(gameState)).length;
+      let v3Done = 0;
+      ACHIEVEMENT_DEFS_V3.forEach(def => {
+        v3Done += Math.min(3, Math.max(0, Number((gameState.achTiers || {})[def.id]) || 0));
+      });
+      return { done: legacyDone + v3Done, total: ACHIEVEMENT_DEFS.length + ACHIEVEMENT_DEFS_V3.length * 3 };
+    }
+
+    // 秒 → 「○時間○分／○分○秒／○秒」
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}時間${m}分`;
+      if (m > 0) return `${m}分${r}秒`;
+      return `${r}秒`;
+    }
+
+    function formatAchValue(def, v) {
+      if (def.valueKind === 'money') return `${fmt(v)}円`;
+      if (def.valueKind === 'time') return formatDuration(v);
+      return `${fmt(v)}`;
+    }
+
+    function statRow(label, value) {
+      return `<div class="stat-row"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`;
+    }
+
+    // 統計画面（要素7）の描画
+    function renderStats() {
+      const opsEl = document.getElementById('statsOpsList');
+      if (!opsEl) return;
+      const eraElapsedSec = Math.max(0, Math.floor((Date.now() - (gameState.eraStartedAt || Date.now())) / 1000));
+      const achRate = getAchievementRate();
+      const achPct = achRate.total > 0 ? Math.floor((achRate.done / achRate.total) * 100) : 0;
+      const recDone = INCIDENT_RECORD_DEFS.filter(r => gameState.incidentCount >= r.requiredIncidents).length;
+      const recPct = INCIDENT_RECORD_DEFS.length > 0 ? Math.floor((recDone / INCIDENT_RECORD_DEFS.length) * 100) : 0;
+
+      opsEl.innerHTML = [
+        statRow('現在の毎秒生産', `${fmt(getTotalSps())} 円/秒`),
+        statRow('最高SPS（通算）', `${fmt(gameState.bestSps || 0)} 円/秒`),
+        statRow('現在の参拝客数', `${fmt(getVisitorCount())} 人`),
+        statRow('参拝客ピーク', `${fmt(gameState.peakVisitors || 0)} 人`),
+        statRow('1クリック最高額', `${fmt(gameState.bestClickGain || 0)} 円`),
+        statRow('累計タップ数', `${fmt(gameState.totalTaps || 0)} 回`),
+        statRow('施設総数の最大（この巡り）', `${fmt(gameState.maxFacilitiesThisEra || 0)} 個`)
+      ].join('');
+
+      document.getElementById('statsEraList').innerHTML = [
+        statRow('この巡りの経過時間', formatDuration(eraElapsedSec)),
+        statRow('累計賽銭（この巡り）', `${fmt(gameState.earnedThisEra || 0)} 円`),
+        statRow('異変解決（この巡り／通算）', `${fmt(gameState.incidentsThisEra || 0)} 回 ／ ${fmt(gameState.totalIncidents || 0)} 回`),
+        statRow('最速解決（穏やか）', gameState.fastestCalmSec ? formatDuration(gameState.fastestCalmSec) : '―'),
+        statRow('最速解決（異変級）', gameState.fastestIncidentSec ? formatDuration(gameState.fastestIncidentSec) : '―'),
+        statRow('大結界の張り直し', `${fmt(gameState.barrierCount || 0)} 回`),
+        statRow('累計結界pt獲得', `${fmt(gameState.totalBarrierPtEarned || 0)} pt`)
+      ].join('');
+
+      document.getElementById('statsTotalList').innerHTML = [
+        statRow('総プレイ時間', formatDuration(gameState.totalPlaySec || 0)),
+        statRow('累計賽銭（通算）', `${fmt(gameState.totalEarnedSaisen || 0)} 円`),
+        statRow('フィーバー発動回数', `${fmt(gameState.totalFeverCount || 0)} 回`),
+        statRow('オフライン復帰回数', `${fmt(gameState.offlineReturnCount || 0)} 回`),
+        statRow('オフライン累計獲得', `${fmt(gameState.totalOfflineEarned || 0)} 円`),
+        statRow('時間加速の累計消費', formatDuration(gameState.totalTimeAccelUsedSec || 0)),
+        statRow('実績達成率', `${achRate.done} / ${achRate.total}（${achPct}%）`),
+        statRow('記録コンプリート率', `${recDone} / ${INCIDENT_RECORD_DEFS.length}（${recPct}%）`),
+        statRow('チャレンジ制覇数', `${fmt(gameState.challengeClears || 0)} 件`)
+      ].join('');
     }
 
     // 自動生産量（SPS・放置の主軸）
@@ -2231,8 +2606,9 @@
       const synergyMult = getPartySynergyMult();
       const spellMult = getSpellMult();
       const feverMult = getFeverMult();
+      const achProdMult = 1 + getAchievementV3Bonuses().prodBonus;
 
-      return baseSps * charaMult * buzzMult * synergyMult * spellMult * feverMult;
+      return baseSps * charaMult * buzzMult * synergyMult * spellMult * feverMult * achProdMult;
     }
 
     // タップ獲得量
@@ -2245,7 +2621,7 @@
       const buzzMult = getBuzzMultiplier();
       const spellMult = getSpellMult();
       const feverMult = getFeverMult();
-      return tap * buzzMult * spellMult * feverMult;
+      return tap * buzzMult * spellMult * feverMult * (1 + getAchievementV3Bonuses().clickBonus);
     }
 
     // 異変解決の目標賽銭＆獲得予定「解決pt」
@@ -2260,7 +2636,8 @@
       if (gameState.saisen < target) return 0;
       const cfg = DIFFICULTY_CONFIG[gameState.activeDifficulty] || DIFFICULTY_CONFIG.calm;
       const excessBonus = Math.max(1, Math.floor(Math.log10(Math.max(10, gameState.saisen / target)) * 2 + 1));
-      return Math.max(1, Math.floor(excessBonus * cfg.rewardMult));
+      // 実績「異変解決者」「周回の達人」の解決pt獲得ボーナスを反映（プレビュー＝実付与で一致させる）
+      return Math.max(1, Math.floor(excessBonus * cfg.rewardMult * (1 + getAchievementV3Bonuses().ptGainBonus)));
     }
 
     // ===========================
@@ -2345,7 +2722,7 @@
       const feverText = document.getElementById('feverStatusText');
       if (gameState.feverRemainingSec > 0) {
         const rem = gameState.feverRemainingSec.toFixed(1);
-        const pct = Math.min(100, Math.round((gameState.feverRemainingSec / BALANCE_TABLE.feverDurationSec) * 100));
+        const pct = Math.min(100, Math.round((gameState.feverRemainingSec / getFeverDurationSec()) * 100));
         feverBar.style.width = `${pct}%`;
         feverText.textContent = `🔥 発動中！残り ${rem}秒（${BALANCE_TABLE.feverIncomeMult}倍）`;
       } else {
@@ -2406,6 +2783,7 @@
     }
 
     function renderAllUI() {
+      refreshAchievements();
       const modeCfg = DIFFICULTY_CONFIG[gameState.activeDifficulty] || DIFFICULTY_CONFIG.calm;
       const nextCfg = DIFFICULTY_CONFIG[gameState.nextDifficulty] || DIFFICULTY_CONFIG.calm;
 
@@ -2569,6 +2947,41 @@
         `;
       }).join('');
 
+      // 実績リスト（段階式・v3）
+      document.getElementById('achievementV3List').innerHTML = ACHIEVEMENT_DEFS_V3.map(def => {
+        const tier = Math.min(3, Math.max(0, Number((gameState.achTiers || {})[def.id]) || 0));
+        const v = def.value(gameState);
+        const tierMarks = ['壱', '弐', '参'].map((m, i) => (i < tier ? '●' : '○') + m).join(' ');
+        let prog;
+        if (tier >= 3) {
+          prog = '全段達成';
+        } else if (def.invert) {
+          prog = v > 0
+            ? `最速 ${formatDuration(v)}（次の段: ${formatDuration(def.thresholds[tier])}以内）`
+            : `記録なし（次の段: ${formatDuration(def.thresholds[tier])}以内）`;
+        } else {
+          prog = `現在 ${formatAchValue(def, v)} / 次の段 ${formatAchValue(def, def.thresholds[tier])}`;
+        }
+        const rewardNow = tier > 0 ? def.rewards[tier - 1].text : '―';
+        const rewardNext = tier < 3 ? def.rewards[tier].text : '';
+        return `
+          <div class="card-row ${tier > 0 ? 'unlocked-chara' : ''}">
+            <div class="item-icon">${def.icon}</div>
+            <div class="item-info">
+              <div class="item-header">
+                <span class="item-name">${def.name}</span>
+                <span class="item-count">${tierMarks}</span>
+              </div>
+              <div class="item-desc">${prog}<br>報酬: ${rewardNow}${rewardNext ? ` → 次の段: ${rewardNext}` : ''}</div>
+            </div>
+            <span class="${tier > 0 ? 'ach-done' : 'ach-prog'}">${tier > 0 ? `✓ ${['', '壱', '弐', '参'][tier]}達成` : '未達成'}</span>
+          </div>
+        `;
+      }).join('');
+
+      // 統計画面
+      renderStats();
+
       document.getElementById('nextModeText').textContent =
         `${nextCfg.label}（現在の挑戦難易度: ${modeCfg.label}）`;
 
@@ -2682,7 +3095,8 @@
       gameState.feverGauge = Math.min(100, (gameState.feverGauge || 0) + amount);
       if (gameState.feverGauge >= 100) {
         gameState.feverGauge = 0;
-        gameState.feverRemainingSec = BALANCE_TABLE.feverDurationSec;
+        gameState.feverRemainingSec = getFeverDurationSec();
+        gameState.totalFeverCount = (gameState.totalFeverCount || 0) + 1;
         SoundEngine.playFever();
       }
     }
@@ -2802,6 +3216,17 @@
 
       gameState.incidentPt += rewardPt;
       gameState.incidentCount += 1;
+      // v3統計：通算・巡りの解決回数と、この周回の解決タイム（難易度別・最速を保持）
+      gameState.totalIncidents = (gameState.totalIncidents || 0) + 1;
+      gameState.incidentsThisEra = (gameState.incidentsThisEra || 0) + 1;
+      const runSec = Math.floor((Date.now() - (gameState.runStartedAt || Date.now())) / 1000);
+      if (runSec > 0) {
+        if (gameState.activeDifficulty === 'incident') {
+          if (!gameState.fastestIncidentSec || runSec < gameState.fastestIncidentSec) gameState.fastestIncidentSec = runSec;
+        } else if (!gameState.fastestCalmSec || runSec < gameState.fastestCalmSec) {
+          gameState.fastestCalmSec = runSec;
+        }
+      }
       gameState.activeDifficulty = gameState.nextDifficulty;
 
       // 賽銭・施設・通常強化・フィーバー状態をリセット
@@ -2810,6 +3235,7 @@
       gameState.feverRemainingSec = 0;
       Object.keys(gameState.facilities).forEach(k => { gameState.facilities[k] = 0; });
       Object.keys(gameState.upgrades).forEach(k => { gameState.upgrades[k] = 0; });
+      gameState.runStartedAt = Date.now();
 
       document.getElementById('incidentModal').classList.remove('open');
       SoundEngine.playIncident();
@@ -2827,6 +3253,10 @@
       const gain = getClickPower();
       gameState.saisen += gain;
       gameState.totalEarnedSaisen += gain;
+      // v3統計：巡り累計・タップ数・1クリック最高額
+      gameState.earnedThisEra = (gameState.earnedThisEra || 0) + gain;
+      gameState.totalTaps = (gameState.totalTaps || 0) + 1;
+      if (gain > (gameState.bestClickGain || 0)) gameState.bestClickGain = gain;
 
       let tapFever = BALANCE_TABLE.feverChargePerTap;
       UPGRADE_DEFS.forEach(u => {
@@ -2952,10 +3382,10 @@
     });
 
     // タブ状態はゲーム進行データ（セーブ）とは分離し、専用キーで保存する（UI状態のみ）
-    // 保存形式：{ tab: 'shop'|'chara'|'spell'|'system', open: true|false }
+    // 保存形式：{ tab: 'shop'|'chara'|'spell'|'stats'|'system', open: true|false }
     // （旧形式 { tab } のみの場合、open は true として扱う）
     const UI_STATE_KEY = 'toho_saisen_ui_v1';
-    const VALID_TABS = ['shop', 'chara', 'spell', 'system'];
+    const VALID_TABS = ['shop', 'chara', 'spell', 'stats', 'system'];
     let currentTab = 'shop';
     let panelOpen = true;
     function saveUIState() {
@@ -3025,7 +3455,7 @@
       const secs = pendingWelcomeInfo.elapsedSec % 60;
       const timeLabel = mins > 0 ? `${mins}分${secs}秒` : `${secs}秒`;
       document.getElementById('welcomeBody').innerHTML = `
-        <p>離れていた時間（最大12時間計算）: <strong>${timeLabel}</strong></p>
+        <p>離れていた時間（最大${pendingWelcomeInfo.capHours || 12}時間計算）: <strong>${timeLabel}</strong></p>
         <p style="margin-top:6px;">適用還元率: <strong>${pendingWelcomeInfo.ratePercent}%</strong></p>
         <p style="margin-top:8px; color:var(--border-gold); font-size:0.95rem;">
           <strong>獲得賽銭: +${fmt(pendingWelcomeInfo.earned)} 円</strong>
@@ -3046,6 +3476,7 @@
     }
 
     // 100msループ（自動生産＋奉納フィーバー残り時間カウント）
+    let statsSampleAcc = 0;
     setInterval(() => {
       if (gameState.feverRemainingSec > 0) {
         gameState.feverRemainingSec = Math.max(0, gameState.feverRemainingSec - 0.1);
@@ -3056,6 +3487,19 @@
         const add = sps / 10;
         gameState.saisen += add;
         gameState.totalEarnedSaisen += add;
+        gameState.earnedThisEra = (gameState.earnedThisEra || 0) + add;
+      }
+
+      // v3統計：statsSampleSec ごとにプレイ時間とピーク値をサンプリング
+      statsSampleAcc += 0.1;
+      if (statsSampleAcc >= BALANCE_TABLE.statsSampleSec) {
+        if (!document.hidden) gameState.totalPlaySec = (gameState.totalPlaySec || 0) + statsSampleAcc;
+        if (sps > (gameState.bestSps || 0)) gameState.bestSps = sps;
+        const vc = getVisitorCount();
+        if (vc > (gameState.peakVisitors || 0)) gameState.peakVisitors = vc;
+        const fTotal = FACILITY_DEFS.reduce((sum, f) => sum + (gameState.facilities[f.id] || 0), 0);
+        if (fTotal > (gameState.maxFacilitiesThisEra || 0)) gameState.maxFacilitiesThisEra = fTotal;
+        statsSampleAcc = 0;
       }
 
       renderAllUI();
