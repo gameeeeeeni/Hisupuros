@@ -1059,8 +1059,8 @@
 
     /* 下部タブバー（シートより手前に置き、開閉アニメーション中も押せる。
        高さは --tabbar-h で固定し、シートの下端オフセットと揃える） */
-    .tabs.tabbar { flex: 0 0 auto; height: var(--tabbar-h); position: relative; z-index: 40; }
-    .tabbar .tab-btn { padding: 8px 4px; font-size: 0.76rem; }
+    .tabs.tabbar { flex: 0 0 auto; height: var(--tabbar-h); position: relative; z-index: 40; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .tabbar .tab-btn { padding: 8px 2px; font-size: 0.7rem; white-space: nowrap; overflow: hidden; }
     .save-toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
 
     /* 設定タブの行レイアウト */
@@ -1483,9 +1483,9 @@
 
     <!-- 下部固定タブバー -->
     <nav class="tabs tabbar" aria-label="メニュー切り替え">
-      <button class="tab-btn active" data-tab="shop">🏮 強化・施設</button>
-      <button class="tab-btn" data-tab="chara">👘 仲間・推し</button>
-      <button class="tab-btn" data-tab="spell">✨ 札束・記録</button>
+      <button class="tab-btn active" data-tab="shop">🏮 強化</button>
+      <button class="tab-btn" data-tab="chara">👘 仲間</button>
+      <button class="tab-btn" data-tab="spell">✨ 札束</button>
       <button class="tab-btn" data-tab="stats">📊 統計</button>
       <button class="tab-btn" data-tab="system">⚙️ 設定</button>
     </nav>
