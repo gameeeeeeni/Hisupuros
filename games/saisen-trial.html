@@ -1517,8 +1517,8 @@
       <div class="setting-box">
         <div style="color:var(--text-muted);">咲夜の仕組みで反復操作だけをお手伝いします。購入や周回の判断そのものは自動化しません。</div>
         <div class="setting-ctl-row">
-          <span class="setting-ctl-label">自動フィーバー</span>
-          <button id="autoFeverToggleBtn" class="mini-btn">🔒 未解放</button>
+          <span class="setting-ctl-label">自動タップ</span>
+          <button id="autoTapToggleBtn" class="mini-btn">🔒 未解放</button>
         </div>
         <div class="setting-ctl-row">
           <span class="setting-ctl-label">自動購入（施設）</span>
@@ -1569,7 +1569,7 @@
       <div class="setting-box version-box">
         <div><strong>博麗お賽銭クリッカー v3.2</strong>（戦略拡張v3 第3弾 / 2026-12-03）</div>
         <div style="margin-top:4px;">
-          ・v3.2：加護ツリー「祭事の枝」（フィーバー特化）を追加。オートメーション（自動フィーバー／自動購入）も解放できるようになった。フィーバーはゲージ満タンでボタン発動が基本になり、自動発動は加護で解放<br>
+          ・v3.2：加護ツリー「祭事の枝」（フィーバー特化）を追加。オートメーション（自動タップ／自動購入）も解放できるようになった。フィーバーは従来どおりゲージ満タンで自動発動<br>
           ・v3.1：大結界の張り直し（第3層）と加護ツリー（幹＋豊穣＋賑わい）、時の貯蓄（時渡し）を追加<br>
           ・v3.0：統計画面（経営／巡り／蓄積の3部）を追加。神社の成長が数字で見えるようにした<br>
           ・v3.0：実績を段階式に拡充（10種×3段階・報酬も多様化）。これまでの実績は「入門実績」として引き続き有効<br>
@@ -1710,6 +1710,7 @@
       // オートメーション（要素5・v3.2）：解放はツリー幹「仕組みの鍵」と達成条件で段階的に
       autoBuyPerTick: 1,             // 自動購入は1回の判定で最大この個数まで（暴走防止）
       autoBuyReserveRatio: 0.1,      // 自動購入の残高下限のデフォルト（異変目標に対する割合）
+      autoTapIntervalSec: 1,         // 自動タップ（仕組みの鍵・壱）の発動間隔（秒）
 
       // 祭事の枝（要素2・v3.2）
       feverEchoDurationSec: 30,      // 「祭りの余韻」の持続秒（フィーバー終了後）
@@ -2289,8 +2290,8 @@
       {
         id: 'tree_trunk_key1', branch: 'trunk', name: '仕組みの鍵・壱', icon: '🔑',
         maxTier: 1, costBase: 3,
-        desc: '【自動化・壱】自動フィーバーを解放（ゲージ満タンで自動発動。設定でON/OFF可）',
-        effectText: (t) => t > 0 ? '自動フィーバー解放済み' : '未取得',
+        desc: '【自動化・壱】自動タップを解放（1秒ごとに自動で奉納1回分。設定でON/OFF可）',
+        effectText: (t) => t > 0 ? '自動タップ解放済み' : '未取得',
         apply: (b, t) => { /* 質的変化ノード：解放判定は getBlessingTier で直接見る */ }
       },
       {
@@ -2527,7 +2528,7 @@
         // ===== v3.2：祭事の余韻・オートメーション設定 =====
         feverEchoRemainingSec: 0, // 「祭りの余韻」の残り時間（実時間・秒）
         autoSettings: {           // オートメーションの個別ON/OFFと購入条件（解放はツリー・実績側で判定）
-          fever: true,            // 自動フィーバー（仕組みの鍵・壱で解放）
+          tap: true,              // 自動タップ（仕組みの鍵・壱で解放）
           buyFacility: true,      // 自動購入・施設（仕組みの鍵・弐で解放）
           buyUpgrade: true,       // 自動購入・通常強化（張り直し2回＋実績「施設経営者・弐」で解放）
           buyIntervalSec: 0,      // 購入間隔：0=即時／10=10秒ごと（自動購入・強化の解放後に有効）
@@ -2620,6 +2621,15 @@
           feverEchoRemainingSec: Number(parsed.feverEchoRemainingSec) || 0,
           autoSettings: Object.assign({}, init.autoSettings, (parsed.autoSettings && typeof parsed.autoSettings === 'object') ? parsed.autoSettings : {})
         };
+
+        // v3.2改訂：旧「自動フィーバー」設定（autoSettings.fever）は廃止し、
+        // 鍵・壱の特典は「自動タップ」（autoSettings.tap）へ移行する。
+        // fever キーは除去し、tap が無ければデフォルト（true）で補完する。
+        // 鍵・壱の取得段（blessings）はそのまま保持され、自動タップが使える。
+        if (gameState.autoSettings) {
+          delete gameState.autoSettings.fever;
+          if (typeof gameState.autoSettings.tap !== 'boolean') gameState.autoSettings.tap = true;
+        }
 
         CHARA_DEFS.forEach(def => {
           const prev = (parsed.charas && parsed.charas[def.id]) || {};
@@ -3067,10 +3077,12 @@
 
     // =========================================================
     // v3.2：オートメーション（要素5）
-    // 解放は段階式：壱＝自動フィーバー（仕組みの鍵・壱）、弐＝自動購入・施設
+    // 解放は段階式：壱＝自動タップ（仕組みの鍵・壱）、弐＝自動購入・施設
     // （仕組みの鍵・弐）、参＝自動購入・通常強化＋購入間隔の調整
     // （張り直し2回＋実績「施設経営者・弐」）。自動異変解決・自動張り直しは
     // 「周回判断はプレイヤーに残す」設計方針のため導入しない。
+    // ※フィーバーの自動発動は基本仕様（ゲージ満タンで自動発動）であり、
+    //   オートメーションの解放要素ではない（v3.2改訂で確定）。
     // =========================================================
     // オートメーション設定（なければ初期値で補完して返す）
     function getAutoSettings() {
@@ -3080,9 +3092,17 @@
       return gameState.autoSettings;
     }
 
-    // 自動フィーバーが有効か（解放＋設定ON）
-    function isAutoFeverEnabled() {
-      return getBlessingTier('tree_trunk_key1') > 0 && getAutoSettings().fever !== false;
+    // 自動タップが有効か（解放＋設定ON）
+    function isAutoTapEnabled() {
+      return getBlessingTier('tree_trunk_key1') > 0 && getAutoSettings().tap !== false;
+    }
+
+    // 自動タップの1回分：手動タップと同じ会計処理（獲得・統計・ゲージ蓄積）を
+    // 演出なしで実行する。モーダル表示中は手動タップと同じく奉納しない。
+    function runAutoTap() {
+      if (!isAutoTapEnabled()) return;
+      if (document.querySelector('.modal-backdrop.open')) return;
+      applyTapGain();
     }
 
     // 自動購入・施設が有効か（解放＋設定ON）
@@ -3157,14 +3177,14 @@
     // 設定タブのオートメーション欄を現在の解放状態・設定値で描き直す
     function renderAutoSettings() {
       const s = getAutoSettings();
-      const feverBtn = document.getElementById('autoFeverToggleBtn');
-      if (feverBtn) {
+      const tapBtn = document.getElementById('autoTapToggleBtn');
+      if (tapBtn) {
         if (getBlessingTier('tree_trunk_key1') <= 0) {
-          feverBtn.textContent = '🔒 未解放（加護「仕組みの鍵・壱」）';
-          feverBtn.disabled = true;
+          tapBtn.textContent = '🔒 未解放（加護「仕組みの鍵・壱」）';
+          tapBtn.disabled = true;
         } else {
-          feverBtn.textContent = s.fever !== false ? '🤖 自動フィーバー: ON' : '🤖 自動フィーバー: OFF';
-          feverBtn.disabled = false;
+          tapBtn.textContent = s.tap !== false ? '🤖 自動タップ: ON' : '🤖 自動タップ: OFF';
+          tapBtn.disabled = false;
         }
       }
       const facBtn = document.getElementById('autoBuyFacilityToggleBtn');
@@ -3649,13 +3669,11 @@
         else feverText.textContent = `${g}%`;
         if (fireBtn) {
           fireBtn.style.display = g >= 100 ? '' : 'none';
-          fireBtn.textContent = isAutoFeverEnabled() ? '🔥 フィーバー発動（自動ON）' : '🔥 フィーバー発動！';
+          fireBtn.textContent = '🔥 フィーバー発動！';
         }
         if (feverHint) {
           if (g >= 100) {
-            feverHint.textContent = isAutoFeverEnabled()
-              ? 'ゲージ満タン：自動で発動します'
-              : 'ゲージ満タン：ボタンで発動できます';
+            feverHint.textContent = 'ゲージ満タン：自動で発動します';
           } else if (echoRem > 0) {
             feverHint.textContent = `🌅 祭りの余韻：全生産アップ中（残り ${Math.ceil(echoRem)} 秒）`;
           } else {
@@ -4043,7 +4061,8 @@
       return true;
     }
 
-    // 手動発動（HUDの発動ボタン）。自動フィーバー未解放時の基本の発動方法
+    // 手動発動（HUDの発動ボタン）。発動は基本的に自動（満タンで自動発動）だが、
+    // 満タンの瞬間にボタンでも発動できる補助として残す
     window.fireFeverManually = function() {
       if (!startFever()) return;
       saveGame();
@@ -4060,8 +4079,8 @@
         return;
       }
       gameState.feverGauge = Math.min(100, (gameState.feverGauge || 0) + amount);
-      // 発動はループ側の自動フィーバー判定か、手動ボタン（fireFeverManually）に一元化。
-      // v3.1までの「満タンで即発動」は、自動フィーバー解放後の挙動としてループ側に移した
+      // 発動はループ側の自動発動判定（満タンで startFever）と、手動ボタン
+      // （fireFeverManually）に一元化する
     }
 
     // ===========================
@@ -4210,10 +4229,9 @@
     // ===========================
     // イベント登録・ループ・初期化
     // ===========================
-    // 奉納タップ本体（お賽銭箱タップ／ステージタップ共通。1クリックで必ず1回だけ呼ぶ）
-    function handleSaisenTap(e) {
-      // モーダル表示中は奉納しない（モーダルはステージ外のオーバーレイだが、入口を問わず明示ガード）
-      if (document.querySelector('.modal-backdrop.open')) return;
+    // タップ1回分の会計処理（獲得・統計・フィーバーゲージ蓄積）。
+    // 手動タップと自動タップ（仕組みの鍵・壱）で共用し、数え方を統一する。
+    function applyTapGain() {
       const gain = getClickPower();
       gameState.saisen += gain;
       gameState.totalEarnedSaisen += gain;
@@ -4233,6 +4251,14 @@
       // v3.2 加護「連なりの太鼓」：上限適用後の蓄積量へ割合で乗せる（強化の上限とは別枠）
       tapFever = tapFever * (1 + getTreeBonuses().feverChargeBonus);
       addFeverCharge(tapFever);
+      return gain;
+    }
+
+    // 奉納タップ本体（お賽銭箱タップ／ステージタップ共通。1クリックで必ず1回だけ呼ぶ）
+    function handleSaisenTap(e) {
+      // モーダル表示中は奉納しない（モーダルはステージ外のオーバーレイだが、入口を問わず明示ガード）
+      if (document.querySelector('.modal-backdrop.open')) return;
+      const gain = applyTapGain();
 
       SoundEngine.playCoin();
 
@@ -4290,9 +4316,9 @@
     updateBuyQtyButtons();
 
     // v3.2：オートメーション設定（個別ON/OFF・購入間隔・残高下限）
-    document.getElementById('autoFeverToggleBtn').addEventListener('click', () => {
+    document.getElementById('autoTapToggleBtn').addEventListener('click', () => {
       const s = getAutoSettings();
-      s.fever = s.fever === false ? true : false;
+      s.tap = s.tap === false ? true : false;
       SoundEngine.playCoin();
       saveGame();
       renderAllUI();
@@ -4498,6 +4524,7 @@
     // 100msループ（自動生産＋奉納フィーバー残り時間カウント）
     let statsSampleAcc = 0;
     let autoBuyAcc = 0;
+    let autoTapAcc = 0;
     setInterval(() => {
       // フィーバーの残り時間を消費し、終了の瞬間に「大奉納祭の延命→祭りの余韻」を判定する
       if (gameState.feverRemainingSec > 0) {
@@ -4516,9 +4543,18 @@
         gameState.feverEchoRemainingSec = Math.max(0, gameState.feverEchoRemainingSec - 0.1);
       }
 
-      // v3.2 自動フィーバー（仕組みの鍵・壱＋設定ON）：ゲージ満タンで自動発動
-      if (gameState.feverRemainingSec <= 0 && (gameState.feverGauge || 0) >= 100 && isAutoFeverEnabled()) {
+      // フィーバー自動発動（基本仕様・解放や設定に依存しない）：
+      // ゲージ満タンで自動発動する。大奉納祭の延命ループとも自然に噛み合う
+      if (gameState.feverRemainingSec <= 0 && (gameState.feverGauge || 0) >= 100) {
         startFever();
+      }
+
+      // v3.2改訂 オートメーション「自動タップ」（仕組みの鍵・壱＋設定ON）：
+      // autoTapIntervalSec ごとに手動タップ1回分の獲得とゲージ蓄積を行う
+      autoTapAcc += 0.1;
+      if (autoTapAcc + 1e-9 >= BALANCE_TABLE.autoTapIntervalSec) {
+        autoTapAcc = 0;
+        runAutoTap();
       }
 
       // v3.1 時渡し：残り加速時間を消費する（累計消費は貯蓄時間ベースで数える）
