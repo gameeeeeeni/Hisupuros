@@ -1537,13 +1537,21 @@
   </div>
 
   <div id="saveToast" class="save-toast">💾 自動セーブ完了</div><script>
+    /* 試遊版: 初回だけ本番セーブを読み取りコピーして開始する（本番データは変更しない） */
+    try {
+      if (!localStorage.getItem('toho_saisen_idle_trial_v3_2')) {
+        var realSave = localStorage.getItem('toho_saisen_idle_full_v1');
+        if (realSave) localStorage.setItem('toho_saisen_idle_trial_v3_2', realSave);
+      }
+    } catch (e) {}
+
     // =========================================================
     // 第2部：バランス定数テーブル・効果音・スプライト・データ・セーブ
     // =========================================================
 
     // 後調整しやすいバランス定数テーブル（v2第1弾）
     const BALANCE_TABLE = {
-      saveKey: 'toho_saisen_idle_trial_v3',
+      saveKey: 'toho_saisen_idle_trial_v3_2',
       maxOfflineSec: 12 * 3600,
       baseOfflineRate: 0.20,
       maxOfflineRate: 0.85,
@@ -2178,7 +2186,7 @@
       }
     }
 
-    // 既存キー toho_saisen_idle_trial_v3 を引き継ぎ、v3新フィールドはデフォルト初期化する。
+    // 既存キー toho_saisen_idle_trial_v3_2 を引き継ぎ、v3新フィールドはデフォルト初期化する。
     // 既存プレイヤーの資産（キャラ・推しLv・スペカ・記録・実績）は一切減らさない。
     // totalIncidents は移行時に incidentCount の現値をコピーして開始する。
     function loadGameAndCalcOffline() {
