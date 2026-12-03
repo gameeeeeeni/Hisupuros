@@ -1040,6 +1040,46 @@
            the HUD press buttons or change settings. State is kept per
            utterance id, so several questions can be in flight at once. */
         var pendingQuestions = {};
+        /* conversation mode: for 60s after a bridge reply is spoken, the
+           next utterance is taken as a follow-up WITHOUT the wake word,
+           so a back-and-forth can flow instead of restarting each turn */
+        var convoMode = false;
+        var convoPending = false; /* a bridge reply is being spoken now; enter convo mode when it ends */
+        var convoTimer = null;
+        var CONVO_MS = 60000;
+        function enterConvo() {
+          if (!wakeEnabled) return;
+          convoMode = true;
+          if (convoTimer) clearTimeout(convoTimer);
+          convoTimer = setTimeout(exitConvo, CONVO_MS);
+          coreState.textContent = "CONVERSATION";
+          setRecogStatus("listening", "会話モード：続けて話せます（呼び名は不要です）");
+          log("会話モード: 続けて話せます（60秒）", "ok");
+        }
+        function exitConvo() {
+          if (!convoMode) return;
+          convoMode = false;
+          if (convoTimer) { clearTimeout(convoTimer); convoTimer = null; }
+          log("会話モード終了: 呼び名待機に戻ります");
+          if (!speaking) coreState.textContent = wakeEnabled ? "WAKE LISTENING" : "STANDBY";
+          setRecogStatus("listening", listeningStatusText());
+        }
+        function refreshConvoTimer() {
+          if (convoTimer) clearTimeout(convoTimer);
+          convoTimer = setTimeout(exitConvo, CONVO_MS);
+        }
+        function handleConvoText(raw) {
+          var ct = String(raw || "").trim();
+          if (!ct) return;
+          var hit = findWake([ct]); /* he may still say the wake word out of habit */
+          if (hit && hit.rest) ct = hit.rest.trim();
+          if (!ct) return;
+          if (/(終わり|おしまい|もういい|バイバイ|静かにして)/.test(ct)) { exitConvo(); return; }
+          if (ct.length <= 8 && /ありがとう/.test(ct)) { exitConvo(); say("どういたしまして。", null); return; }
+          refreshConvoTimer();
+          log("音声入力（続き）: 「" + ct + "」");
+          handleCommandText(ct);
+        }
         function thinkingCount() { return Object.keys(pendingQuestions).length; }
         function updateThinkingVisual() {
           var on = thinkingCount() > 0;
@@ -1093,6 +1133,7 @@
                   finishQuestion(q);
                   if (typeof flashMiniHUD === "function") flashMiniHUD();
                   log("めぐ: " + txt, "ok");
+                  convoPending = true; /* when this reply ends, keep listening for a follow-up */
                   say(txt, null); /* 読み上げと表示のみ。返信で何かを実行することはしない */
                   return;
                 }
@@ -1562,6 +1603,12 @@
            utterance is taken as a command */
         speechEndHook = function () {
           greetingPending = false;
+          if (convoPending) {
+            convoPending = false;
+            enterConvo();
+          } else if (convoMode) {
+            refreshConvoTimer(); /* a reply inside conversation mode renews the window */
+          }
           if (wakeEnabled) scheduleRestart();
           else if (expectingCommand) startRecog();
           updateThinkingVisual(); /* restore the THINKING core state if a bridge reply is still pending */
@@ -1603,6 +1650,7 @@
             updateDiag();
             if (typeof syncAlwaysStatus === "function") syncAlwaysStatus();
             if (expectingCommand && !greetingPending) setState("listening", "LISTENING");
+            else if (convoMode) setState("listening", "CONVERSATION");
             else if (wakeEnabled) setState("", "WAKE LISTENING");
             else setState("listening", "LISTENING");
             updateThinkingVisual(); /* a pending bridge reply keeps the THINKING label */
@@ -1641,6 +1689,16 @@
                 handleCommandText(finalText);
               } else if (interimText) {
                 pendingText = interimText; /* fallback if the session ends with no final (Android) */
+              }
+              return;
+            }
+            if (convoMode && wakeEnabled) {
+              if (speaking) return;
+              if (finalText) {
+                pendingText = "";
+                handleConvoText(finalText);
+              } else if (interimText) {
+                pendingText = interimText; /* fallback if the session ends with no final */
               }
               return;
             }
@@ -1700,11 +1758,13 @@
             updateDiag();
             if (typeof syncAlwaysStatus === "function") syncAlwaysStatus();
             /* session ended with only an interim transcript: still use it */
-            if (!greetingPending && pendingText && (expectingCommand || oneShot)) {
+            if (!greetingPending && pendingText && (expectingCommand || oneShot || (convoMode && wakeEnabled))) {
               var t = pendingText;
               pendingText = "";
+              var wasConvo = convoMode && wakeEnabled && !expectingCommand && !oneShot;
               expectingCommand = false;
               oneShot = false;
+              if (wasConvo) { handleConvoText(t); return; }
               log("音声入力: 「" + t + "」");
               handleCommandText(t);
               return;
@@ -1783,6 +1843,7 @@
           wakeBtn.addEventListener("click", function () {
             if (wakeEnabled) {
               wakeEnabled = false; expectingCommand = false; oneShot = false; greetingPending = false; pendingText = "";
+              convoPending = false; exitConvo();
               stopRecog();
               updateWakeUI();
               setState("", "STANDBY");
