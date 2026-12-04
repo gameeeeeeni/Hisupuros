@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>僕の事務所、育てます（試作版）</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #8fd4ff; color: #22332a; font-size: 15px; line-height: 1.5;
+    overflow: hidden;
+  }
+  /* ===== フルスクリーン・シーン ===== */
+  canvas#cv {
+    position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block;
+    image-rendering: pixelated; image-rendering: crisp-edges; background: #bfe8ff;
+  }
+  /* ===== HUD（上部オーバーレイ） ===== */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 0;
+    pointer-events: none;
+  }
+  .hud-inner { max-width: 720px; margin: 0 auto; }
+  .hud-title {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; font-weight: 800; color: #fff;
+    text-shadow: 0 1px 3px rgba(20, 60, 40, .5); margin: 0 2px 4px;
+  }
+  .hud-title .ver2 { font-size: 10px; font-weight: 700; opacity: .9; }
+  .resbar {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(255, 255, 255, .86); border-radius: 12px; padding: 6px;
+    box-shadow: 0 2px 8px rgba(20, 60, 40, .18);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    pointer-events: auto;
+  }
+  .res { background: rgba(242, 248, 243, .92); border-radius: 8px; padding: 4px 6px; text-align: center; }
+  .res .k { font-size: 11px; color: #5c7264; }
+  .res .v { font-size: 16px; font-weight: 800; }
+  .res .per { font-size: 10px; color: #2e9e6b; min-height: 13px; }
+  .boostchip {
+    grid-column: 1 / -1; display: none; text-align: center; font-size: 12px; font-weight: 700;
+    color: #a3540a; background: #fff2df; border: 1px solid #f2c078; border-radius: 8px; padding: 3px 6px;
+  }
+  .boostchip.on { display: block; }
+  .hud-status {
+    margin-top: 6px; background: rgba(255, 255, 255, .86); border-radius: 12px;
+    padding: 6px 10px 7px; box-shadow: 0 2px 8px rgba(20, 60, 40, .18);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    pointer-events: auto;
+  }
+  .statusline { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .statusline .ph { font-weight: 800; color: #20714a; }
+  .bar { height: 12px; background: #e3eee6; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #37b878, #2e9e6b); transition: width .2s linear; }
+  .subline { font-size: 12px; color: #5c7264; margin-top: 4px; min-height: 16px; }
+  /* ===== フェーズラベルチップ（大きく常時表示） ===== */
+  .phasechip {
+    margin-top: 6px; text-align: center; font-size: 19px; font-weight: 900;
+    color: #fff; border-radius: 999px; padding: 7px 10px; letter-spacing: .02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    box-shadow: 0 2px 8px rgba(20, 60, 40, .25);
+    pointer-events: none;
+  }
+  .chip-clear { background: linear-gradient(90deg, #7a9e43, #5d8433); }
+  .chip-build { background: linear-gradient(90deg, #e8873a, #d96f1e); }
+  .chip-run   { background: linear-gradient(90deg, #2e9e6b, #1f7a4d); border: 2px solid #f2c53d; }
+  .chip-job   { background: linear-gradient(90deg, #7a5fc0, #5d43a8); }
+  /* 天候チップ（フェーズチップの下に小さく表示） */
+  .weatherchip {
+    margin-top: 6px; text-align: center; font-size: 13px; font-weight: 700;
+    color: #33503f; background: rgba(255, 255, 255, .86); border-radius: 999px;
+    padding: 4px 10px; box-shadow: 0 2px 8px rgba(20, 60, 40, .18);
+    display: none; pointer-events: none;
+  }
+  .weatherchip.on { display: block; }
+  /* プレイ人数（タイトル付近に小さく表示） */
+  .playcount {
+    display: none; text-align: right; font-size: 11px; font-weight: 700;
+    color: #fff; text-shadow: 0 1px 3px rgba(20, 60, 40, .5); margin: 0 2px 2px;
+  }
+  /* バイト中の帰還ボタン */
+  #jobQuit {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+    display: none; border: none; border-radius: 999px; padding: 12px 22px;
+    background: #d9534a; color: #fff; font-weight: 800; font-size: 15px;
+    box-shadow: 0 4px 14px rgba(120, 30, 20, .4); cursor: pointer; font-family: inherit;
+  }
+  #jobQuit.on { display: block; }
+  /* ===== タブバー（最下部・半透明） ===== */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: rgba(16, 30, 22, .62);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    padding: 5px 8px calc(env(safe-area-inset-bottom, 0px) + 5px);
+  }
+  .tabbar-inner { max-width: 720px; margin: 0 auto; display: flex; gap: 4px; }
+  .tabbar button {
+    flex: 1; border: none; background: transparent; color: #d9ecdf; cursor: pointer;
+    font-family: inherit; font-weight: 700; font-size: 11px;
+    padding: 5px 0 3px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+  }
+  .tabbar button .ic { font-size: 20px; line-height: 1.1; }
+  .tabbar button.on { background: rgba(46, 158, 107, .92); color: #fff; }
+  /* ===== ボトムシート ===== */
+  #panelSheet {
+    position: fixed; left: 0; right: 0; z-index: 25;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(112%); transition: transform .28s ease;
+    pointer-events: none; padding: 0 8px;
+  }
+  #panelSheet.open { transform: translateY(0); pointer-events: auto; }
+  .psheet-inner {
+    max-width: 720px; margin: 0 auto;
+    background: rgba(255, 255, 255, .97); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 20px rgba(20, 60, 40, .30);
+    max-height: 56dvh; display: flex; flex-direction: column;
+  }
+  .psheet-head { display: flex; align-items: center; justify-content: flex-end; position: relative; padding: 10px 10px 2px; }
+  .psheet-head .grip {
+    position: absolute; left: 50%; top: 9px; transform: translateX(-50%);
+    width: 44px; height: 5px; border-radius: 3px; background: #cfe3d6;
+  }
+  #sheetClose {
+    border: none; background: #eef4ef; color: #33503f; border-radius: 999px;
+    padding: 6px 12px; font-weight: 700; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .psheet-body { overflow-y: auto; padding: 2px 14px 14px; -webkit-overflow-scrolling: touch; }
+  .panel.hidden { display: none; }
+  .panel h2 { font-size: 15px; margin: 4px 0 8px; }
+  .note { font-size: 12px; color: #5c7264; }
+  /* リスト行 */
+  .item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #eef4ef; }
+  .item:first-of-type { border-top: none; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .nm { font-weight: 700; font-size: 14px; }
+  .item .nm .lv { color: #2e9e6b; font-size: 12px; margin-left: 4px; }
+  .item .ds { font-size: 12px; color: #5c7264; }
+  .item .owned { font-size: 12px; font-weight: 800; color: #2e9e6b; white-space: nowrap; }
+  button.buy, button.act {
+    border: none; border-radius: 9px; padding: 9px 12px; font-weight: 800; font-size: 13px;
+    background: #2e9e6b; color: #fff; cursor: pointer; white-space: nowrap; font-family: inherit;
+  }
+  button.buy:disabled, button.act:disabled { background: #c3d2c8; color: #71857a; cursor: default; }
+  button.act.big { width: 100%; padding: 13px; font-size: 16px; margin-top: 8px; }
+  button.danger { background: #d9534a; }
+  button.ghost { background: #eef4ef; color: #33503f; }
+  button.adbtn {
+    border: none; border-radius: 9px; padding: 9px 12px; font-weight: 800; font-size: 13px;
+    background: linear-gradient(90deg, #f6a93b, #f07f2e); color: #fff; cursor: pointer; white-space: nowrap; font-family: inherit;
+  }
+  button.adbtn:disabled { background: #d8d2c8; color: #8a8378; cursor: default; }
+  /* モーダル */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15, 35, 25, .55); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 430px;
+    max-height: 88vh; overflow-y: auto;
+  }
+  .sheet h2 { margin: 0 0 8px; font-size: 17px; }
+  .sheet .row { margin: 10px 0; }
+  .sheet label { font-size: 12px; font-weight: 700; color: #5c7264; display: block; margin-bottom: 4px; }
+  .sheet input[type="text"] {
+    width: 100%; padding: 10px; font-size: 16px; border: 2px solid #cfe3d6; border-radius: 9px;
+  }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw {
+    width: 40px; height: 40px; border-radius: 10px; border: 3px solid transparent;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4);
+    background: #f2f8f3; font-family: inherit;
+  }
+  .sw.sel { border-color: #22332a; }
+  .sw.txt { color: #33503f; text-shadow: none; border-color: #cfe3d6; width: auto; padding: 0 10px; }
+  .sw.txt.sel { border-color: #22332a; background: #dff2e4; }
+  .cm-preview { text-align: center; background: #bfe8ff; border-radius: 10px; padding: 6px; }
+  .cm-preview canvas { image-rendering: pixelated; width: 96px; height: auto; }
+  /* 広告モック */
+  .adsheet { background: #1c2733; color: #eaf2f8; text-align: center; }
+  .adbox {
+    background: #0d141b; border: 2px dashed #47617a; border-radius: 10px;
+    padding: 34px 10px; margin: 12px 0; font-size: 14px; color: #b9cbdc;
+  }
+  .adprog { height: 10px; background: #31465a; border-radius: 5px; overflow: hidden; }
+  .adprog > i { display: block; height: 100%; width: 0%; background: #f6a93b; }
+  /* トースト */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(20, 40, 30, .92); color: #fff; padding: 9px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: all .25s; z-index: 99;
+    max-width: 92vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<!-- フルスクリーン・シーン -->
+<canvas id="cv"></canvas>
+
+<!-- HUD（上部オーバーレイ） -->
+<div id="hud">
+  <div class="hud-inner">
+    <div class="hud-title"><span>🏝 僕の事務所、育てます</span><span class="ver2">試作版 v0.1 ／ 無人島スタート ／ 眺める放置ゲーム</span></div>
+    <div class="playcount" id="playCount"></div>
+    <div class="resbar">
+      <div class="res"><div class="k">🪵 木材</div><div class="v" id="rWood">0</div><div class="per" id="pWood"></div></div>
+      <div class="res"><div class="k">🪨 石材</div><div class="v" id="rStone">0</div><div class="per" id="pStone"></div></div>
+      <div class="res"><div class="k">💴 資金</div><div class="v" id="rMoney">0</div><div class="per" id="pMoney"></div></div>
+      <div class="res"><div class="k">⭐ 信用</div><div class="v" id="rCredit">0</div><div class="per" id="pCredit"></div></div>
+      <div class="boostchip" id="boostChip">🚀 収入2倍ブースト中　あと <span id="boostLeft">--:--</span></div>
+    </div>
+    <div class="hud-status">
+      <div class="statusline">
+        <span class="ph" id="phaseName">整地中</span>
+        <span id="charLine">-</span>
+      </div>
+      <div class="bar"><i id="phaseBar"></i></div>
+      <div class="subline" id="goalLine"></div>
+    </div>
+    <div class="phasechip chip-clear" id="phaseChip">🌲 整地中</div>
+    <div class="weatherchip" id="weatherChip"></div>
+  </div>
+</div>
+
+<!-- ボトムシート -->
+<div id="panelSheet">
+  <div class="psheet-inner">
+    <div class="psheet-head">
+      <span class="grip"></span>
+      <button id="sheetClose" type="button">▼ とじる</button>
+    </div>
+    <div class="psheet-body">
+      <!-- 強化 -->
+      <section class="panel" id="tab-up">
+        <h2>バイトで資金づくり</h2>
+        <p class="note">従業員を雇ったり工具を買ったりする資金は、主人公がバイトで稼ぎます。バイト中は事務所の営業収入が止まります（現実と同じで、2つ同時にはできません）。</p>
+        <button class="act big" id="jobBtn">バイトに行く</button>
+        <h2 style="margin-top:16px;">従業員・工具（バイト資金の使い道）</h2>
+        <div id="staffInfo"></div>
+        <button class="act big" id="staffBtn">従業員を雇う</button>
+        <div id="toolInfo"></div>
+        <button class="act big" id="toolBtn">工具セットを買う</button>
+        <h2 style="margin-top:16px;">車両・重機</h2>
+        <div id="truckInfo"></div>
+        <button class="act big" id="truckBtn">軽トラを買う</button>
+        <div id="shovelInfo"></div>
+        <button class="act big" id="shovelBtn">ショベルカーを買う</button>
+        <h2 style="margin-top:16px;">アップグレード（資金で購入）</h2>
+        <div id="upList"></div>
+        <p class="note">移転するとアップグレードはリセットされます（信用ツリーは残ります）。</p>
+      </section>
+
+      <!-- 移転・信用 -->
+      <section class="panel hidden" id="tab-move">
+        <h2>移転と信用ツリー</h2>
+        <div id="moveInfo"></div>
+        <button class="act big" id="moveBtn">移転する</button>
+        <h2 style="margin-top:16px;">信用ツリー（恒常強化）</h2>
+        <div id="treeList"></div>
+      </section>
+
+      <!-- 報酬（広告） -->
+      <section class="panel hidden" id="tab-ad">
+        <h2>報酬（広告を見てゲット）</h2>
+        <div id="adList"></div>
+        <p class="note">試作版では広告はモック表示（約5秒）です。本番では広告タグに差し替えます。</p>
+      </section>
+
+      <!-- 設定 -->
+      <section class="panel hidden" id="tab-set">
+        <h2>設定</h2>
+        <div id="setInfo" class="note" style="margin-bottom:10px;"></div>
+        <div class="item">
+          <div class="info"><div class="nm">感想・要望</div><div class="ds">遊んでみた感想や要望を送れます（Googleフォームが開きます）</div></div>
+          <button class="buy" id="feedbackBtn">📝 送る</button>
+        </div>
+        <div class="item">
+          <div class="info"><div class="nm">手動セーブ</div><div class="ds">自動でも保存されています</div></div>
+          <button class="buy ghost" id="saveBtn">保存する</button>
+        </div>
+        <div class="item">
+          <div class="info"><div class="nm">セーブ削除</div><div class="ds">最初からやり直します</div></div>
+          <button class="buy danger" id="delBtn">削除する</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- タブバー -->
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <button data-tab="up"><span class="ic">⬆️</span><span>強化</span></button>
+    <button data-tab="move"><span class="ic">🚚</span><span>移転・信用</span></button>
+    <button data-tab="ad"><span class="ic">📺</span><span>報酬</span></button>
+    <button data-tab="set"><span class="ic">⚙️</span><span>設定</span></button>
+  </div>
+</nav>
+
+<!-- キャラメイク -->
+<div class="overlay" id="charmake">
+  <div class="sheet">
+    <h2>キャラメイク</h2>
+    <p class="note">無人島に流れ着いた、あなたの分身を作ろう。</p>
+    <div class="cm-preview"><canvas id="cmCv" width="96" height="120"></canvas></div>
+    <div class="row">
+      <label>名前</label>
+      <input type="text" id="cmName" maxlength="10" placeholder="なまえ">
+    </div>
+    <div class="row"><label>髪型</label><div class="swatches" id="cmHair"></div></div>
+    <div class="row"><label>髪色</label><div class="swatches" id="cmHairColor"></div></div>
+    <div class="row"><label>服の色</label><div class="swatches" id="cmClothes"></div></div>
+    <div class="row"><label>肌色</label><div class="swatches" id="cmSkin"></div></div>
+    <button class="act big" id="cmStart">このキャラで始める</button>
+  </div>
+</div>
+
+<!-- オフライン報告 -->
+<div class="overlay" id="offlineModal">
+  <div class="sheet">
+    <h2>おかえりなさい！</h2>
+    <p id="offlineText">不在の間の報告です。</p>
+    <button class="act big" id="offNormal">受け取る</button>
+    <button class="act big adbtn" id="offDouble" style="background:linear-gradient(90deg,#f6a93b,#f07f2e);">📺 広告を見て2倍受け取り</button>
+  </div>
+</div>
+
+<!-- 広告モック -->
+<div class="overlay" id="adModal">
+  <div class="sheet adsheet">
+    <h2>広告再生中（試作）</h2>
+    <div class="adbox">ここに広告が表示されます<br>（試作版モック：約5秒）</div>
+    <div class="adprog"><i id="adBar"></i></div>
+    <p class="note" style="color:#9fb6c9;">終わるまでお待ちください… <span id="adSec">5</span>秒</p>
+  </div>
+</div>
+
+<!-- バイト選択 -->
+<div class="overlay" id="jobModal">
+  <div class="sheet">
+    <h2>バイトを選ぶ</h2>
+    <p class="note">バイトの間、事務所の営業収入は止まります。途中で戻ることもできます（賃金は経過10秒単位で按分）。</p>
+    <div id="jobList"></div>
+    <button class="act big ghost" id="jobCancel">やめておく</button>
+  </div>
+</div>
+
+<!-- 初回移転サンクス＆感想のお願い（初回移転後のみ・1回だけ） -->
+<div class="overlay" id="thanksModal">
+  <div class="sheet">
+    <h2>🎉 ありがとうございます！</h2>
+    <p>ここまで遊んでくれてありがとうございます！ 一言だけ感想をもらえると開発の励みになります。</p>
+    <button class="act big" id="thanksFormBtn">📝 感想・要望を送る</button>
+    <button class="act big ghost" id="thanksClose">閉じる</button>
+  </div>
+</div>
+
+<!-- バイト中の帰還ボタン -->
+<button id="jobQuit" type="button">🏠 途中で戻る（按分で受け取る）</button>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   僕の事務所、育てます（試作版 v0.1）
+   単一HTML / localStorageセーブ / ドット絵Canvas描画
+   ============================================================ */
+const SAVE_KEY = 'boku_jimusho_proto_v1';
+
+/* 感想・要望フォーム（Googleフォーム） */
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScTRyXHRlLtZffP3rzBn6mfWNHjrOgbXmvAh-2K-ZuhGtGJJw/viewform';
+/* プレイ人数カウンタの受け口（GAS等のURLを入れる。空の間は送信も表示もしない） */
+const COUNTER_URL = 'https://script.google.com/macros/s/AKfycbypGfoINA5Xijh1CAkMaOQBCP5Sv0o3tyOldyIetqHC0FlcFinCnZdEfJ7KityO0-NgkA/exec';
+
+/* ---------- マスタデータ ---------- */
+const TIERS = [
+  { name: 'プレハブ小屋',   income: 2,    goal: 500,    buildWood: 50,   buildStone: 25 },
+  { name: '木造事務所',     income: 15,   goal: 5000,   buildWood: 220,  buildStone: 120 },
+  { name: '鉄骨2階建て',   income: 120,  goal: 60000,  buildWood: 900,  buildStone: 500 },
+  { name: '自社ビル',       income: 1000, goal: 800000, buildWood: 4000, buildStone: 2200 }
+];
+const UPGRADES = [
+  { id: 'speed',  name: '作業スピード',     desc: '整地速度 +45%/Lv',       base: 20,  growth: 1.85, max: 25 },
+  { id: 'gather', name: '収集量アップ',     desc: '資材の獲得量 +50%/Lv',   base: 25,  growth: 1.85, max: 25 },
+  { id: 'build',  name: '建設スキル',       desc: '建設速度 +45%/Lv',       base: 40,  growth: 1.90, max: 25 },
+  { id: 'income', name: '営業力',           desc: '稼働収入 +55%/Lv',       base: 60,  growth: 1.95, max: 25 },
+  { id: 'tools',  name: '頑丈な道具',       desc: '整地・建設速度 +25%/Lv', base: 90,  growth: 2.00, max: 25 },
+  { id: 'sign',   name: '広告看板',         desc: '稼働収入 +35%/Lv',       base: 150, growth: 2.05, max: 25 },
+  { id: 'manual', name: '効率化マニュアル', desc: '全速度・全収入 +15%/Lv', base: 400, growth: 2.20, max: 15 }
+];
+const CREDIT_TREE = [
+  { id: 'allIncome',  name: '経営の心得',     desc: '全収入 +50%',                          cost: 1 },
+  { id: 'clear2x',    name: '重機の導入',     desc: '整地速度 2倍',                         cost: 2 },
+  { id: 'startBonus', name: '顔の広さ',       desc: '移転直後に資材ボーナス（木材+150／石材+80）', cost: 2 },
+  { id: 'sales2x',    name: '営業ネットワーク', desc: '稼働収入 2倍',                       cost: 3 },
+  { id: 'allSpeed',   name: '効率経営',       desc: '全作業速度 +50%',                      cost: 3 },
+  { id: 'creditPlus', name: '地元の信頼',     desc: '移転時の信用獲得 +1',                  cost: 4 }
+];
+const HAIR_STYLES  = ['ショート', 'ロング', 'キャップ'];
+const HAIR_COLORS  = ['#3a2a1a', '#e8c33a', '#e2543e', '#3e7be2', '#57b24a', '#e8e8f0'];
+
+/* バイト（主人公が営業を止めて外へ稼ぎに行く。バイト中は事務所の営業収入が止まる） */
+const JOBS = [
+  { id: 'tissue', name: 'ティッシュ配り',   icon: '🧻', sec: 30,  wage: 600 },
+  { id: 'flyer',  name: 'チラシ配り',       icon: '📰', sec: 60,  wage: 1400 },
+  { id: 'moving', name: '引っ越し手伝い',   icon: '📦', sec: 120, wage: 3200 }
+];
+function jobDef(id) { return JOBS.find(function (j) { return j.id === id; }); }
+function jobWage(j) { return Math.floor(j.wage * Math.pow(1.5, tierIdx())); }  /* 建物ティアで少し上昇 */
+
+/* 従業員（永続スタッフ）と工具セット：バイト資金の使い道 */
+const STAFF_NAMES = ['さくら', 'たける', 'ゆい', 'そら', 'はると', 'めい', 'りく', 'あおい', 'けんた', 'ほのか'];
+const STAFF_MAX = 2;                 /* 試作では最大2人 */
+const STAFF_INCOME_PER = 0.5;        /* 従業員1人につき営業収入 +50% */
+function staffCost() { return Math.floor(5000 * Math.pow(4, S.staff.length)); }  /* 1人目 ¥5,000／2人目 ¥20,000 */
+const TOOLSET_MULT = 1.5;            /* 工具セット：そのティアの整地・建設速度 +50% */
+function toolSetCost() { return Math.floor(1500 * Math.pow(4, tierIdx())); }
+function hasToolSet() { return !!S.tools[tierIdx()]; }
+
+/* 車両・重機（会社の資産なので永続。移転しても一緒に来る） */
+const VEHICLES = {
+  truck:  { name: '軽トラ',       cost: 6000,  needTier: 0, desc: '資材調達 +50%／建設 +30%' },
+  shovel: { name: 'ショベルカー', cost: 25000, needTier: 1, desc: '整地速度 +80%' }
+};
+const TRUCK_GATHER_MULT = 1.5;   /* 軽トラ：資材調達 +50% */
+const TRUCK_BUILD_MULT  = 1.3;   /* 軽トラ：建設 +30% */
+const SHOVEL_CLEAR_MULT = 1.8;   /* ショベルカー：整地 +80% */
+
+/* 天候（営業中にランダムで変化。収入に小幅な変動） */
+const WEATHERS = {
+  sunny:  { icon: '☀️', name: '晴れ', mult: 1.1, label: '収入+10%' },
+  cloudy: { icon: '☁️', name: '曇り', mult: 1.0, label: '収入±0%' },
+  rain:   { icon: '🌧️', name: '雨',   mult: 0.8, label: '収入-20%' }
+};
+function weatherMult() {
+  const w = WEATHERS[S.weather.kind];
+  return w ? w.mult : 1;
+}
+const CLOTHES_COLORS = ['#2e9e6b', '#e2543e', '#3e7be2', '#f2a03d', '#8a5fc0', '#4a4a55'];
+const SKIN_COLORS  = ['#ffd9b3', '#f0b98a', '#c98a5a'];
+
+/* 広告報酬の設定 */
+const AD_BOOST_MS   = 30 * 60 * 1000;  /* ブースト持続：30分 */
+const AD_BOOST_CD_MS = 10 * 60 * 1000; /* ブースト後のクールダウン：10分 */
+const AD_MAT_PER_DAY = 3;              /* 資材ボーナス：1日3回まで */
+const AD_MAT_CD_MS  = 5 * 60 * 1000;   /* 資材ボーナスの間隔：5分 */
+const OFFLINE_CAP_SEC = 8 * 3600;      /* オフライン計算の上限：8時間 */
+
+/* ---------- 状態 ---------- */
+function defaultState() {
+  return {
+    created: false,
+    char: { name: '', hair: 0, hairColor: 0, clothes: 0, skin: 0 },
+    moves: 0,
+    phase: 'clear',            /* clear | build | run */
+    phaseProgress: 0,          /* 0..100（clear/build用） */
+    buildMode: 'build',        /* build中のサブ状態：build | gather */
+    wood: 0, stone: 0, money: 0, credit: 0,
+    up: { speed: 0, gather: 0, build: 0, income: 0, tools: 0, sign: 0, manual: 0 },
+    tree: { allIncome: false, clear2x: false, startBonus: false, sales2x: false, allSpeed: false, creditPlus: false },
+    staff: [],                 /* 従業員（永続スタッフ）[{name, hair, hairColor, clothes, skin}] 最大2人。移転しても一緒に来る */
+    tools: {},                 /* 工具セット購入済みティア {tierIdx: true}（ティアごとに1回） */
+    vehicles: { truck: false, shovel: false },  /* 車両・重機（永続） */
+    weather: { kind: 'sunny', left: 60 },       /* 天候 {kind: sunny|cloudy|rain, left: 次の変化までの秒数} */
+    thanksShown: false,        /* 初回移転サンクスモーダルの表示済みフラグ */
+    job: null,                 /* バイト中 {type, total, left, wage} | null（バイト中は営業収入が止まる） */
+    boostUntil: 0,             /* 収入2倍ブーストの終了時刻 */
+    boostReadyAt: 0,           /* ブースト再使用可能時刻 */
+    adMatDay: '', adMatCount: 0, adMatReadyAt: 0,
+    totalMoney: 0, totalMoves: 0,
+    lastSeen: Date.now()
+  };
+}
+let S = defaultState();
+
+/* ---------- セーブ／ロード ---------- */
+function saveGame() {
+  S.lastSeen = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 保存失敗は無視 */ }
+}
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    const d = defaultState();
+    S = Object.assign(d, data);
+    S.char = Object.assign(d.char, data.char || {});
+    S.up = Object.assign(d.up, data.up || {});
+    S.tree = Object.assign(d.tree, data.tree || {});
+    S.staff = Array.isArray(data.staff) ? data.staff : [];
+    S.tools = (data.tools && typeof data.tools === 'object') ? data.tools : {};
+    S.vehicles = Object.assign(d.vehicles, (data.vehicles && typeof data.vehicles === 'object') ? data.vehicles : {});
+    S.weather = Object.assign(d.weather, (data.weather && typeof data.weather === 'object') ? data.weather : {});
+    if (!WEATHERS[S.weather.kind]) S.weather.kind = 'sunny';
+    if (typeof S.weather.left !== 'number' || !(S.weather.left > 0)) S.weather.left = 60;
+    S.thanksShown = !!data.thanksShown;
+    S.job = (data.job && typeof data.job.left === 'number' && jobDef(data.job.type)) ? data.job : null;
+    delete S.helper;   /* 旧仕様（派遣バイト）のフィールドは無視して互換を保つ */
+    return true;
+  } catch (e) { return false; }
+}
+function wipeSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* noop */ }
+}
+
+/* ---------- 派生値（ティア・倍率） ---------- */
+function tierIdx() { return Math.min(3, S.moves); }
+function extraMoves() { return Math.max(0, S.moves - 3); }
+function tierDef() { return TIERS[tierIdx()]; }
+function goalAmount() {
+  const t = tierDef();
+  return t.goal * (tierIdx() === 3 ? Math.pow(4, extraMoves()) : 1);
+}
+function buildCost() {
+  const t = tierDef();
+  const k = tierIdx() === 3 ? Math.pow(3, extraMoves()) : 1;
+  return { wood: t.buildWood * k, stone: t.buildStone * k };
+}
+function incomeBase() {
+  const t = tierDef();
+  return t.income * (tierIdx() === 3 ? Math.pow(3, extraMoves()) : 1);
+}
+function boostActive() { return Date.now() < S.boostUntil; }
+function multClear() {
+  let m = (1 + 0.45 * S.up.speed) * (1 + 0.25 * S.up.tools) * (1 + 0.15 * S.up.manual);
+  if (hasToolSet()) m *= TOOLSET_MULT;   /* 工具セット：整地速度 +50% */
+  if (S.vehicles.shovel) m *= SHOVEL_CLEAR_MULT;   /* ショベルカー：整地速度 +80% */
+  if (S.tree.clear2x) m *= 2;
+  if (S.tree.allSpeed) m *= 1.5;
+  return m;
+}
+function multGather() {
+  let m = (1 + 0.5 * S.up.gather) * (1 + 0.15 * S.up.manual);
+  if (S.vehicles.truck) m *= TRUCK_GATHER_MULT;   /* 軽トラ：資材調達 +50% */
+  return m;
+}
+function multBuild() {
+  let m = (1 + 0.45 * S.up.build) * (1 + 0.25 * S.up.tools) * (1 + 0.15 * S.up.manual);
+  if (hasToolSet()) m *= TOOLSET_MULT;   /* 工具セット：建設速度 +50% */
+  if (S.vehicles.truck) m *= TRUCK_BUILD_MULT;   /* 軽トラ：建設速度 +30% */
+  if (S.tree.allSpeed) m *= 1.5;
+  return m;
+}
+function multIncome() {
+  let m = (1 + 0.55 * S.up.income) * (1 + 0.35 * S.up.sign) * (1 + 0.15 * S.up.manual);
+  m *= Math.pow(1.5, S.moves);
+  if (S.tree.allIncome) m *= 1.5;
+  if (S.tree.sales2x) m *= 2;
+  m *= 1 + STAFF_INCOME_PER * S.staff.length;   /* 従業員1人につき営業収入 +50% */
+  if (boostActive()) m *= 2;
+  return m;
+}
+function rateClear()  { return 2.2 * multClear(); }          /* %/秒 */
+function rateWood()   { return 2.6 * multGather(); }         /* 個/秒 */
+function rateStone()  { return 1.3 * multGather(); }         /* 個/秒 */
+function rateBuild()  { return 2.8 * multBuild(); }          /* %/秒 */
+function rateIncome() { return (S.phase === 'run' && !S.job) ? incomeBase() * multIncome() * weatherMult() : 0; }  /* バイト中は営業収入ゼロ／天候で小幅変動 */
+function creditGainOnMove() {
+  return 3 + tierIdx() * 2 + (S.tree.creditPlus ? 1 : 0);
+}
+function upgradeCost(u) { return Math.floor(u.base * Math.pow(u.growth, S.up[u.id])); }
+
+/* ---------- 数値整形 ---------- */
+function fmt(n) {
+  if (!isFinite(n)) return '∞';
+  if (n < 1000) return Math.floor(n).toString();
+  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+  let i = -1;
+  while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+  return (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)) + units[i];
+}
+function fmtTime(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ---------- コアロジック ---------- */
+/* 天候の進行（営業中のみ変化する。40〜90秒ごとにランダムで切り替え） */
+function tickWeather(dt) {
+  S.weather.left -= dt;
+  if (S.weather.left <= 0) {
+    const r = Math.random();
+    S.weather.kind = r < 0.45 ? 'sunny' : (r < 0.8 ? 'cloudy' : 'rain');
+    S.weather.left = 40 + Math.random() * 50;
+  }
+}
+/* 毎フレーム呼ばれる進行処理。dt は秒。 */
+function update(dt) {
+  if (!S.created) return;
+  if (S.phase === 'clear') {
+    S.phaseProgress += rateClear() * dt;
+    S.wood += rateWood() * dt;
+    S.stone += rateStone() * dt;
+    if (S.phaseProgress >= 100) {
+      S.phaseProgress = 0;
+      S.phase = 'build';
+      S.buildMode = 'build';
+      onPhaseChange('整地完了！ 建設をはじめます');
+    }
+  } else if (S.phase === 'build') {
+    const cost = buildCost();
+    const needPct = rateBuild() * dt;
+    const needWood = needPct / 100 * cost.wood;
+    const needStone = needPct / 100 * cost.stone;
+    if (S.buildMode === 'build') {
+      if (S.wood >= needWood && S.stone >= needStone) {
+        S.wood -= needWood;
+        S.stone -= needStone;
+        S.phaseProgress += needPct;
+      } else {
+        S.buildMode = 'gather';
+      }
+    }
+    if (S.buildMode === 'gather') {
+      /* 資材が足りない間は近くの木・岩から調達する */
+      S.wood += rateWood() * 1.5 * dt;
+      S.stone += rateStone() * 1.5 * dt;
+      const restPct = 100 - S.phaseProgress;
+      if (S.wood >= restPct / 100 * cost.wood * 0.5 && S.stone >= restPct / 100 * cost.stone * 0.5) {
+        S.buildMode = 'build';
+      }
+    }
+    if (S.phaseProgress >= 100) {
+      S.phaseProgress = 0;
+      S.phase = 'run';
+      onPhaseChange(tierDef().name + ' が完成！ 営業開始です');
+      burstCoins();
+    }
+  } else if (S.phase === 'run') {
+    tickWeather(dt);
+    if (S.job) {
+      /* バイト中：事務所の営業収入は完全に止まる。バイトの残り時間だけが進む */
+      S.job.left -= dt;
+      if (S.job.left <= 0) finishJob();
+      return;
+    }
+    const gain = rateIncome() * dt;
+    S.money += gain;
+    S.totalMoney += gain;
+    /* 収入フローティング表示（建物の上に +¥◯◯ が浮かぶ） */
+    view.floatAcc += gain;
+    const step = Math.max(1, rateIncome() * 1.2);
+    if (view.floatAcc >= step) {
+      view.floats.push({ x: BUILD_X + 24 + Math.random() * 84, y: GROUND_Y - 108 + BUILD_DY, text: '+¥' + fmt(view.floatAcc), life: 1.6 });
+      if (view.floats.length > 6) view.floats.shift();
+      view.floatAcc = 0;
+    }
+  }
+}
+function onPhaseChange(msg) {
+  showToast(msg);
+  renderAll();
+  saveGame();
+}
+
+/* 移転 */
+function canMove() { return S.phase === 'run' && !S.job && S.money >= goalAmount(); }
+function doMove() {
+  if (!canMove()) return false;
+  const gain = creditGainOnMove();
+  S.credit += gain;
+  S.moves += 1;
+  S.totalMoves += 1;
+  S.money = 0;
+  S.up = defaultState().up;
+  /* 従業員（S.staff）は会社の仲間なので移転しても一緒に来る。工具セットはティア別管理のまま */
+  S.phase = 'clear';
+  S.phaseProgress = 0;
+  S.buildMode = 'build';
+  if (S.tree.startBonus) { S.wood += 150; S.stone += 80; }
+  resetSceneForNewLand();
+  showToast('移転しました！ 信用 +' + gain + ' ／ 次は「' + tierDef().name + '」を目指します');
+  renderAll();
+  saveGame();
+  /* 初めての移転のときだけ、サンクス＋感想のお願いモーダルを出す */
+  if (!S.thanksShown) {
+    S.thanksShown = true;
+    saveGame();
+    $('thanksModal').classList.add('open');
+  }
+  return true;
+}
+
+/* 購入 */
+function buyUpgrade(id) {
+  const u = UPGRADES.find(function (x) { return x.id === id; });
+  if (!u || S.up[id] >= u.max) return false;
+  const cost = upgradeCost(u);
+  if (S.money < cost) return false;
+  S.money -= cost;
+  S.up[id] += 1;
+  renderAll();
+  saveGame();
+  return true;
+}
+function buyCredit(id) {
+  const t = CREDIT_TREE.find(function (x) { return x.id === id; });
+  if (!t || S.tree[id]) return false;
+  if (S.credit < t.cost) return false;
+  S.credit -= t.cost;
+  S.tree[id] = true;
+  showToast('信用ツリー「' + t.name + '」を解放！');
+  renderAll();
+  saveGame();
+  return true;
+}
+
+/* ============================================================
+   バイト（主人公が営業を止めて外へ稼ぎに行く）
+   ============================================================ */
+function canStartJob() { return S.created && S.phase === 'run' && !S.job; }
+function startJob(id) {
+  if (!canStartJob()) return false;
+  const j = jobDef(id);
+  if (!j) return false;
+  S.job = { type: j.id, total: j.sec, left: j.sec, wage: jobWage(j) };
+  resetJobView();
+  $('jobModal').classList.remove('open');
+  showToast('「' + j.name + '」のバイトに出発！（' + j.sec + '秒／賃金 ¥' + fmt(S.job.wage) + '）');
+  renderAll();
+  saveGame();
+  return true;
+}
+function finishJob() {
+  const wage = S.job.wage;
+  const name = jobDef(S.job.type).name;
+  S.money += wage;
+  S.totalMoney += wage;
+  S.job = null;
+  resetJobView();
+  showToast('バイト終了！「' + name + '」の賃金 ¥' + fmt(wage) + ' を受け取りました');
+  burstCoins();
+  renderAll();
+  saveGame();
+}
+/* 途中で戻る：経過10秒単位で按分した賃金だけ受け取る。戻り値は受け取った金額（バイト中でなければ false） */
+function quitJob() {
+  if (!S.job) return false;
+  const elapsed = S.job.total - Math.max(0, S.job.left);
+  const units = Math.floor(elapsed / 10);
+  const pay = Math.floor(S.job.wage * (units * 10) / S.job.total);
+  S.money += pay;
+  S.totalMoney += pay;
+  S.job = null;
+  resetJobView();
+  showToast(pay > 0
+    ? '途中で戻りました。賃金 ¥' + fmt(pay) + '（' + (units * 10) + '秒分）を受け取りました'
+    : '途中で戻りました（10秒未満なので賃金なし）');
+  renderAll();
+  saveGame();
+  return pay;
+}
+
+/* ============================================================
+   従業員（永続スタッフ）と工具セット
+   ============================================================ */
+function canHireStaff() {
+  return S.created && S.staff.length < STAFF_MAX && S.money >= staffCost();
+}
+function hireStaff() {
+  if (!S.created || S.staff.length >= STAFF_MAX) return false;
+  const cost = staffCost();
+  if (S.money < cost) return false;
+  S.money -= cost;
+  const ri = function (n) { return Math.floor(Math.random() * n); };
+  const used = S.staff.map(function (s) { return s.name; });
+  const pool = STAFF_NAMES.filter(function (n) { return used.indexOf(n) < 0; });
+  let clothes = ri(CLOTHES_COLORS.length);
+  if (clothes === S.char.clothes) clothes = (clothes + 1) % CLOTHES_COLORS.length;  /* 主人公と色違いにする */
+  const member = {
+    name: pool.length ? pool[ri(pool.length)] : 'スタッフ' + (S.staff.length + 1),
+    hair: ri(HAIR_STYLES.length),
+    hairColor: ri(HAIR_COLORS.length),
+    clothes: clothes,
+    skin: ri(SKIN_COLORS.length)
+  };
+  S.staff.push(member);
+  ensureStaffViews();
+  const sv = staffViews[S.staff.length - 1];
+  sv.x = 486; sv.y = FIELD_MID;
+  sv.targetX = BUILD_X + 40; sv.targetY = BUILD_FRONT_Y;
+  showToast(member.name + ' さんが従業員になりました！（営業収入 +' + Math.round(STAFF_INCOME_PER * 100) + '%）');
+  renderAll();
+  saveGame();
+  return true;
+}
+function canBuyToolSet() {
+  return S.created && !hasToolSet() && S.money >= toolSetCost();
+}
+function buyToolSet() {
+  if (!S.created || hasToolSet()) return false;
+  const cost = toolSetCost();
+  if (S.money < cost) return false;
+  S.money -= cost;
+  S.tools[tierIdx()] = true;
+  showToast('工具セットを購入！ このティアの整地・建設速度 +' + Math.round((TOOLSET_MULT - 1) * 100) + '%');
+  renderAll();
+  saveGame();
+  return true;
+}
+
+/* ============================================================
+   車両・重機（会社の資産。永続し、移転しても一緒に来る）
+   ============================================================ */
+function canBuyVehicle(id) {
+  const v = VEHICLES[id];
+  return !!v && S.created && !S.vehicles[id] && tierIdx() >= v.needTier && S.money >= v.cost;
+}
+function buyVehicle(id) {
+  const v = VEHICLES[id];
+  if (!v || !S.created || S.vehicles[id]) return false;
+  if (tierIdx() < v.needTier) return false;
+  if (S.money < v.cost) return false;
+  S.money -= v.cost;
+  S.vehicles[id] = true;
+  showToast(v.name + 'を購入！（' + v.desc + '）');
+  renderAll();
+  saveGame();
+  return true;
+}
+
+/* ============================================================
+   描画（ドット絵）
+   ============================================================ */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const GROUND_Y = 186;         /* 地面の上面 */
+const BUILD_X = 318;          /* 建物の左端 */
+const BUILD_W = 132;          /* 建物の幅 */
+/* 奥行き（縦移動）の範囲：足元のy座標 */
+const FIELD_TOP = GROUND_Y + 10;   /* 奥側の限界 */
+const FIELD_BOT = GROUND_Y + 64;   /* 手前側の限界 */
+const FIELD_MID = GROUND_Y + 36;
+const BUILD_DY = 16;               /* 建物の描画を奥行き分だけ下げる量 */
+const BUILD_SORT_Y = GROUND_Y + BUILD_DY + 8;    /* 建物の奥行きソートキー */
+const BUILD_FRONT_Y = GROUND_Y + BUILD_DY + 22;  /* 建設時にキャラが立つ位置 */
+const GATHER_TREE_X = 30;
+const GATHER_TREE_Y = GROUND_Y + 34;
+const PILE_Y = GROUND_Y + 38;
+/* 奥行きスケール：奥（画面上）で小さく、手前で大きく */
+function depthScale(y) {
+  let t = (y - FIELD_TOP) / (FIELD_BOT - FIELD_TOP);
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  return 0.82 + 0.36 * t;
+}
+
+/* 障害物（木・岩）の配置。threshold = 整地率がこれを超えたら消える。
+   [x, dy] の2D配置で島の面内に散らす（y = GROUND_Y + dy が足元の縦位置） */
+const OBSTACLES = [];
+(function () {
+  const trees = [[36, 14], [84, 40], [128, 20], [176, 48], [224, 16], [268, 36]];
+  const rocks = [[58, 30], [106, 52], [152, 12], [202, 34], [246, 56]];
+  const all = [];
+  trees.forEach(function (p) { all.push({ type: 'tree', x: p[0], y: GROUND_Y + p[1] }); });
+  rocks.forEach(function (p) { all.push({ type: 'rock', x: p[0], y: GROUND_Y + p[1] }); });
+  all.sort(function (a, b) { return a.x - b.x; });
+  all.forEach(function (o, i) { o.threshold = (i + 1) / all.length * 100; OBSTACLES.push(o); });
+})();
+
+/* キャラの見た目上の状態（セーブしない）。x/y は足元の2D座標 */
+const view = {
+  x: 60, y: FIELD_MID, dir: 1, walkPhase: 0, working: false,
+  targetX: 60, targetY: FIELD_MID,
+  mode: 'idle', coins: [], lastCoinAt: 0,
+  particles: [],        /* 整地・建設の木くず／土煙 */
+  floats: [],           /* 営業収入のフローティング表示 {x, y, text, life} */
+  floatAcc: 0,          /* フローティング表示用に溜めている収入 */
+  visitor: null,        /* お客さん {x, y, state, stayT, exitX, char, moving} */
+  workTarget: null      /* いま叩いている障害物（揺れ演出用） */
+};
+/* 従業員の見た目上の状態（セーブしない）。S.staff と並行 */
+const staffViews = [];
+function ensureStaffViews() {
+  while (staffViews.length < S.staff.length) {
+    staffViews.push({ x: 380, y: FIELD_MID, targetX: 380, targetY: FIELD_MID, walkPhase: 0, moving: false });
+  }
+  if (staffViews.length > S.staff.length) staffViews.length = S.staff.length;
+}
+/* バイト（街角シーン）の見た目上の状態（セーブしない） */
+const jobView = {
+  x: 210, dir: 1, handed: 0,          /* handed = 受け取った人数／運んだ荷物の数 */
+  peds: [], pops: [], spawnT: 0.6,
+  carryState: 'toTruck', carrying: false
+};
+function resetJobView() {
+  jobView.x = 210; jobView.dir = 1; jobView.handed = 0;
+  jobView.peds = []; jobView.pops = []; jobView.spawnT = 0.6;
+  jobView.carryState = 'toTruck'; jobView.carrying = false;
+}
+function resetSceneForNewLand() {
+  view.x = 40; view.y = FIELD_MID; view.targetX = 60; view.targetY = FIELD_MID;
+  view.mode = 'idle'; view.working = false; view.coins = [];
+  view.particles = []; view.floats = []; view.floatAcc = 0;
+  view.visitor = null; view.workTarget = null;
+  /* 従業員のビューは人数分を維持（位置はそのまま） */
+  ensureStaffViews();
+}
+/* 汎用：o を (tx, ty) へ speed[px/秒] で近づける。残り距離を返す */
+function stepToward(o, tx, ty, speed, dt) {
+  const dx = tx - o.x, dy = ty - o.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.001) { o.moving = false; return 0; }
+  const step = Math.min(dist, speed * dt);
+  o.x += dx / dist * step;
+  o.y += dy / dist * step;
+  o.moving = dist - step > 0.5;
+  return dist - step;
+}
+/* 作業パーティクル（木くず・土煙・石片） */
+function spawnWorkParticles(x, y, kind) {
+  for (let i = 0; i < 2; i++) {
+    let color;
+    if (kind === 'tree') color = Math.random() < 0.5 ? '#6fbf4d' : '#8a5a2b';
+    else if (kind === 'rock') color = Math.random() < 0.5 ? '#9aa7b4' : '#c3cedb';
+    else color = Math.random() < 0.5 ? '#c9a86a' : '#b9bec6';
+    view.particles.push({
+      x: x + (Math.random() * 16 - 8), y: y - 10 - Math.random() * 10,
+      vx: (Math.random() - 0.5) * 44, vy: -18 - Math.random() * 30,
+      life: 0.5 + Math.random() * 0.35, color: color,
+      size: 2 + Math.random() * 2
+    });
+  }
+  if (view.particles.length > 70) view.particles.splice(0, view.particles.length - 70);
+}
+function burstCoins() {
+  for (let i = 0; i < 10; i++) {
+    view.coins.push({ x: BUILD_X + 20 + Math.random() * 90, y: GROUND_Y - 60 + BUILD_DY, vy: -22 - Math.random() * 18, life: 1.4 });
+  }
+}
+
+function px(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+
+/* キャラ描画：原点は足元中央。u = 1ドットのpx数 */
+function drawChar(g, cx, footY, u, ch, opts) {
+  const skin = SKIN_COLORS[ch.skin];
+  const hair = HAIR_COLORS[ch.hairColor];
+  const cloth = CLOTHES_COLORS[ch.clothes];
+  const pants = '#3d4b63';
+  const walk = opts.walkPhase;           /* 0 or 1 */
+  const work = opts.working;
+  const toolUp = opts.toolFrame === 0;
+  function P(c, r, w, h, color) { g.fillStyle = color; g.fillRect(cx + (c - 7) * u, footY - (20 - r) * u, w * u, h * u); }
+  /* 脚（歩行で前後） */
+  if (walk === 0) {
+    P(4, 15, 2, 4, pants); P(8, 15, 2, 4, pants);
+    P(4, 19, 2, 1, '#222'); P(8, 19, 2, 1, '#222');
+  } else {
+    P(3, 15, 2, 4, pants); P(9, 15, 2, 4, pants);
+    P(3, 19, 2, 1, '#222'); P(9, 19, 2, 1, '#222');
+  }
+  /* 体 */
+  P(4, 9, 6, 6, cloth);
+  P(4, 14, 6, 1, '#2b2b33');
+  /* 左腕 */
+  P(2, 9, 2, 5, cloth); P(2, 14, 2, 1, skin);
+  /* 右腕＋道具（作業時は振り上げる） */
+  if (work && toolUp) {
+    P(10, 4, 2, 5, cloth); P(10, 3, 2, 1, skin);
+    P(11, 0, 1, 4, '#8a5a2b');            /* 柄 */
+    P(10, 0, 3, 2, '#9aa3ad');            /* 斧・ハンマーの頭 */
+  } else if (work) {
+    P(10, 8, 2, 5, cloth); P(10, 13, 2, 1, skin);
+    P(11, 11, 1, 4, '#8a5a2b');
+    P(11, 14, 3, 2, '#9aa3ad');
+  } else {
+    P(10, 9, 2, 5, cloth); P(10, 14, 2, 1, skin);
+  }
+  /* 頭 */
+  P(4, 2, 6, 7, skin);
+  P(5, 5, 1, 2, '#26303a'); P(8, 5, 1, 2, '#26303a');   /* 目 */
+  /* 髪型 */
+  if (ch.hair === 0) {           /* ショート */
+    P(4, 0, 6, 2, hair);
+  } else if (ch.hair === 1) {    /* ロング */
+    P(4, 0, 6, 2, hair); P(3, 2, 1, 8, hair); P(10, 2, 1, 8, hair);
+  } else {                        /* キャップ */
+    P(4, 0, 6, 2, hair); P(2, 2, 10, 1, hair);
+  }
+}
+
+/* 木：足元(x, y)を原点に奥行きスケールで描く */
+function drawTreeAt(x, y) {
+  const s = depthScale(y);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  px(-3, -16, 6, 16, '#8a5a2b');
+  px(-14, -40, 28, 16, '#3f9e4d');
+  px(-10, -48, 20, 10, '#4cb85c');
+  px(-16, -32, 6, 8, '#359145');
+  px(10, -32, 6, 8, '#359145');
+  ctx.restore();
+}
+/* 岩：足元(x, y)を原点に奥行きスケールで描く */
+function drawRockAt(x, y) {
+  const s = depthScale(y);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  px(-11, -12, 22, 12, '#8d97a3');
+  px(-7, -18, 14, 6, '#9aa7b4');
+  px(-2, -15, 4, 3, '#c3cedb');
+  ctx.restore();
+}
+/* 軽トラ：足元(x, y)を原点に描く */
+function drawTruckAt(x, y) {
+  px(x, y - 17, 26, 11, '#e8ecf2');          /* 荷台 */
+  px(x, y - 17, 26, 3, '#b9bec6');
+  px(x + 4, y - 21, 12, 4, '#8a5a2b');       /* 荷台の荷物 */
+  px(x + 27, y - 15, 14, 9, '#f2f4f6');      /* キャブ */
+  px(x + 31, y - 14, 6, 5, '#7cc7e8');       /* 窓 */
+  px(x - 1, y - 6, 43, 2, '#9aa3ad');        /* シャーシ */
+  px(x + 4, y - 5, 7, 5, '#26303a'); px(x + 6, y - 3, 3, 3, '#c3cedb');   /* タイヤ */
+  px(x + 31, y - 5, 7, 5, '#26303a'); px(x + 33, y - 3, 3, 3, '#c3cedb');
+}
+/* ショベルカー：足元(x, y)を原点に描く */
+function drawShovelAt(x, y) {
+  px(x, y - 6, 30, 6, '#5c6672');            /* 履帯 */
+  px(x + 3, y - 4, 5, 3, '#9aa3ad'); px(x + 12, y - 4, 5, 3, '#9aa3ad'); px(x + 21, y - 4, 5, 3, '#9aa3ad');
+  px(x + 4, y - 16, 20, 10, '#f2a03d');      /* 本体 */
+  px(x + 6, y - 23, 9, 7, '#f2a03d');        /* キャブ */
+  px(x + 7, y - 22, 6, 5, '#7cc7e8');        /* 窓 */
+  px(x + 22, y - 27, 4, 13, '#e8873a');      /* アーム（縦） */
+  px(x + 25, y - 29, 11, 4, '#e8873a');      /* アーム（横） */
+  px(x + 34, y - 26, 4, 11, '#e8873a');      /* アーム（下） */
+  px(x + 31, y - 15, 9, 5, '#5c6672');       /* バケット */
+}
+/* 建物を奥行き分だけ下げて描く（drawBuilding本体は従来どおりGROUND_Y基準） */
+function drawBuildingShifted(progress) {
+  ctx.save();
+  ctx.translate(0, BUILD_DY);
+  drawBuilding(progress);
+  ctx.restore();
+}
+/* 営業中の看板（建物の屋根の上に掲げる） */
+function drawOpenSign(now) {
+  const cxp = BUILD_X + BUILD_W / 2;
+  const top = tierIdx() === 0 ? 64 : tierIdx() === 1 ? 86 : tierIdx() === 2 ? 106 : 138;
+  const y0 = GROUND_Y + BUILD_DY - top;
+  px(cxp - 2, y0 + 14, 4, 8, '#5d3a1e');                    /* 支柱 */
+  px(cxp - 27, y0, 54, 16, '#20714a');                     /* 看板 */
+  px(cxp - 27, y0, 54, 2, '#35b877');
+  px(cxp - 23, y0 + 6, 4, 4, Math.floor(now / 500) % 2 ? '#ffd94d' : '#f2a03d');  /* 点滅ランプ */
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('営業中', cxp - 14, y0 + 12);
+}
+function drawBuilding(progress) {
+  /* progress: 0..100。100で完成。ティアで姿が変わる */
+  const tier = tierIdx();
+  const baseY = GROUND_Y;
+  if (progress <= 0) {
+    /* 建設予定地：杭とロープ */
+    px(BUILD_X, baseY - 4, 4, 4, '#8a5a2b'); px(BUILD_X + BUILD_W - 4, baseY - 4, 4, 4, '#8a5a2b');
+    px(BUILD_X, baseY - 5, BUILD_W, 1, '#e8e3d5');
+    return;
+  }
+  if (progress < 34) {
+    /* 土台 */
+    px(BUILD_X - 4, baseY - 8, BUILD_W + 8, 8, '#b9bec6');
+    px(BUILD_X + 8, baseY - 16, 20, 8, '#c9ced6');
+    px(BUILD_X + BUILD_W - 34, baseY - 14, 24, 6, '#a8adb6');
+    return;
+  }
+  if (progress < 67) {
+    /* 骨組み */
+    px(BUILD_X - 4, baseY - 8, BUILD_W + 8, 8, '#b9bec6');
+    const frameColor = tier <= 1 ? '#8a5a2b' : '#7c8794';
+    const h = tier === 0 ? 34 : tier === 1 ? 44 : tier === 2 ? 62 : 84;
+    for (let i = 0; i <= 4; i++) px(BUILD_X + i * (BUILD_W / 4) - 2, baseY - 8 - h, 4, h, frameColor);
+    px(BUILD_X - 2, baseY - 8 - h, BUILD_W + 4, 5, frameColor);
+    if (tier >= 2) px(BUILD_X - 2, baseY - 8 - Math.floor(h / 2), BUILD_W + 4, 4, frameColor);
+    return;
+  }
+  /* 仕上げ〜完成 */
+  const done = progress >= 100;
+  if (tier === 0) {
+    px(BUILD_X, baseY - 44, BUILD_W, 44, '#cfd8de');
+    px(BUILD_X, baseY - 44, BUILD_W, 6, '#7fb3c8');
+    for (let i = 0; i < 5; i++) px(BUILD_X + 8 + i * 25, baseY - 42, 2, 40, '#aebbc2');
+    px(BUILD_X - 4, baseY - 50, BUILD_W + 8, 7, '#5f7d8c');
+    px(BUILD_X + 52, baseY - 24, 22, 24, '#6b4a2b');
+    px(BUILD_X + 14, baseY - 34, 24, 16, '#bfe8ff');
+  } else if (tier === 1) {
+    px(BUILD_X, baseY - 56, BUILD_W, 56, '#a9743f');
+    for (let i = 0; i < 4; i++) px(BUILD_X, baseY - 44 + i * 12, BUILD_W, 2, '#8a5a2b');
+    px(BUILD_X - 6, baseY - 70, BUILD_W + 12, 8, '#7a4a26');
+    px(BUILD_X + 14, baseY - 64, BUILD_W - 28, 8, '#96683a');
+    px(BUILD_X + 54, baseY - 26, 24, 26, '#5d3a1e');
+    px(BUILD_X + 16, baseY - 40, 26, 18, '#ffe9a8');
+    px(BUILD_X + 92, baseY - 40, 26, 18, '#ffe9a8');
+  } else if (tier === 2) {
+    px(BUILD_X, baseY - 78, BUILD_W, 78, '#9fb2c1');
+    px(BUILD_X, baseY - 78, BUILD_W, 6, '#5f7d8c');
+    for (let f = 0; f < 2; f++) for (let i = 0; i < 4; i++)
+      px(BUILD_X + 10 + i * 31, baseY - 66 + f * 34, 20, 20, '#bfe8ff');
+    px(BUILD_X + 54, baseY - 26, 24, 26, '#42586a');
+    px(BUILD_X + 30, baseY - 92, 72, 12, '#e8f2f8');
+    if (done) { ctx.fillStyle = '#20714a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('事務所', BUILD_X + 44, baseY - 83); }
+  } else {
+    px(BUILD_X + 10, baseY - 104, BUILD_W - 20, 104, '#7e97ac');
+    px(BUILD_X + 4, baseY - 110, BUILD_W - 8, 8, '#42586a');
+    for (let f = 0; f < 4; f++) for (let i = 0; i < 4; i++)
+      px(BUILD_X + 18 + i * 28, baseY - 96 + f * 24, 18, 14, f % 2 ? '#bfe8ff' : '#a8d4f0');
+    px(BUILD_X + 56, baseY - 26, 22, 26, '#33475a');
+    px(BUILD_X + 26, baseY - 124, 80, 13, '#20714a');
+    if (done) { ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(S.char.name ? S.char.name.slice(0, 5) : '事務所', BUILD_X + 34, baseY - 114); }
+  }
+  if (!done) {
+    /* 仕上げ中は足場っぽく斜め材 */
+    px(BUILD_X - 6, baseY - 30, 3, 30, '#c9a86a');
+    px(BUILD_X + BUILD_W + 3, baseY - 30, 3, 30, '#c9a86a');
+  }
+}
+
+/* ============================================================
+   バイト中：街角シーンの描画
+   ============================================================ */
+function drawJobScene(now) {
+  const W = cv.width, H = cv.height;
+  let scale = W / 480;
+  if (270 * scale > H * 0.99) scale = (H * 0.99) / 270;
+  const groundScr = Math.round(H * 0.58);
+  const offX = Math.round((W - 480 * scale) / 2);
+  const offY = Math.round(groundScr - GROUND_Y * scale);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, Math.max(1, groundScr));
+  sky.addColorStop(0, '#a8c8e8'); sky.addColorStop(1, '#e8f0f8');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, groundScr);
+  /* 街のビル群（画面全体） */
+  const bw = Math.max(40, 64 * scale);
+  for (let i = 0; i * bw < W + bw; i++) {
+    const bh = (60 + (i * 53) % 90) * scale;
+    ctx.fillStyle = i % 2 ? '#8fa8c0' : '#7d99b5';
+    ctx.fillRect(i * bw + 3, groundScr - bh, bw - 6, bh);
+    ctx.fillStyle = '#ffe9a8';
+    for (let wy = groundScr - bh + 8 * scale; wy < groundScr - 12 * scale; wy += 16 * scale) {
+      for (let wx = i * bw + 9; wx < i * bw + bw - 13; wx += 14 * scale) {
+        ctx.fillRect(wx, wy, 7 * scale, 8 * scale);
+      }
+    }
+  }
+  /* 歩道と車道（画面全体） */
+  ctx.fillStyle = '#c9ced6'; ctx.fillRect(0, groundScr, W, 14 * scale);
+  ctx.fillStyle = '#5c6672'; ctx.fillRect(0, groundScr + 14 * scale, W, H - groundScr);
+  ctx.fillStyle = '#e8e3d5';
+  const laneY = groundScr + 14 * scale + (H - groundScr) * 0.45;
+  for (let dx = 0; dx < W; dx += 46 * scale) ctx.fillRect(dx, laneY, 26 * scale, 3 * scale);
+  /* ワールド座標系（480x270）でキャラ等を描く */
+  ctx.setTransform(scale, 0, 0, scale, offX, offY);
+  px(0, GROUND_Y, 480, 14, '#c9ced6');
+  px(0, GROUND_Y + 14, 480, 270 - GROUND_Y - 14, '#5c6672');
+  const j = jobDef(S.job.type);
+  if (j.id === 'moving') drawMovingJobScene(now);
+  else drawHandoutJobScene(now, j);
+  /* ポップ表示（受け取り・荷物カウント） */
+  jobView.pops.forEach(function (p) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    ctx.fillStyle = '#20714a';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.globalAlpha = 1;
+  });
+}
+/* ティッシュ配り／チラシ配り：道行く人が近づくと受け取る */
+function drawHandoutJobScene(now, j) {
+  const gy = GROUND_Y + 30;
+  const drawables = [];
+  jobView.peds.forEach(function (p) {
+    drawables.push({ y: p.y, f: function () {
+      const u = 3 * depthScale(p.y);
+      drawChar(ctx, p.x, p.y, u, p.char, {
+        walkPhase: p.moving ? Math.floor(now / 180) % 2 : 0, working: false, toolFrame: 0
+      });
+    } });
+  });
+  drawables.push({ y: gy, f: function () {
+    const u = 3 * depthScale(gy);
+    drawChar(ctx, jobView.x, gy, u, S.char, { walkPhase: 0, working: false, toolFrame: 0 });
+    /* 配っているもの（ティッシュ＝白い箱／チラシ＝ベージュの束）が上下に揺れる */
+    const bob = Math.sin(now / 160) * 2;
+    const ix = jobView.x + jobView.dir * 13 - 4;
+    px(ix, gy - 36 + bob, 9, 7, j.id === 'tissue' ? '#ffffff' : '#f2d492');
+    px(ix, gy - 36 + bob, 9, 2, j.id === 'tissue' ? '#7cc7e8' : '#e2543e');
+    ctx.fillStyle = 'rgba(20,40,30,.75)';
+    ctx.font = '10px sans-serif';
+    const nm = S.char.name || '';
+    ctx.fillText(nm, jobView.x - ctx.measureText(nm).width / 2, gy - 20 * u - 4);
+  } });
+  drawables.sort(function (a, b) { return a.y - b.y; });
+  drawables.forEach(function (d) { d.f(); });
+}
+/* 引っ越し手伝い：トラック⇔建物の入口を段ボールを持って往復する */
+function drawMovingJobScene(now) {
+  const gy = GROUND_Y + 30;
+  /* トラック */
+  px(6, gy - 46, 62, 34, '#e8f2f8'); px(6, gy - 46, 62, 8, '#3e7be2');
+  px(62, gy - 34, 16, 22, '#3e7be2');
+  px(14, gy - 13, 12, 11, '#26303a'); px(56, gy - 13, 12, 11, '#26303a');
+  /* 引っ越し先の建物と入口 */
+  px(408, gy - 64, 56, 64, '#a9743f');
+  px(428, gy - 30, 18, 30, '#5d3a1e');
+  px(416, gy - 52, 16, 12, '#ffe9a8');
+  /* 運び終えた荷物の山 */
+  for (let i = 0; i < Math.min(6, jobView.handed); i++) {
+    px(380 + (i % 2) * 14, gy - 10 - Math.floor(i / 2) * 10, 12, 9, '#c9a86a');
+    px(380 + (i % 2) * 14, gy - 10 - Math.floor(i / 2) * 10, 12, 2, '#a8863f');
+  }
+  const u = 3 * depthScale(gy);
+  const movingNow = Math.abs((jobView.carryState === 'toTruck' ? 84 : 420) - jobView.x) > 4;
+  drawChar(ctx, jobView.x, gy, u, S.char, {
+    walkPhase: movingNow ? Math.floor(now / 180) % 2 : 0, working: false, toolFrame: 0
+  });
+  if (jobView.carrying) { px(jobView.x - 7, gy - 46, 14, 11, '#c9a86a'); px(jobView.x - 7, gy - 46, 14, 2, '#a8863f'); }  /* 頭上の段ボール */
+  ctx.fillStyle = 'rgba(20,40,30,.75)';
+  ctx.font = '10px sans-serif';
+  const nm = S.char.name || '';
+  ctx.fillText(nm, jobView.x - ctx.measureText(nm).width / 2, gy - 20 * u - 18);
+}
+
+function drawScene(now) {
+  /* バイト中は街角シーンに切り替わる */
+  if (S.job) { drawJobScene(now); return; }
+  /* ===== フルスクリーン化：画面全体へ背景を拡張し、ワールド(480x270)を等倍スケールで重ねる ===== */
+  const W = cv.width, H = cv.height;
+  let scale = W / 480;
+  if (270 * scale > H * 0.99) scale = (H * 0.99) / 270;
+  const groundScr = Math.round(H * 0.58);
+  const offX = Math.round((W - 480 * scale) / 2);
+  const offY = Math.round(groundScr - GROUND_Y * scale);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const skyAll = ctx.createLinearGradient(0, 0, 0, Math.max(1, groundScr));
+  skyAll.addColorStop(0, '#8fd4ff'); skyAll.addColorStop(1, '#dff4ff');
+  ctx.fillStyle = skyAll; ctx.fillRect(0, 0, W, groundScr);
+  /* 拡張分の雲（画面全体を漂う） */
+  ctx.fillStyle = '#ffffff';
+  const cwU = Math.max(30, 52 * scale), chU = Math.max(8, 12 * scale);
+  for (let ci = 0; ci < 4; ci++) {
+    const cxp = ((now / (70 + ci * 23) + ci * 260) % (W + 160)) - 80;
+    const cyp = 14 + (ci * 47) % Math.max(60, groundScr - 90);
+    ctx.fillRect(cxp, cyp, cwU, chU);
+    ctx.fillRect(cxp + cwU * 0.25, cyp - chU * 0.6, cwU * 0.55, chU * 0.8);
+  }
+  /* 海と地面の延長（ワールド側の帯と位置を揃える） */
+  ctx.fillStyle = '#7cc7e8'; ctx.fillRect(0, groundScr - 26 * scale, W, 10 * scale);
+  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, groundScr, W, H - groundScr);
+  ctx.fillStyle = '#57b24a'; ctx.fillRect(0, groundScr, W, 12 * scale);
+  ctx.fillStyle = '#46963d'; ctx.fillRect(0, groundScr + 12 * scale, W, 3 * scale);
+  /* ワールド描画（従来の480x270座標系） */
+  ctx.setTransform(scale, 0, 0, scale, offX, offY);
+  /* 空と海 */
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  sky.addColorStop(0, '#8fd4ff'); sky.addColorStop(1, '#dff4ff');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, 480, GROUND_Y);
+  /* 天候で太陽と雲の見た目を変える */
+  const wk = (S.weather && WEATHERS[S.weather.kind]) ? S.weather.kind : 'sunny';
+  if (wk === 'sunny') {
+    px(428, 18, 30, 30, '#ffd94d'); px(424, 22, 38, 22, '#ffd94d');
+  } else if (wk === 'cloudy') {
+    px(428, 18, 30, 30, '#e6ddba'); px(424, 22, 38, 22, '#e6ddba');
+  }
+  const cloudCol = wk === 'sunny' ? '#ffffff' : '#c7d3de';
+  const cx1 = (now / 60) % 560 - 60, cx2 = (now / 95 + 200) % 560 - 60;
+  px(cx1, 30, 52, 12, cloudCol); px(cx1 + 12, 22, 30, 10, cloudCol);
+  px(cx2, 58, 40, 10, cloudCol); px(cx2 + 8, 51, 24, 8, cloudCol);
+  px(0, GROUND_Y - 26, 480, 10, '#7cc7e8');   /* 遠くの海 */
+  /* 島の地面 */
+  px(0, GROUND_Y, 480, 270 - GROUND_Y, '#8a5a2b');
+  px(0, GROUND_Y, 480, 12, '#57b24a');
+  px(0, GROUND_Y + 12, 480, 3, '#46963d');
+  for (let i = 0; i < 14; i++) px((i * 67) % 470, GROUND_Y + 22 + (i * 29) % 48, 8, 4, '#774c24');
+
+  /* フェーズ別の描画（奥行きソート：足元のyが大きい＝手前のものほど後に描く） */
+  const drawables = [];
+  /* 購入した車両・重機は島の手前に駐車しておく */
+  if (S.vehicles.truck) {
+    drawables.push({ y: GROUND_Y + 62, f: function () { drawTruckAt(6, GROUND_Y + 62); } });
+  }
+  if (S.vehicles.shovel) {
+    drawables.push({ y: GROUND_Y + 63, f: function () { drawShovelAt(62, GROUND_Y + 63); } });
+  }
+  if (S.phase === 'clear') {
+    OBSTACLES.forEach(function (o) {
+      if (S.phaseProgress < o.threshold) {
+        drawables.push({ y: o.y, f: function () {
+          /* 叩かれている対象は揺れる */
+          const off = (view.workTarget === o && view.working) ? Math.sin(now / 40) * 1.6 : 0;
+          if (o.type === 'tree') drawTreeAt(o.x + off, o.y); else drawRockAt(o.x + off, o.y);
+        } });
+      }
+    });
+    drawables.push({ y: BUILD_SORT_Y, f: function () { drawBuildingShifted(0); } });
+  } else if (S.phase === 'build') {
+    if (S.buildMode === 'gather') {
+      drawables.push({ y: GATHER_TREE_Y, f: function () { drawTreeAt(GATHER_TREE_X, GATHER_TREE_Y); } });
+    }
+    drawables.push({ y: BUILD_SORT_Y, f: function () { drawBuildingShifted(Math.max(1, S.phaseProgress)); } });
+    /* 資材の山 */
+    drawables.push({ y: PILE_Y, f: function () {
+      px(282, PILE_Y - 10, 26, 10, '#a9743f');
+      px(288, PILE_Y - 16, 14, 6, '#bd8650');
+    } });
+  } else {
+    drawables.push({ y: BUILD_SORT_Y, f: function () { drawBuildingShifted(100); drawOpenSign(now); } });
+  }
+  /* お客さん（Yソートに混ぜる） */
+  if (view.visitor) {
+    const v = view.visitor;
+    drawables.push({ y: v.y, f: function () {
+      const u = 3 * depthScale(v.y);
+      drawChar(ctx, v.x, v.y, u, v.char, {
+        walkPhase: v.moving ? Math.floor(now / 180) % 2 : 0, working: false, toolFrame: 0
+      });
+    } });
+  }
+  /* 従業員（Yソートに混ぜる） */
+  ensureStaffViews();
+  S.staff.forEach(function (st, i) {
+    const sv = staffViews[i];
+    if (!sv) return;
+    drawables.push({ y: sv.y, f: function () {
+      const u = 3 * depthScale(sv.y);
+      drawChar(ctx, sv.x, sv.y, u, st, {
+        walkPhase: sv.walkPhase, working: false, toolFrame: 0
+      });
+      ctx.fillStyle = 'rgba(20,80,50,.85)';
+      ctx.font = '10px sans-serif';
+      const nm = st.name + '（従業員）';
+      ctx.fillText(nm, sv.x - ctx.measureText(nm).width / 2, sv.y - 20 * u - 4);
+    } });
+  });
+  /* キャラ（奥行きでスケールが変わる） */
+  drawables.push({ y: view.y, f: function () {
+    const u = 3 * depthScale(view.y);
+    const shakeX = view.working ? Math.sin(now / 45) * 1.6 : 0;   /* 作業中は道具を振る揺れ */
+    drawChar(ctx, view.x + shakeX, view.y, u, S.char, {
+      walkPhase: view.walkPhase, working: view.working,
+      toolFrame: Math.floor(now / 260) % 2
+    });
+    /* 名前 */
+    ctx.fillStyle = 'rgba(20,40,30,.75)';
+    ctx.font = '10px sans-serif';
+    const nm = S.char.name || '';
+    ctx.fillText(nm, view.x + shakeX - ctx.measureText(nm).width / 2, view.y - 20 * u - 4);
+  } });
+  drawables.sort(function (a, b) { return a.y - b.y; });
+  drawables.forEach(function (d) { d.f(); });
+
+  /* コイン粒子 */
+  view.coins = view.coins.filter(function (c) { return c.life > 0; });
+  view.coins.forEach(function (c) {
+    px(c.x, c.y, 8, 8, '#f2c53d'); px(c.x + 2, c.y + 2, 4, 4, '#d9a41f');
+  });
+
+  /* 作業パーティクル（木くず・土煙） */
+  view.particles.forEach(function (p) { px(p.x, p.y, p.size, p.size, p.color); });
+
+  /* 収入フローティング表示 */
+  view.floats.forEach(function (f) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+    ctx.fillStyle = '#a3540a';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.globalAlpha = 1;
+  });
+
+  /* 雨の演出：薄暗い幕と雨粒 */
+  if (wk === 'rain') {
+    px(0, 0, 480, 270, 'rgba(70,95,120,.10)');
+    for (let i = 0; i < 44; i++) {
+      const rx = ((i * 67) % 500) - 10;
+      const ry = ((i * 97 + now * 0.6) % 300) - 24;
+      px(rx, ry, 1.5, 10, 'rgba(120,170,220,.65)');
+    }
+  }
+}
+
+/* バイト中のキャラ・通行人の動き（街角シーン用） */
+function updateJobView(dt, now) {
+  const j = jobDef(S.job.type);
+  if (j.id === 'moving') {
+    /* トラック（x=84）⇔ 建物の入口（x=420）を往復。入口に着くたび荷物+1 */
+    const target = jobView.carryState === 'toTruck' ? 84 : 420;
+    jobView.dir = target > jobView.x ? 1 : -1;
+    const o = { x: jobView.x, y: GROUND_Y + 30, moving: false };
+    stepToward(o, target, GROUND_Y + 30, 80, dt);
+    jobView.x = o.x;
+    if (Math.abs(jobView.x - target) < 4) {
+      if (jobView.carryState === 'toTruck') {
+        jobView.carrying = true; jobView.carryState = 'toHouse';
+      } else {
+        jobView.carrying = false; jobView.carryState = 'toTruck';
+        jobView.handed++;
+        jobView.pops.push({ x: 396, y: GROUND_Y - 24, text: '📦 ' + jobView.handed + '個目', life: 1.2 });
+      }
+    }
+  } else {
+    /* ティッシュ／チラシ配り：通行人が近づくと受け取ってくれる */
+    jobView.spawnT -= dt;
+    if (jobView.spawnT <= 0 && jobView.peds.length < 5) {
+      jobView.spawnT = 0.9 + Math.random() * 0.9;
+      const fromLeft = Math.random() < 0.5;
+      const ri = function (n) { return Math.floor(Math.random() * n); };
+      jobView.peds.push({
+        x: fromLeft ? -16 : 496, y: GROUND_Y + 22 + Math.random() * 18,
+        dir: fromLeft ? 1 : -1, got: false, moving: true,
+        char: { hair: ri(3), hairColor: ri(6), clothes: ri(6), skin: ri(3) }
+      });
+    }
+    jobView.peds.forEach(function (p) {
+      p.x += p.dir * 52 * dt;
+      p.moving = true;
+      if (!p.got && Math.abs(p.x - jobView.x) < 13) {
+        p.got = true;
+        jobView.handed++;
+        jobView.pops.push({ x: jobView.x - 12, y: GROUND_Y - 14, text: j.icon + ' ' + jobView.handed + '人目', life: 1.1 });
+      }
+      if (Math.abs(p.x - jobView.x) < 34) jobView.dir = p.dir > 0 ? 1 : -1;  /* 近づく人の方を向く */
+    });
+    jobView.peds = jobView.peds.filter(function (p) { return p.x > -24 && p.x < 504; });
+  }
+  jobView.pops.forEach(function (p) { p.y -= 14 * dt; p.life -= dt; });
+  jobView.pops = jobView.pops.filter(function (p) { return p.life > 0; });
+}
+
+/* キャラの移動AI（描画フレーム側で進める）。島の面内を縦横2Dに歩く */
+function updateView(dt, now) {
+  let tx = view.targetX, ty = view.targetY, working = false;
+  if (!S.created) { view.working = false; return; }
+  view.workTarget = null;
+  if (S.job) { updateJobView(dt, now); view.working = false; return; }
+  if (S.phase === 'clear') {
+    const next = OBSTACLES.find(function (o) { return S.phaseProgress < o.threshold; });
+    if (next) { tx = next.x + (next.type === 'tree' ? 18 : 16); ty = next.y + 8; }
+    else { tx = 290; ty = FIELD_MID; }
+    working = Math.hypot(tx - view.x, ty - view.y) < 7;
+    if (working && next) {
+      view.workTarget = next;
+      spawnWorkParticles(next.x, next.y, next.type);
+    }
+  } else if (S.phase === 'build') {
+    if (S.buildMode === 'gather') { tx = GATHER_TREE_X + 18; ty = GATHER_TREE_Y + 8; }
+    else { tx = BUILD_X - 16; ty = BUILD_FRONT_Y; }
+    working = Math.hypot(tx - view.x, ty - view.y) < 7;
+    if (working) {
+      if (S.buildMode === 'gather') spawnWorkParticles(GATHER_TREE_X, GATHER_TREE_Y, 'tree');
+      else spawnWorkParticles(BUILD_X + 6, BUILD_FRONT_Y, 'build');
+    }
+  } else {
+    /* 稼働中は敷地内を2Dにお散歩。たまにコイン */
+    if (Math.hypot(tx - view.x, ty - view.y) < 5 || view.mode === 'idle') {
+      view.targetX = 30 + Math.random() * 400;
+      view.targetY = FIELD_TOP + Math.random() * (FIELD_BOT - FIELD_TOP);
+      view.mode = 'walk';
+    }
+    tx = view.targetX; ty = view.targetY;
+    if (now - view.lastCoinAt > 2600) {
+      view.lastCoinAt = now;
+      view.coins.push({ x: BUILD_X + 30 + Math.random() * 70, y: GROUND_Y - 56 + BUILD_DY, vy: -16, life: 1.2 });
+    }
+  }
+  const dx = tx - view.x, dy = ty - view.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 3) {
+    const step = Math.min(dist, 70 * dt);
+    view.x += dx / dist * step;
+    view.y += dy / dist * step;
+    if (Math.abs(dx) > 1) view.dir = dx > 0 ? 1 : -1;
+    view.walkPhase = Math.floor(now / 180) % 2;
+    view.working = false;
+  } else {
+    view.working = working;
+    view.walkPhase = 0;
+  }
+  view.coins.forEach(function (c) { c.y += c.vy * dt; c.life -= dt; });
+
+  /* ===== お客さん（営業中のみ来訪） ===== */
+  if (S.phase !== 'run') {
+    view.visitor = null;
+  } else if (!view.visitor) {
+    if (Math.random() < dt * 0.25) {   /* 平均すると数秒に1人 */
+      const fromLeft = Math.random() < 0.5;
+      const ri = function (n) { return Math.floor(Math.random() * n); };
+      view.visitor = {
+        x: fromLeft ? -14 : 494, y: FIELD_MID + (Math.random() * 20 - 10),
+        state: 'in', stayT: 0, exitX: fromLeft ? -20 : 500, moving: false,
+        char: { hair: ri(3), hairColor: ri(6), clothes: ri(6), skin: ri(3) }
+      };
+    }
+  } else {
+    const v = view.visitor;
+    const doorX = BUILD_X + BUILD_W / 2, doorY = BUILD_FRONT_Y + 6;
+    if (v.state === 'in') {
+      if (stepToward(v, doorX, doorY, 55, dt) < 4) {
+        v.state = 'stay'; v.stayT = 1.6; v.moving = false;
+        view.coins.push({ x: doorX - 4, y: GROUND_Y - 40 + BUILD_DY, vy: -18, life: 1.2 });  /* お会計コイン */
+      }
+    } else if (v.state === 'stay') {
+      v.stayT -= dt;
+      if (v.stayT <= 0) v.state = 'out';
+    } else {
+      stepToward(v, v.exitX, v.y, 55, dt);
+      if (v.x <= -16 || v.x >= 496) view.visitor = null;
+    }
+  }
+
+  /* ===== 従業員の動き ===== */
+  ensureStaffViews();
+  staffViews.forEach(function (sv) {
+    if (Math.hypot(sv.targetX - sv.x, sv.targetY - sv.y) < 6) {
+      if (S.phase === 'run' && Math.random() < 0.5) {
+        /* 接客：建物の前を行き来する */
+        sv.targetX = BUILD_X + 16 + Math.random() * (BUILD_W - 32);
+        sv.targetY = BUILD_FRONT_Y + 2 + Math.random() * 12;
+      } else {
+        sv.targetX = 24 + Math.random() * 420;
+        sv.targetY = FIELD_TOP + Math.random() * (FIELD_BOT - FIELD_TOP);
+      }
+    }
+    stepToward(sv, sv.targetX, sv.targetY, 58, dt);
+    sv.walkPhase = sv.moving ? Math.floor(now / 180) % 2 : 0;
+  });
+
+  /* パーティクルとフローティング表示の寿命 */
+  view.particles.forEach(function (p) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 170 * dt; p.life -= dt;
+  });
+  view.particles = view.particles.filter(function (p) { return p.life > 0; });
+  view.floats.forEach(function (f) { f.y -= 15 * dt; f.life -= dt; });
+  view.floats = view.floats.filter(function (f) { return f.life > 0; });
+}
+
+/* ============================================================
+   UI描画
+   ============================================================ */
+const $ = function (id) { return document.getElementById(id); };
+let toastTimer = null;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+}
+
+function renderDynamic() {
+  $('rWood').textContent = fmt(S.wood);
+  $('rStone').textContent = fmt(S.stone);
+  $('rMoney').textContent = fmt(S.money);
+  $('rCredit').textContent = fmt(S.credit);
+  $('pWood').textContent = S.phase === 'clear' ? '+' + rateWood().toFixed(1) + '/秒' : (S.phase === 'build' && S.buildMode === 'gather' ? '調達中' : '');
+  $('pStone').textContent = S.phase === 'clear' ? '+' + rateStone().toFixed(1) + '/秒' : '';
+  $('pMoney').textContent = S.phase === 'run' ? (S.job ? 'バイト中で営業停止' : '+' + fmt(rateIncome()) + '/秒') : '';
+  $('pCredit').textContent = '';
+
+  const chip = $('boostChip');
+  if (boostActive()) { chip.classList.add('on'); $('boostLeft').textContent = fmtTime(S.boostUntil - Date.now()); }
+  else chip.classList.remove('on');
+
+  const phaseNames = {
+    clear: '🌴 整地中',
+    build: S.buildMode === 'gather' ? '🪵 資材調達中' : '🏗️ 建設中',
+    run: S.job ? '🧻 バイト中（' + jobDef(S.job.type).name + '）' : '💼 営業中'
+  };
+  $('phaseName').textContent = phaseNames[S.phase];
+  $('charLine').textContent = (S.char.name || '-') + ' ／ ' + tierDef().name + '（移転' + S.moves + '回）';
+
+  /* 大きなフェーズラベルチップ */
+  const pchip = $('phaseChip');
+  if (pchip) {
+    if (S.phase === 'clear') {
+      const remain = OBSTACLES.filter(function (o) { return S.phaseProgress < o.threshold; }).length;
+      pchip.textContent = '🌲 整地中（残り' + remain + '個）';
+      pchip.className = 'phasechip chip-clear';
+    } else if (S.phase === 'build') {
+      pchip.textContent = S.buildMode === 'gather' ? '🪵 資材を調達中' : '🔨 建設中 ' + Math.floor(S.phaseProgress) + '%';
+      pchip.className = 'phasechip chip-build';
+    } else if (S.job) {
+      pchip.textContent = jobDef(S.job.type).icon + ' バイト中（' + jobDef(S.job.type).name + '）残り' + Math.max(0, Math.ceil(S.job.left)) + '秒';
+      pchip.className = 'phasechip chip-job';
+    } else {
+      pchip.textContent = '💰 営業中';
+      pchip.className = 'phasechip chip-run';
+    }
+  }
+
+  /* バイト／従業員／工具セットのUI */
+  const jb = $('jobBtn');
+  if (jb) {
+    if (S.job) { jb.disabled = true; jb.textContent = 'バイト中です…（' + jobDef(S.job.type).name + '）'; }
+    else if (S.phase !== 'run') { jb.disabled = true; jb.textContent = '営業が始まったらバイトに行けます'; }
+    else { jb.disabled = false; jb.textContent = 'バイトに行く（その間、営業は止まります）'; }
+  }
+  const jq = $('jobQuit');
+  if (jq) jq.classList.toggle('on', !!S.job);
+  const sb = $('staffBtn');
+  if (sb) {
+    const si = $('staffInfo');
+    const names = S.staff.map(function (s) { return s.name; }).join('、');
+    si.innerHTML = '<div class="item"><div class="info"><div class="nm">従業員 ' + S.staff.length + '/' + STAFF_MAX + '人' +
+      (names ? '（' + names + '）' : '') + '</div>' +
+      '<div class="ds">永続スタッフです。営業収入が1人につき +' + Math.round(STAFF_INCOME_PER * 100) + '%、移転しても一緒に来ます</div></div>' +
+      (S.staff.length ? '<span class="owned">在籍中</span>' : '') + '</div>';
+    if (S.staff.length >= STAFF_MAX) { sb.disabled = true; sb.textContent = '従業員は満員です（試作では最大' + STAFF_MAX + '人）'; }
+    else { sb.disabled = S.money < staffCost(); sb.textContent = '従業員を雇う（¥' + fmt(staffCost()) + '）'; }
+  }
+  const tb = $('toolBtn');
+  if (tb) {
+    const ti = $('toolInfo');
+    ti.innerHTML = '<div class="item"><div class="info"><div class="nm">工具セット（' + tierDef().name + '用）</div>' +
+      '<div class="ds">このティアの整地・建設速度 +' + Math.round((TOOLSET_MULT - 1) * 100) + '%。ティアごとに1回だけ買えます</div></div>' +
+      (hasToolSet() ? '<span class="owned">購入済み</span>' : '') + '</div>';
+    if (hasToolSet()) { tb.disabled = true; tb.textContent = '工具セットは購入済みです'; }
+    else { tb.disabled = S.money < toolSetCost(); tb.textContent = '工具セットを買う（¥' + fmt(toolSetCost()) + '）'; }
+  }
+  /* 車両・重機のUI */
+  [['truck', 'truckBtn', 'truckInfo'], ['shovel', 'shovelBtn', 'shovelInfo']].forEach(function (cfg) {
+    const v = VEHICLES[cfg[0]];
+    const btn = $(cfg[1]);
+    if (!btn) return;
+    const info = $(cfg[2]);
+    if (info) {
+      info.innerHTML = '<div class="item"><div class="info"><div class="nm">' + v.name + '</div>' +
+        '<div class="ds">' + v.desc + '。会社の車両なので移転しても一緒に来ます</div></div>' +
+        (S.vehicles[cfg[0]] ? '<span class="owned">購入済み</span>' : '') + '</div>';
+    }
+    if (S.vehicles[cfg[0]]) { btn.disabled = true; btn.textContent = v.name + 'は購入済みです'; }
+    else if (tierIdx() < v.needTier) { btn.disabled = true; btn.textContent = v.name + 'は「' + TIERS[v.needTier].name + '」（移転' + v.needTier + '回）から買えます'; }
+    else { btn.disabled = S.money < v.cost; btn.textContent = v.name + 'を買う（¥' + fmt(v.cost) + '）'; }
+  });
+  /* 天候チップ（営業中のみ、フェーズチップ付近に表示） */
+  const wchip = $('weatherChip');
+  if (wchip) {
+    if (S.phase === 'run' && !S.job) {
+      const w = WEATHERS[S.weather.kind] || WEATHERS.sunny;
+      wchip.textContent = w.icon + ' ' + w.name + '（' + w.label + '）';
+      wchip.classList.add('on');
+    } else {
+      wchip.classList.remove('on');
+    }
+  }
+  if (S.job) {
+    $('phaseBar').style.width = Math.min(100, (S.job.total - Math.max(0, S.job.left)) / S.job.total * 100) + '%';
+    $('goalLine').textContent = 'バイト中：' + jobDef(S.job.type).name + ' ／ ' +
+      (S.job.type === 'moving' ? '運んだ荷物 ' + jobView.handed + ' 個' : '受け取った人 ' + jobView.handed + ' 人') +
+      ' ／ 終了で賃金 ¥' + fmt(S.job.wage) + '（営業収入は止まっています）';
+  } else if (S.phase === 'run') {
+    $('phaseBar').style.width = Math.min(100, S.money / goalAmount() * 100) + '%';
+    $('goalLine').textContent = '移転目標 ¥' + fmt(goalAmount()) + ' まで あと ¥' + fmt(Math.max(0, goalAmount() - S.money));
+  } else if (S.phase === 'build') {
+    const c = buildCost();
+    $('phaseBar').style.width = S.phaseProgress + '%';
+    $('goalLine').textContent = '建設 ' + Math.floor(S.phaseProgress) + '% ／ 必要資材：木材' + fmt(c.wood) + '・石材' + fmt(c.stone) + '（総量）';
+  } else {
+    $('phaseBar').style.width = S.phaseProgress + '%';
+    $('goalLine').textContent = '整地率 ' + Math.floor(S.phaseProgress) + '% ／ 木と岩を片付けています';
+  }
+
+  /* 強化ボタンの活性だけ追随 */
+  UPGRADES.forEach(function (u) {
+    const b = $('upBtn_' + u.id);
+    if (!b) return;
+    if (S.up[u.id] >= u.max) { b.disabled = true; b.textContent = 'MAX'; }
+    else { b.disabled = S.money < upgradeCost(u); b.textContent = '¥' + fmt(upgradeCost(u)); }
+  });
+  /* 移転ボタン */
+  const mb = $('moveBtn');
+  if (mb) {
+    mb.disabled = !canMove();
+    mb.textContent = S.phase !== 'run' ? '建物を完成させると移転できます'
+      : canMove() ? '新しい土地へ移転する（信用 +' + creditGainOnMove() + '）'
+      : '移転まで あと ¥' + fmt(goalAmount() - S.money);
+  }
+  /* 広告ボタン */
+  updateAdButtons();
+}
+
+function renderUpgrades() {
+  const box = $('upList');
+  box.innerHTML = '';
+  UPGRADES.forEach(function (u) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<div class="info"><div class="nm">' + u.name +
+      '<span class="lv">Lv.' + S.up[u.id] + '</span></div><div class="ds">' + u.desc + '</div></div>';
+    const b = document.createElement('button');
+    b.className = 'buy'; b.id = 'upBtn_' + u.id;
+    b.addEventListener('click', function () { buyUpgrade(u.id); });
+    row.appendChild(b);
+    box.appendChild(row);
+  });
+}
+function renderMove() {
+  const nextName = S.moves + 1 <= 3 ? TIERS[Math.min(3, S.moves + 1)].name : '自社ビル（さらに倍率アップ）';
+  $('moveInfo').innerHTML =
+    '<div class="item"><div class="info"><div class="nm">現在の建物：' + tierDef().name + '</div>' +
+    '<div class="ds">次の移転先：' + nextName + ' ／ 全体倍率は移転のたび ×1.5</div></div></div>' +
+    '<div class="item"><div class="info"><div class="nm">移転でもらえる信用：' + creditGainOnMove() + '</div>' +
+    '<div class="ds">条件：営業中に資金 ¥' + fmt(goalAmount()) + ' を貯める（移転で資金と強化はリセット）</div></div></div>';
+  const box = $('treeList');
+  box.innerHTML = '';
+  CREDIT_TREE.forEach(function (t) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<div class="info"><div class="nm">' + t.name + '</div><div class="ds">' + t.desc + '</div></div>';
+    if (S.tree[t.id]) {
+      const s = document.createElement('span'); s.className = 'owned'; s.textContent = '解放済み';
+      row.appendChild(s);
+    } else {
+      const b = document.createElement('button');
+      b.className = 'buy'; b.id = 'treeBtn_' + t.id; b.textContent = '⭐' + t.cost;
+      b.disabled = S.credit < t.cost;
+      b.addEventListener('click', function () { buyCredit(t.id); });
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  });
+}
+function renderJobs() {
+  const box = $('jobList');
+  if (!box) return;
+  box.innerHTML = '';
+  JOBS.forEach(function (j) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<div class="info"><div class="nm">' + j.icon + ' ' + j.name + '</div>' +
+      '<div class="ds">' + j.sec + '秒 ／ 賃金 ¥' + fmt(jobWage(j)) + '（この間、事務所の営業収入は止まります）</div></div>';
+    const b = document.createElement('button');
+    b.className = 'buy'; b.textContent = '行く';
+    b.addEventListener('click', function () { startJob(j.id); });
+    row.appendChild(b);
+    box.appendChild(row);
+  });
+}
+function renderSettings() {
+  $('setInfo').textContent = 'キャラ：' + (S.char.name || '-') + ' ／ 移転回数：' + S.moves +
+    ' ／ 累計収入：¥' + fmt(S.totalMoney) + ' ／ 信用ツリー解放：' +
+    CREDIT_TREE.filter(function (t) { return S.tree[t.id]; }).length + '/' + CREDIT_TREE.length;
+}
+function renderAll() { renderUpgrades(); renderMove(); renderAds(); renderJobs(); renderSettings(); renderDynamic(); }
+
+/* ============================================================
+   広告報酬（試作モック）
+   ============================================================
+   本番では playAdReward の中身を広告タグに差し替える：
+   Web版…忍者AdMax 等のリワード広告 / アプリ版…AdMob リワード広告
+   呼び出し側は playAdReward(function(){ 報酬付与 }) の形を維持すること。
+   ============================================================ */
+let adPlaying = false;
+function playAdReward(onReward) {
+  if (adPlaying) return;
+  adPlaying = true;
+  const modal = $('adModal');
+  const bar = $('adBar');
+  const sec = $('adSec');
+  modal.classList.add('open');
+  const started = Date.now();
+  const iv = setInterval(function () {
+    const p = Math.min(1, (Date.now() - started) / 5000);
+    bar.style.width = (p * 100) + '%';
+    sec.textContent = Math.ceil(5 - p * 5).toString();
+    if (p >= 1) {
+      clearInterval(iv);
+      modal.classList.remove('open');
+      adPlaying = false;
+      if (typeof onReward === 'function') onReward();
+    }
+  }, 100);
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function ensureAdDay() {
+  if (S.adMatDay !== todayStr()) { S.adMatDay = todayStr(); S.adMatCount = 0; }
+}
+function matGrant() {
+  const wood = Math.round(50 * Math.pow(3, tierIdx()) * multGather());
+  return { wood: wood, stone: Math.round(wood / 2) };
+}
+function useAdBoost() {
+  const now = Date.now();
+  if (boostActive() || now < S.boostReadyAt) return;
+  playAdReward(function () {
+    const t = Date.now();
+    S.boostUntil = t + AD_BOOST_MS;
+    S.boostReadyAt = t + AD_BOOST_MS + AD_BOOST_CD_MS;
+    showToast('収入2倍ブースト発動！（30分間）');
+    renderAll(); saveGame();
+  });
+}
+function useAdMaterial() {
+  ensureAdDay();
+  if (S.adMatCount >= AD_MAT_PER_DAY || Date.now() < S.adMatReadyAt) return;
+  playAdReward(function () {
+    const g = matGrant();
+    S.wood += g.wood; S.stone += g.stone;
+    S.adMatCount += 1;
+    S.adMatReadyAt = Date.now() + AD_MAT_CD_MS;
+    showToast('資材ボーナス！ 木材 +' + fmt(g.wood) + ' ／ 石材 +' + fmt(g.stone));
+    renderAll(); saveGame();
+  });
+}
+function renderAds() {
+  ensureAdDay();
+  const g = matGrant();
+  const box = $('adList');
+  box.innerHTML = '';
+  const mk = function (title, desc, btnId, handler) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<div class="info"><div class="nm">' + title + '</div><div class="ds">' + desc + '</div></div>';
+    const b = document.createElement('button');
+    b.className = 'adbtn'; b.id = btnId;
+    b.addEventListener('click', handler);
+    row.appendChild(b);
+    box.appendChild(row);
+  };
+  mk('🚀 収入2倍ブースト', '30分間、すべての収入が2倍になります', 'adBoostBtn', useAdBoost);
+  mk('🪵 資材ボーナス', '木材 +' + fmt(g.wood) + ' ／ 石材 +' + fmt(g.stone) + ' を即時付与（本日あと ' +
+     (AD_MAT_PER_DAY - S.adMatCount) + ' 回）', 'adMatBtn', useAdMaterial);
+  updateAdButtons();
+}
+function updateAdButtons() {
+  const now = Date.now();
+  const bb = $('adBoostBtn');
+  if (bb) {
+    if (boostActive()) { bb.disabled = true; bb.textContent = 'ブースト中 ' + fmtTime(S.boostUntil - now); }
+    else if (now < S.boostReadyAt) { bb.disabled = true; bb.textContent = 'あと ' + fmtTime(S.boostReadyAt - now); }
+    else { bb.disabled = false; bb.textContent = '📺 広告を見る'; }
+  }
+  const mb2 = $('adMatBtn');
+  if (mb2) {
+    ensureAdDay();
+    if (S.adMatCount >= AD_MAT_PER_DAY) { mb2.disabled = true; mb2.textContent = '本日分は終了'; }
+    else if (now < S.adMatReadyAt) { mb2.disabled = true; mb2.textContent = 'あと ' + fmtTime(S.adMatReadyAt - now); }
+    else { mb2.disabled = false; mb2.textContent = '📺 広告を見る'; }
+  }
+}
+
+/* ============================================================
+   オフライン収益
+   ============================================================ */
+let pendingOffline = null;
+function computeOffline() {
+  const now = Date.now();
+  const el = Math.min(OFFLINE_CAP_SEC, (now - (S.lastSeen || now)) / 1000);
+  if (el < 60) return null;
+  const g = { sec: el, money: 0, wood: 0, stone: 0, prog: 0 };
+  if (S.phase === 'run') {
+    g.money = rateIncome() * el * 0.5;
+  } else if (S.phase === 'clear') {
+    g.prog = Math.min(99 - S.phaseProgress, rateClear() * el * 0.5);
+    g.wood = rateWood() * el * 0.5;
+    g.stone = rateStone() * el * 0.5;
+  } else if (S.phase === 'build') {
+    g.prog = Math.min(99 - S.phaseProgress, rateBuild() * el * 0.5);
+  }
+  if (g.money < 1 && g.wood < 1 && g.prog < 1) return null;
+  return g;
+}
+function applyOffline(mult) {
+  if (!pendingOffline) return;
+  const g = pendingOffline;
+  S.money += g.money * mult;
+  S.totalMoney += g.money * mult;
+  S.wood += g.wood * mult;
+  S.stone += g.stone * mult;
+  S.phaseProgress = Math.min(99, S.phaseProgress + g.prog * mult);
+  pendingOffline = null;
+  $('offlineModal').classList.remove('open');
+  renderAll(); saveGame();
+}
+function showOfflinePopup(g) {
+  const h = Math.floor(g.sec / 3600), m = Math.floor((g.sec % 3600) / 60);
+  let txt = '不在時間：約' + (h > 0 ? h + '時間' : '') + m + '分（効率50%で計算）\n';
+  if (g.money >= 1) txt += '資金 +¥' + fmt(g.money) + '\n';
+  if (g.wood >= 1) txt += '木材 +' + fmt(g.wood) + ' ／ 石材 +' + fmt(g.stone) + '\n';
+  if (g.prog >= 1) txt += '作業の進捗 +' + Math.floor(g.prog) + '%\n';
+  $('offlineText').innerText = txt;
+  $('offlineModal').classList.add('open');
+}
+
+/* ============================================================
+   キャラメイク
+   ============================================================ */
+const cmSel = { hair: 0, hairColor: 0, clothes: 0, skin: 0 };
+function drawCmPreview() {
+  const c = $('cmCv');
+  const g = c.getContext('2d');
+  g.fillStyle = '#bfe8ff'; g.fillRect(0, 0, 96, 120);
+  g.fillStyle = '#57b24a'; g.fillRect(0, 104, 96, 16);
+  drawChar(g, 48, 106, 4, cmSel, { walkPhase: 0, working: false, toolFrame: 0 });
+}
+function buildSwatches(boxId, items, key, isColor) {
+  const box = $(boxId);
+  box.innerHTML = '';
+  items.forEach(function (it, i) {
+    const b = document.createElement('button');
+    b.className = 'sw' + (isColor ? '' : ' txt') + (cmSel[key] === i ? ' sel' : '');
+    if (isColor) b.style.background = it;
+    else b.textContent = it;
+    b.addEventListener('click', function () { cmSel[key] = i; buildAllSwatches(); drawCmPreview(); });
+    box.appendChild(b);
+  });
+}
+function buildAllSwatches() {
+  buildSwatches('cmHair', HAIR_STYLES, 'hair', false);
+  buildSwatches('cmHairColor', HAIR_COLORS, 'hairColor', true);
+  buildSwatches('cmClothes', CLOTHES_COLORS, 'clothes', true);
+  buildSwatches('cmSkin', SKIN_COLORS, 'skin', true);
+}
+function startWith(name, hair, hairColor, clothes, skin) {
+  S.char = { name: name || 'ななし', hair: hair, hairColor: hairColor, clothes: clothes, skin: skin };
+  S.created = true;
+  $('charmake').classList.remove('open');
+  showToast(S.char.name + ' の事務所づくり、スタート！');
+  renderAll(); saveGame();
+}
+
+/* ============================================================
+   フルスクリーン表示 & ボトムシート制御
+   ============================================================ */
+function fitCanvas() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = window.innerWidth || 480;
+  const h = window.innerHeight || 270;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+}
+const SHEET_KEYS = ['up', 'move', 'ad', 'set'];
+let openSheetKey = null;
+function setSheet(key) {
+  openSheetKey = key || null;
+  document.querySelectorAll('.tabbar button').forEach(function (b) {
+    b.classList.toggle('on', b.dataset.tab === openSheetKey);
+  });
+  SHEET_KEYS.forEach(function (k) {
+    $('tab-' + k).classList.toggle('hidden', k !== openSheetKey);
+  });
+  $('panelSheet').classList.toggle('open', !!openSheetKey);
+}
+function getSheet() { return openSheetKey; }
+
+/* ============================================================
+   プレイ人数カウンタ（JSONP方式。COUNTER_URLが空の間は何もしない）
+   ============================================================ */
+function initPlayCounter() {
+  if (!COUNTER_URL) return;
+  try {
+    if (sessionStorage.getItem('boku_jimusho_counted')) return;   /* セッションに1回だけ */
+    sessionStorage.setItem('boku_jimusho_counted', '1');
+  } catch (e) { return; }
+  window.__jimushoPlaysCb = function (data) {
+    const n = data && (typeof data.plays === 'number' ? data.plays : data.count);
+    if (typeof n !== 'number') return;
+    const el = $('playCount');
+    if (!el) return;
+    el.textContent = 'これまで ' + n.toLocaleString() + ' 人が遊んでくれました';
+    el.style.display = 'block';
+  };
+  const sc = document.createElement('script');
+  sc.src = COUNTER_URL + '?mode=count&callback=__jimushoPlaysCb';
+  sc.async = true;
+  (document.head || document.body).appendChild(sc);
+}
+
+/* ============================================================
+   初期化とメインループ
+   ============================================================ */
+function init() {
+  const had = loadGame();
+  fitCanvas();
+  setSheet(null);
+  /* タブバー：同じタブ再タップで閉じる。シーンをタップしても閉じる */
+  document.querySelectorAll('.tabbar button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setSheet(openSheetKey === b.dataset.tab ? null : b.dataset.tab);
+    });
+  });
+  $('sheetClose').addEventListener('click', function () { setSheet(null); });
+  cv.addEventListener('pointerdown', function () { if (openSheetKey) setSheet(null); });
+  window.addEventListener('resize', fitCanvas);
+  $('moveBtn').addEventListener('click', function () { doMove(); });
+  $('jobBtn').addEventListener('click', function () { if (canStartJob()) $('jobModal').classList.add('open'); });
+  $('jobCancel').addEventListener('click', function () { $('jobModal').classList.remove('open'); });
+  $('jobQuit').addEventListener('click', function () { quitJob(); });
+  $('staffBtn').addEventListener('click', function () { hireStaff(); });
+  $('toolBtn').addEventListener('click', function () { buyToolSet(); });
+  $('truckBtn').addEventListener('click', function () { buyVehicle('truck'); });
+  $('shovelBtn').addEventListener('click', function () { buyVehicle('shovel'); });
+  $('feedbackBtn').addEventListener('click', function () { window.open(FORM_URL, '_blank'); });
+  $('thanksFormBtn').addEventListener('click', function () { window.open(FORM_URL, '_blank'); });
+  $('thanksClose').addEventListener('click', function () { $('thanksModal').classList.remove('open'); });
+  initPlayCounter();
+  $('saveBtn').addEventListener('click', function () { saveGame(); showToast('セーブしました'); });
+  $('delBtn').addEventListener('click', function () {
+    if (confirm('セーブデータを削除して最初からやり直しますか？')) { wipeSave(); location.reload(); }
+  });
+  $('offNormal').addEventListener('click', function () { applyOffline(1); });
+  $('offDouble').addEventListener('click', function () {
+    playAdReward(function () { applyOffline(2); showToast('オフライン収益が2倍になりました！'); });
+  });
+  $('cmStart').addEventListener('click', function () {
+    startWith($('cmName').value.trim(), cmSel.hair, cmSel.hairColor, cmSel.clothes, cmSel.skin);
+  });
+
+  renderAll();
+  if (!had || !S.created) {
+    buildAllSwatches(); drawCmPreview();
+    $('charmake').classList.add('open');
+  } else {
+    pendingOffline = computeOffline();
+    if (pendingOffline) showOfflinePopup(pendingOffline);
+  }
+
+  /* メインループ */
+  let last = performance.now();
+  function frame(nowMs) {
+    const dt = Math.min(0.1, (nowMs - last) / 1000);
+    last = nowMs;
+    update(dt);
+    updateView(dt, nowMs);
+    drawScene(nowMs);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  setInterval(renderDynamic, 250);
+  setInterval(saveGame, 5000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveGame(); });
+  window.addEventListener('beforeunload', saveGame);
+}
+init();
+
+/* テスト用ハンドル（通常プレイでは未使用） */
+window.__game = {
+  getState: function () { return S; },
+  getView: function () { return view; },
+  startWith: startWith,
+  update: update,
+  doMove: doMove,
+  canMove: canMove,
+  buyUpgrade: buyUpgrade,
+  buyCredit: buyCredit,
+  startJob: startJob,
+  quitJob: quitJob,
+  canStartJob: canStartJob,
+  jobWage: jobWage,
+  JOBS: JOBS,
+  hireStaff: hireStaff,
+  canHireStaff: canHireStaff,
+  staffCost: staffCost,
+  buyToolSet: buyToolSet,
+  canBuyToolSet: canBuyToolSet,
+  toolSetCost: toolSetCost,
+  hasToolSet: hasToolSet,
+  buyVehicle: buyVehicle,
+  canBuyVehicle: canBuyVehicle,
+  VEHICLES: VEHICLES,
+  WEATHERS: WEATHERS,
+  weatherMult: weatherMult,
+  FORM_URL: FORM_URL,
+  COUNTER_URL: COUNTER_URL,
+  rateWood: rateWood,
+  rateStone: rateStone,
+  updateView: updateView,
+  rateIncome: rateIncome,
+  rateClear: rateClear,
+  rateBuild: rateBuild,
+  getStaffViews: function () { ensureStaffViews(); return staffViews; },
+  getJobView: function () { return jobView; },
+  computeOffline: computeOffline,
+  playAdReward: playAdReward,
+  useAdBoost: useAdBoost,
+  useAdMaterial: useAdMaterial,
+  fmt: fmt,
+  drawScene: drawScene,
+  fitCanvas: fitCanvas,
+  setSheet: setSheet,
+  getSheet: getSheet
+};
+</script>
+</body>
+</html>
