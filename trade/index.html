@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEGトレードルーム | ひすプロ</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05080f;color:#dbe7ff;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;padding:12px}
+.wrap{max-width:980px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+h1{font-size:1.35rem;letter-spacing:.06em;color:#fff;text-shadow:0 0 14px #22d3ee}
+.badge{background:#3b0764;border:1px solid #e879f9;color:#f5d0fe;border-radius:999px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
+.updated{margin-left:auto;font-size:.8rem;color:#8fa3c8}
+.err{background:#450a0a;border:1px solid #ff5d73;color:#fecdd3;border-radius:8px;padding:10px;text-align:center;margin-bottom:12px}
+.ticker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tick{flex:1 1 140px;background:#0b1322;border:1px solid #1e2c47;border-radius:8px;padding:8px 10px}
+.tick .sym{font-weight:700;color:#7dd3fc}
+.tick .tprice{color:#fff;font-weight:600}
+.tick .tscore{font-size:.75rem;color:#8fa3c8;margin-top:2px}
+.tick .tscore b{color:#e879f9}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;margin-bottom:12px}
+.card{background:#0b1322;border:1px solid #1e2c47;border-radius:10px;padding:10px 12px;min-height:100px}
+.card h3{font-size:.85rem;letter-spacing:.12em;margin-bottom:4px}
+.card .stat{font-size:.78rem;color:#8fa3c8}
+.card .val{font-size:.95rem;color:#fff;font-weight:600;margin-top:2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#34f5a3;box-shadow:0 0 8px #34f5a3;margin-right:6px;vertical-align:middle}
+.bar{height:6px;background:#1e2c47;border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e879f9,#22d3ee);border-radius:3px}
+.c-chief{border-color:#8a6d1f}.c-chief h3{color:#ffd166}
+.c-scan{border-color:#7f1d2d}.c-scan h3{color:#ff5d73}
+.c-vet{border-color:#701a75}.c-vet h3{color:#e879f9}
+.c-size{border-color:#1e3a5f}.c-size h3{color:#60a5fa}
+.c-fills{border-color:#713f12}.c-fills h3{color:#facc15}
+.c-risk{border-color:#7c2d12}.c-risk h3{color:#fb923c}
+.office-wrap{background:#070d1a;border:1px solid #27395e;border-radius:12px;padding:10px;margin-bottom:12px}
+canvas.office{width:100%;height:auto;image-rendering:pixelated;display:block}
+.chartbox{margin-top:10px;border-top:1px solid #1e2c47;padding-top:8px}
+canvas.chart{width:100%;height:auto;display:block}
+.chartmeta{font-size:.75rem;color:#8fa3c8;margin-top:4px;text-align:right}
+.balance{text-align:center;background:#0b1322;border:1px solid #1e2c47;border-radius:12px;padding:16px 12px;margin-bottom:12px}
+.balance .lbl{font-size:.8rem;color:#8fa3c8;letter-spacing:.15em}
+.balance .eq{font-size:2.5rem;font-weight:800;color:#fff;text-shadow:0 0 18px rgba(52,245,163,.45);line-height:1.15}
+.balance .sub{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:center;margin-top:6px;font-size:.95rem}
+.pos{color:#34f5a3}.neg{color:#ff5d73}
+.panel{background:#0b1322;border:1px solid #1e2c47;border-radius:12px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:1rem;color:#7dd3fc;margin-bottom:8px;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:6px 8px;border-bottom:1px solid #1e2c47;text-align:right;white-space:nowrap}
+th{color:#8fa3c8;font-weight:600}
+th:first-child,td:first-child{text-align:left}
+.tblwrap{overflow-x:auto}
+.empty{color:#8fa3c8;font-size:.9rem;padding:8px 0}
+footer{color:#5b6b8c;font-size:.75rem;text-align:center;padding:10px 4px;line-height:1.7}
+footer a{color:#7dd3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>🤖 MEGトレードルーム</h1>
+  <span class="badge">ペーパートレード（仮想資金 $1,000）</span>
+  <span class="updated" id="updatedAt">最終更新 —</span>
+</header>
+
+<div class="err" id="loadError" hidden>データを取得できませんでした</div>
+
+<div class="ticker" id="ticker"></div>
+
+<section class="agents">
+  <div class="card c-chief">
+    <h3>👑 CHIEF</h3>
+    <div class="stat"><span class="dot"></span>Online／統括中</div>
+    <div class="val" id="chiefEquity">—</div>
+    <div class="val" id="chiefPnl">—</div>
+  </div>
+  <div class="card c-scan">
+    <h3>📡 SCAN</h3>
+    <div class="stat">Scanning... 6 pairs</div>
+    <div class="val">最終スキャン</div>
+    <div class="val" id="scanTime">—</div>
+  </div>
+  <div class="card c-vet">
+    <h3>🔍 VET</h3>
+    <div class="stat">Analyzing...</div>
+    <div class="val" id="vetTop">—</div>
+    <div class="val" id="vetScore">Score: —</div>
+    <div class="bar"><i id="vetBarFill"></i></div>
+  </div>
+  <div class="card c-size">
+    <h3>📐 SIZE</h3>
+    <div class="stat">Risk 1% per trade</div>
+    <div class="val">現金残高</div>
+    <div class="val" id="sizeCash">—</div>
+  </div>
+  <div class="card c-fills">
+    <h3>🧾 FILLS</h3>
+    <div class="stat">約定数</div>
+    <div class="val" id="fillsCount">—</div>
+    <div class="val" id="fillsLast">—</div>
+  </div>
+  <div class="card c-risk">
+    <h3>🛡 RISK</h3>
+    <div class="stat">保有 <span id="riskPos">— / 3</span></div>
+    <div class="val" id="riskDay">—</div>
+    <div class="val">キルスイッチ <span id="riskKs">—</span></div>
+  </div>
+</section>
+
+<section class="office-wrap">
+  <canvas class="office" id="office" width="480" height="270"></canvas>
+  <div class="chartbox">
+    <canvas class="chart" id="chart" width="480" height="120"></canvas>
+    <div class="chartmeta" id="chartMeta">資産曲線：データ蓄積中</div>
+  </div>
+</section>
+
+<section class="balance">
+  <div class="lbl">残高 ・ ライブ（仮想）</div>
+  <div class="eq" id="bigEquity">—</div>
+  <div class="sub">
+    <span>開始来損益 <b id="totalPnl">—</b></span>
+    <span>本日損益 <b id="dayPnl">—</b></span>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>保有ポジション</h2>
+  <div class="empty" id="positionsEmpty">現在ポジションはありません</div>
+  <div class="tblwrap">
+  <table id="positionsTable" hidden>
+    <thead><tr><th>銘柄</th><th>数量</th><th>取得価格</th><th>現在価格</th><th>含み損益</th><th>損切り</th><th>利確</th></tr></thead>
+    <tbody id="positionsBody"></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>最近の取引履歴</h2>
+  <div class="empty" id="tradesEmpty">まだ取引はありません</div>
+  <div class="tblwrap">
+  <table id="tradesTable" hidden>
+    <thead><tr><th>時刻</th><th>銘柄</th><th>売買</th><th>価格</th><th>損益</th></tr></thead>
+    <tbody id="tradesBody"></tbody>
+  </table>
+  </div>
+</section>
+
+<footer>
+  MEGトレードルームはペーパートレード（仮想資金によるシミュレーション）です。実際の資産は一切使っていません。<br>
+  <a href="../index.html">← ひすプロ トップへ</a>
+</footer>
+
+</div>
+<script>
+var RELAY_URL = 'https://script.google.com/macros/s/AKfycbwzh3I9hL4kRBYGNk96NnLZYUeD9Wa3zasqj19_en_0kWYhkQvq-U0LDIFq0F6IvT88Tw/exec';
+
+function $(id){ return document.getElementById(id); }
+
+function fmtUSD(v){
+  if (v == null || isNaN(v)) return '—';
+  var s = Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  return (v < 0 ? '-$' : '$') + s;
+}
+function fmtSignedUSD(v){
+  if (v == null || isNaN(v)) return '—';
+  var s = Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  return (v < 0 ? '-$' : '+$') + s;
+}
+function fmtPrice(p){
+  if (p == null || isNaN(p)) return '—';
+  var d = p >= 100 ? 2 : (p >= 1 ? 3 : 5);
+  return '$' + Number(p).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+}
+function fmtPct(v){
+  if (v == null || isNaN(v)) return '—';
+  return (v < 0 ? '' : '+') + Number(v).toFixed(2) + '%';
+}
+function shortSym(s){ return String(s).replace(/USDT$/, ''); }
+function pnlClass(v){ return v > 0 ? 'pos' : (v < 0 ? 'neg' : ''); }
+function fmtTime(iso){
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+}
+function fmtClock(iso){
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+
+function render(data){
+  if (!data || data.equity == null){ $('loadError').hidden = false; return; }
+  $('loadError').hidden = true;
+  $('updatedAt').textContent = '最終更新 ' + fmtTime(data.updated_at) + ' ' + fmtClock(data.updated_at);
+
+  var th = '';
+  (data.scores || []).forEach(function(s){
+    th += '<div class="tick"><span class="sym">' + shortSym(s.symbol) + '</span> '
+        + '<span class="tprice">' + fmtPrice(s.price) + '</span>'
+        + '<div class="tscore">SCORE <b>' + s.score + '</b> / RSI ' + s.rsi + '</div></div>';
+  });
+  $('ticker').innerHTML = th;
+
+  $('chiefEquity').textContent = fmtUSD(data.equity);
+  var ce = $('chiefPnl');
+  ce.textContent = fmtSignedUSD(data.total_pnl);
+  ce.className = 'val ' + pnlClass(data.total_pnl);
+
+  $('scanTime').textContent = fmtClock(data.updated_at);
+
+  var top = null;
+  (data.scores || []).forEach(function(s){ if (!top || s.score > top.score) top = s; });
+  if (top){
+    $('vetTop').textContent = shortSym(top.symbol);
+    $('vetScore').textContent = 'Score: ' + top.score;
+    $('vetBarFill').style.width = top.score + '%';
+  }
+
+  $('sizeCash').textContent = fmtUSD(data.cash);
+
+  var st = data.stats || {};
+  $('fillsCount').textContent = (st.total_trades || 0) + ' 件';
+  var last = (data.recent_trades || [])[0];
+  var fl = $('fillsLast');
+  if (last){
+    fl.textContent = shortSym(last.symbol) + ' ' + fmtSignedUSD(last.pnl);
+    fl.className = 'val ' + pnlClass(last.pnl);
+  } else {
+    fl.textContent = '—';
+    fl.className = 'val';
+  }
+
+  $('riskPos').textContent = (data.positions || []).length + ' / 3';
+  var rd = $('riskDay');
+  rd.textContent = fmtSignedUSD(data.day_pnl);
+  rd.className = 'val ' + pnlClass(data.day_pnl);
+  var ks = $('riskKs');
+  ks.textContent = data.kill_switch ? 'ON（停止中）' : 'OFF';
+  ks.className = data.kill_switch ? 'neg' : 'pos';
+
+  $('bigEquity').textContent = fmtUSD(data.equity);
+  var tp = $('totalPnl');
+  tp.textContent = fmtSignedUSD(data.total_pnl) + ' (' + fmtPct(data.total_pnl_pct) + ')';
+  tp.className = pnlClass(data.total_pnl);
+  var dp = $('dayPnl');
+  dp.textContent = fmtSignedUSD(data.day_pnl);
+  dp.className = pnlClass(data.day_pnl);
+
+  var pos = data.positions || [];
+  if (pos.length === 0){
+    $('positionsEmpty').hidden = false;
+    $('positionsTable').hidden = true;
+  } else {
+    $('positionsEmpty').hidden = true;
+    $('positionsTable').hidden = false;
+    var ph = '';
+    pos.forEach(function(p){
+      ph += '<tr><td>' + shortSym(p.symbol) + '</td><td>' + p.qty + '</td><td>'
+          + fmtPrice(p.entry_price) + '</td><td>' + fmtPrice(p.current_price)
+          + '</td><td class="' + pnlClass(p.unrealized_pnl) + '">'
+          + fmtSignedUSD(p.unrealized_pnl) + '</td><td>' + fmtPrice(p.stop_loss)
+          + '</td><td>' + fmtPrice(p.take_profit) + '</td></tr>';
+    });
+    $('positionsBody').innerHTML = ph;
+  }
+
+  var tr = data.recent_trades || [];
+  if (tr.length === 0){
+    $('tradesEmpty').hidden = false;
+    $('tradesTable').hidden = true;
+  } else {
+    $('tradesEmpty').hidden = true;
+    $('tradesTable').hidden = false;
+    var rh = '';
+    tr.forEach(function(t){
+      rh += '<tr><td>' + fmtTime(t.time) + '</td><td>' + shortSym(t.symbol)
+          + '</td><td>' + t.side + '</td><td>' + fmtPrice(t.price)
+          + '</td><td class="' + pnlClass(t.pnl) + '">' + fmtSignedUSD(t.pnl)
+          + '</td></tr>';
+    });
+    $('tradesBody').innerHTML = rh;
+  }
+
+  drawChart(data.equity_curve || []);
+}
+
+function drawChart(curve){
+  var cv = $('chart');
+  if (!cv) return;
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#081020';
+  ctx.fillRect(0, 0, W, H);
+  if (!curve || curve.length < 2){
+    $('chartMeta').textContent = '資産曲線：データ蓄積中';
+    return;
+  }
+  var vals = curve.map(function(p){ return p.e; });
+  var min = Math.min.apply(null, vals);
+  var max = Math.max.apply(null, vals);
+  if (max - min < 0.01){ max += 0.005; min -= 0.005; }
+  var pad = 8;
+  function X(i){ return pad + (W - pad * 2) * i / (vals.length - 1); }
+  function Y(v){ return pad + (H - pad * 2) * (1 - (v - min) / (max - min)); }
+  var grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(52,245,163,0.35)');
+  grad.addColorStop(1, 'rgba(52,245,163,0)');
+  ctx.beginPath();
+  vals.forEach(function(v, i){ if (i === 0) ctx.moveTo(X(i), Y(v)); else ctx.lineTo(X(i), Y(v)); });
+  ctx.strokeStyle = '#34f5a3';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.lineTo(X(vals.length - 1), H - pad);
+  ctx.lineTo(X(0), H - pad);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  $('chartMeta').textContent = '資産曲線 MAX ' + fmtUSD(max) + ' / MIN ' + fmtUSD(min)
+    + ' / 現在 ' + fmtUSD(vals[vals.length - 1]);
+}
+
+var DESKS = [
+  {role: 'CHIEF', color: '#ffd166', x: 25,  y: 118},
+  {role: 'SCAN',  color: '#ff5d73', x: 180, y: 118},
+  {role: 'VET',   color: '#e879f9', x: 335, y: 118},
+  {role: 'FILLS', color: '#facc15', x: 25,  y: 198},
+  {role: 'SIZE',  color: '#60a5fa', x: 180, y: 198},
+  {role: 'RISK',  color: '#fb923c', x: 335, y: 198}
+];
+
+function drawDesk(ctx, d, bob){
+  var cx = d.x + 60;
+  ctx.fillStyle = d.color;
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(d.role, cx, d.y - 32);
+  var hy = d.y - 22 + bob;
+  ctx.fillStyle = '#f2c79b';
+  ctx.fillRect(cx - 5, hy, 10, 10);
+  ctx.fillStyle = d.color;
+  ctx.fillRect(cx - 5, hy, 10, 3);
+  ctx.fillRect(cx - 8, hy + 10, 16, 9);
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(cx - 24, d.y - 16, 48, 15);
+  ctx.fillStyle = d.color;
+  ctx.fillRect(cx - 21, d.y - 13, 42, 9);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(cx - 21, d.y - 9, 42, 2);
+  ctx.fillStyle = '#2c2440';
+  ctx.fillRect(d.x, d.y, 120, 8);
+  ctx.fillRect(d.x + 6, d.y + 8, 6, 12);
+  ctx.fillRect(d.x + 108, d.y + 8, 6, 12);
+}
+
+function drawOffice(t){
+  var cv = $('office');
+  if (!cv) return;
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  ctx.fillStyle = '#0a1122';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0e1830';
+  ctx.fillRect(0, 150, W, H - 150);
+  ctx.fillStyle = '#e879f9';
+  ctx.fillRect(4, 4, 26, 3);   ctx.fillRect(4, 4, 3, 26);
+  ctx.fillRect(W - 30, 4, 26, 3); ctx.fillRect(W - 7, 4, 3, 26);
+  ctx.fillRect(4, H - 7, 26, 3);  ctx.fillRect(4, H - 30, 3, 26);
+  ctx.fillRect(W - 30, H - 7, 26, 3); ctx.fillRect(W - 7, H - 30, 3, 26);
+  ctx.fillStyle = '#0b1a12';
+  ctx.fillRect(165, 16, 150, 58);
+  ctx.strokeStyle = '#34f5a3';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(165, 16, 150, 58);
+  ctx.beginPath();
+  for (var i = 0; i <= 10; i++){
+    var px = 172 + i * 13.6;
+    var py = 62 - (Math.sin(i * 1.3) * 10 + i * 2.2);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = '#34f5a3';
+  ctx.stroke();
+  ctx.fillStyle = '#34f5a3';
+  ctx.font = '8px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('EQUITY / LIVE', 172, 27);
+  ctx.fillStyle = '#7a4a21';
+  ctx.fillRect(12, 240, 14, 10);
+  ctx.fillRect(454, 240, 14, 10);
+  ctx.fillStyle = '#2f9e44';
+  ctx.fillRect(8, 224, 22, 16);
+  ctx.fillRect(450, 224, 22, 16);
+  ctx.fillStyle = '#233252';
+  ctx.fillRect(190, 242, 100, 14);
+  ctx.fillStyle = '#2f4470';
+  ctx.fillRect(190, 234, 100, 9);
+  DESKS.forEach(function(d, idx){
+    drawDesk(ctx, d, Math.round(Math.sin(t / 480 + idx * 1.1) * 1.5));
+  });
+}
+
+function officeLoop(t){
+  drawOffice(t || 0);
+  requestAnimationFrame(officeLoop);
+}
+requestAnimationFrame(officeLoop);
+
+var loadTimer = null;
+window.megRoomCallback = function(data){
+  if (loadTimer){ clearTimeout(loadTimer); loadTimer = null; }
+  render(data);
+};
+function loadData(){
+  var old = document.getElementById('jsonpScript');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+  var s = document.createElement('script');
+  s.id = 'jsonpScript';
+  s.src = RELAY_URL + '?callback=megRoomCallback&_=' + new Date().getTime();
+  s.onerror = function(){ $('loadError').hidden = false; };
+  loadTimer = setTimeout(function(){ $('loadError').hidden = false; }, 20000);
+  document.body.appendChild(s);
+}
+setInterval(loadData, 60000);
+loadData();
+</script>
+</body>
+</html>
