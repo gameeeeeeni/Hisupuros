@@ -408,8 +408,11 @@ function officeLoop(t){
 requestAnimationFrame(officeLoop);
 
 var loadTimer = null;
+var loadRetries = 0;
 window.megRoomCallback = function(data){
   if (loadTimer){ clearTimeout(loadTimer); loadTimer = null; }
+  loadRetries = 0;
+  $('loadError').hidden = true;
   render(data);
 };
 function loadData(){
@@ -418,8 +421,14 @@ function loadData(){
   var s = document.createElement('script');
   s.id = 'jsonpScript';
   s.src = RELAY_URL + '?callback=megRoomCallback&_=' + new Date().getTime();
-  s.onerror = function(){ $('loadError').hidden = false; };
-  loadTimer = setTimeout(function(){ $('loadError').hidden = false; }, 20000);
+  s.onerror = function(){
+    if (loadRetries < 1){ loadRetries++; loadData(); }
+    else { $('loadError').hidden = false; }
+  };
+  loadTimer = setTimeout(function(){
+    if (loadRetries < 1){ loadRetries++; loadData(); }
+    else { $('loadError').hidden = false; }
+  }, 30000);
   document.body.appendChild(s);
 }
 setInterval(loadData, 60000);
