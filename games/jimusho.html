@@ -155,6 +155,14 @@
     background: linear-gradient(90deg, #f6a93b, #f07f2e); color: #fff; cursor: pointer; white-space: nowrap; font-family: inherit;
   }
   button.adbtn:disabled { background: #d8d2c8; color: #8a8378; cursor: default; }
+  /* 購入個数トグル（セグメントコントロール風） */
+  .qty-toggle { display: flex; gap: 5px; margin: 2px 0 10px; }
+  .qty-toggle button {
+    flex: 1; border: 1px solid #bcd6c4; background: #eef4ef; color: #33503f;
+    border-radius: 9px; padding: 8px 0; font-weight: 800; font-size: 13px;
+    cursor: pointer; font-family: inherit;
+  }
+  .qty-toggle button.on { background: #2e9e6b; border-color: #2e9e6b; color: #fff; }
   /* モーダル */
   .overlay {
     position: fixed; inset: 0; background: rgba(15, 35, 25, .55); z-index: 50;
@@ -255,6 +263,13 @@
         <div id="shovelInfo"></div>
         <button class="act big" id="shovelBtn">ショベルカーを買う</button>
         <h2 style="margin-top:16px;">アップグレード（資金で購入）</h2>
+        <div class="qty-toggle" id="qtyToggle" role="group" aria-label="購入個数">
+          <button type="button" data-qty="1">×1</button>
+          <button type="button" data-qty="5">×5</button>
+          <button type="button" data-qty="10">×10</button>
+          <button type="button" data-qty="100">×100</button>
+          <button type="button" data-qty="all">全て</button>
+        </div>
         <div id="upList"></div>
         <p class="note">移転するとアップグレードはリセットされます（信用ツリーは残ります）。</p>
       </section>
@@ -473,6 +488,7 @@ function defaultState() {
     vehicles: { truck: false, shovel: false },  /* 車両・重機（永続） */
     weather: { kind: 'sunny', left: 60 },       /* 天候 {kind: sunny|cloudy|rain, left: 次の変化までの秒数} */
     thanksShown: false,        /* 初回移転サンクスモーダルの表示済みフラグ */
+    buyQty: 1,                 /* アップグレードの購入個数：1 | 5 | 10 | 100 | 'all' */
     job: null,                 /* バイト中 {type, total, left, wage} | null（バイト中は営業収入が止まる） */
     boostUntil: 0,             /* 収入2倍ブーストの終了時刻 */
     boostReadyAt: 0,           /* ブースト再使用可能時刻 */
@@ -505,6 +521,7 @@ function loadGame() {
     if (!WEATHERS[S.weather.kind]) S.weather.kind = 'sunny';
     if (typeof S.weather.left !== 'number' || !(S.weather.left > 0)) S.weather.left = 60;
     S.thanksShown = !!data.thanksShown;
+    S.buyQty = BUY_QTYS.indexOf(data.buyQty) >= 0 ? data.buyQty : 1;
     S.job = (data.job && typeof data.job.left === 'number' && jobDef(data.job.type)) ? data.job : null;
     delete S.helper;   /* 旧仕様（派遣バイト）のフィールドは無視して互換を保つ */
     return true;
@@ -569,7 +586,41 @@ function rateIncome() { return (S.phase === 'run' && !S.job) ? incomeBase() * mu
 function creditGainOnMove() {
   return 3 + tierIdx() * 2 + (S.tree.creditPlus ? 1 : 0);
 }
-function upgradeCost(u) { return Math.floor(u.base * Math.pow(u.growth, S.up[u.id])); }
+function upgradeCostAt(u, lv) { return Math.floor(u.base * Math.pow(u.growth, lv)); }
+function upgradeCost(u) { return upgradeCostAt(u, S.up[u.id]); }
+
+/* まとめ買い：購入個数の選択肢（'all' は買える最大数） */
+const BUY_QTYS = [1, 5, 10, 100, 'all'];
+/* 選択中の購入個数について、実際に買える個数 n と合計コスト total を返す。
+   合計コストは各レベルの単体価格（upgradeCostAt）を n 個分正確に合計したもの。
+   資金が選択個数分に足りない場合は、買える最大数に丸める（'全て' と同じ挙動に統一）。 */
+function upgradeBulkPlan(u) {
+  const cur = S.up[u.id];
+  const remain = u.max - cur;
+  if (remain <= 0) return { n: 0, total: 0 };
+  const want = (S.buyQty === 'all') ? remain : Math.min(S.buyQty, remain);
+  let n = 0, total = 0;
+  while (n < want) {
+    const c = upgradeCostAt(u, cur + n);
+    if (total + c > S.money) break;
+    total += c; n++;
+  }
+  return { n: n, total: total };
+}
+function setBuyQty(q) {
+  S.buyQty = BUY_QTYS.indexOf(q) >= 0 ? q : 1;
+  renderQtyToggle();
+  renderDynamic();
+  saveGame();
+}
+function renderQtyToggle() {
+  const box = $('qtyToggle');
+  if (!box) return;
+  box.querySelectorAll('button').forEach(function (b) {
+    const v = b.dataset.qty === 'all' ? 'all' : parseInt(b.dataset.qty, 10);
+    b.classList.toggle('on', v === S.buyQty);
+  });
+}
 
 /* ---------- 数値整形 ---------- */
 function fmt(n) {
@@ -693,14 +744,14 @@ function doMove() {
   return true;
 }
 
-/* 購入 */
+/* 購入（選択中の個数でまとめ買い。単体購入を n 回繰り返した結果と完全に一致する） */
 function buyUpgrade(id) {
   const u = UPGRADES.find(function (x) { return x.id === id; });
-  if (!u || S.up[id] >= u.max) return false;
-  const cost = upgradeCost(u);
-  if (S.money < cost) return false;
-  S.money -= cost;
-  S.up[id] += 1;
+  if (!u) return false;
+  const plan = upgradeBulkPlan(u);
+  if (plan.n <= 0) return false;
+  S.money -= plan.total;
+  S.up[id] += plan.n;
   renderAll();
   saveGame();
   return true;
@@ -1665,12 +1716,28 @@ function renderDynamic() {
     $('goalLine').textContent = '整地率 ' + Math.floor(S.phaseProgress) + '% ／ 木と岩を片付けています';
   }
 
-  /* 強化ボタンの活性だけ追随 */
+  /* 強化ボタンの活性だけ追随（まとめ買いプランに応じてラベルと Lv 表示も更新） */
   UPGRADES.forEach(function (u) {
     const b = $('upBtn_' + u.id);
     if (!b) return;
-    if (S.up[u.id] >= u.max) { b.disabled = true; b.textContent = 'MAX'; }
-    else { b.disabled = S.money < upgradeCost(u); b.textContent = '¥' + fmt(upgradeCost(u)); }
+    const lvEl = $('upLv_' + u.id);
+    if (S.up[u.id] >= u.max) {
+      b.disabled = true; b.textContent = 'MAX';
+      if (lvEl) lvEl.textContent = 'Lv.' + S.up[u.id];
+      return;
+    }
+    const plan = upgradeBulkPlan(u);
+    if (lvEl) {
+      lvEl.textContent = plan.n > 1
+        ? 'Lv.' + S.up[u.id] + ' → ' + (S.up[u.id] + plan.n) + '（+' + plan.n + '）'
+        : 'Lv.' + S.up[u.id];
+    }
+    if (plan.n <= 0) {
+      b.disabled = true; b.textContent = '¥' + fmt(upgradeCost(u));
+    } else {
+      b.disabled = false;
+      b.textContent = (plan.n > 1 ? '×' + plan.n + ' ' : '') + '¥' + fmt(plan.total);
+    }
   });
   /* 移転ボタン */
   const mb = $('moveBtn');
@@ -1691,7 +1758,7 @@ function renderUpgrades() {
     const row = document.createElement('div');
     row.className = 'item';
     row.innerHTML = '<div class="info"><div class="nm">' + u.name +
-      '<span class="lv">Lv.' + S.up[u.id] + '</span></div><div class="ds">' + u.desc + '</div></div>';
+      '<span class="lv" id="upLv_' + u.id + '">Lv.' + S.up[u.id] + '</span></div><div class="ds">' + u.desc + '</div></div>';
     const b = document.createElement('button');
     b.className = 'buy'; b.id = 'upBtn_' + u.id;
     b.addEventListener('click', function () { buyUpgrade(u.id); });
@@ -1746,7 +1813,7 @@ function renderSettings() {
     ' ／ 累計収入：¥' + fmt(S.totalMoney) + ' ／ 信用ツリー解放：' +
     CREDIT_TREE.filter(function (t) { return S.tree[t.id]; }).length + '/' + CREDIT_TREE.length;
 }
-function renderAll() { renderUpgrades(); renderMove(); renderAds(); renderJobs(); renderSettings(); renderDynamic(); }
+function renderAll() { renderQtyToggle(); renderUpgrades(); renderMove(); renderAds(); renderJobs(); renderSettings(); renderDynamic(); }
 
 /* ============================================================
    広告報酬（試作モック）
@@ -1989,6 +2056,12 @@ function init() {
     });
   });
   $('sheetClose').addEventListener('click', function () { setSheet(null); });
+  /* 購入個数トグル */
+  $('qtyToggle').querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setBuyQty(b.dataset.qty === 'all' ? 'all' : parseInt(b.dataset.qty, 10));
+    });
+  });
   cv.addEventListener('pointerdown', function () { if (openSheetKey) setSheet(null); });
   window.addEventListener('resize', fitCanvas);
   $('moveBtn').addEventListener('click', function () { doMove(); });
@@ -2051,6 +2124,10 @@ window.__game = {
   doMove: doMove,
   canMove: canMove,
   buyUpgrade: buyUpgrade,
+  setBuyQty: setBuyQty,
+  upgradeBulkPlan: upgradeBulkPlan,
+  upgradeCost: upgradeCost,
+  UPGRADES: UPGRADES,
   buyCredit: buyCredit,
   startJob: startJob,
   quitJob: quitJob,
