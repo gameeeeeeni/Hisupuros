@@ -13,6 +13,7 @@ h1{font-size:1.35rem;letter-spacing:.06em;color:#fff;text-shadow:0 0 14px #22d3e
 .badge{background:#3b0764;border:1px solid #e879f9;color:#f5d0fe;border-radius:999px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
 .updated{margin-left:auto;font-size:.8rem;color:#8fa3c8}
 .err{background:#450a0a;border:1px solid #ff5d73;color:#fecdd3;border-radius:8px;padding:10px;text-align:center;margin-bottom:12px}
+.note{background:#141f38;border:1px solid #8a6d1f;color:#fde68a;border-radius:8px;padding:8px 10px;text-align:center;margin-bottom:12px;font-size:.85rem}
 .ticker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .tick{flex:1 1 140px;background:#0b1322;border:1px solid #1e2c47;border-radius:8px;padding:8px 10px}
 .tick .sym{font-weight:700;color:#7dd3fc}
@@ -65,6 +66,7 @@ footer a{color:#7dd3fc}
 </header>
 
 <div class="err" id="loadError" hidden>データを取得できませんでした</div>
+<div class="note" id="staleNote" hidden></div>
 
 <div class="ticker" id="ticker"></div>
 
@@ -189,11 +191,15 @@ function fmtClock(iso){
   if (isNaN(d.getTime())) return '—';
   return d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
 }
+function fmtHHMM(iso){
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
+}
 
 function render(data){
-  if (!data || data.equity == null){ $('loadError').hidden = false; return; }
-  $('loadError').hidden = true;
-  $('updatedAt').textContent = '最終更新 ' + fmtTime(data.updated_at) + ' ' + fmtClock(data.updated_at);
+  if (!data || data.equity == null){ return; }
+  $('updatedAt').textContent = '最終更新 ' + fmtHHMM(data.updated_at);
 
   var th = '';
   (data.scores || []).forEach(function(s){
@@ -407,29 +413,100 @@ function officeLoop(t){
 }
 requestAnimationFrame(officeLoop);
 
-var loadTimer = null;
-var loadRetries = 0;
-window.megRoomCallback = function(data){
-  if (loadTimer){ clearTimeout(loadTimer); loadTimer = null; }
-  loadRetries = 0;
+/* ===== データ取得（堅牢版） =====
+   - 試行ごとに固有のコールバック名を使い、遅れて届いた古い応答を無効化する
+   - タイムアウト20秒、リトライ最大3回（2秒→5秒→10秒）
+   - エラー表示は「一度も成功していない場合」に全リトライ失敗後のみ出す
+   - 一度でも成功したら以後はエラー表示を出さず、古いデータを保持して
+     穏当な注記（接続が不安定です・表示は○時○分時点）に切り替える */
+var ATTEMPT_TIMEOUT_MS = 20000;
+var RETRY_DELAYS_MS = [2000, 5000, 10000];
+var hasLoadedOnce = false;
+var lastGoodData = null;
+var loadCycleSeq = 0;
+var cycleInProgress = false;
+var attemptTimer = null;
+
+function clearAttemptTimer(){
+  if (attemptTimer){ clearTimeout(attemptTimer); attemptTimer = null; }
+}
+
+function showFetchFailure(){
+  if (hasLoadedOnce && lastGoodData){
+    $('loadError').hidden = true;
+    var note = $('staleNote');
+    note.textContent = '接続が不安定です（表示は ' + fmtHHMM(lastGoodData.updated_at) + ' 時点のデータです）';
+    note.hidden = false;
+  } else {
+    $('staleNote').hidden = true;
+    $('loadError').hidden = false;
+  }
+}
+
+function handleFetchSuccess(data){
+  hasLoadedOnce = true;
+  lastGoodData = data;
   $('loadError').hidden = true;
+  $('staleNote').hidden = true;
   render(data);
-};
-function loadData(){
-  var old = document.getElementById('jsonpScript');
-  if (old && old.parentNode) old.parentNode.removeChild(old);
-  var s = document.createElement('script');
-  s.id = 'jsonpScript';
-  s.src = RELAY_URL + '?callback=megRoomCallback&_=' + new Date().getTime();
-  s.onerror = function(){
-    if (loadRetries < 1){ loadRetries++; loadData(); }
-    else { $('loadError').hidden = false; }
+}
+
+function failAttempt(seq, attemptIdx){
+  clearAttemptTimer();
+  if (seq !== loadCycleSeq) return;
+  if (attemptIdx < RETRY_DELAYS_MS.length){
+    setTimeout(function(){
+      if (seq === loadCycleSeq && cycleInProgress) attemptLoad(seq, attemptIdx + 1);
+    }, RETRY_DELAYS_MS[attemptIdx]);
+  } else {
+    cycleInProgress = false;
+    showFetchFailure();
+  }
+}
+
+function attemptLoad(seq, attemptIdx){
+  var cbName = 'megRoomCb_' + seq + '_' + attemptIdx;
+  var settled = false;
+  var scriptEl = null;
+
+  function cleanup(){
+    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+  }
+
+  window[cbName] = function(data){
+    if (settled) return;
+    settled = true;
+    clearAttemptTimer();
+    cleanup();
+    if (seq !== loadCycleSeq) return;
+    if (!data || data.equity == null){ failAttempt(seq, attemptIdx); return; }
+    cycleInProgress = false;
+    handleFetchSuccess(data);
   };
-  loadTimer = setTimeout(function(){
-    if (loadRetries < 1){ loadRetries++; loadData(); }
-    else { $('loadError').hidden = false; }
-  }, 30000);
-  document.body.appendChild(s);
+
+  scriptEl = document.createElement('script');
+  scriptEl.src = RELAY_URL + '?callback=' + cbName + '&t=' + Date.now();
+  scriptEl.onerror = function(){
+    if (settled) return;
+    settled = true;
+    cleanup();
+    failAttempt(seq, attemptIdx);
+  };
+  attemptTimer = setTimeout(function(){
+    if (settled) return;
+    settled = true;
+    cleanup();
+    failAttempt(seq, attemptIdx);
+  }, ATTEMPT_TIMEOUT_MS);
+  document.body.appendChild(scriptEl);
+}
+
+function loadData(){
+  if (cycleInProgress) return;
+  cycleInProgress = true;
+  loadCycleSeq++;
+  attemptLoad(loadCycleSeq, 0);
 }
 setInterval(loadData, 60000);
 loadData();
