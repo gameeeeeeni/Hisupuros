@@ -445,6 +445,45 @@
       box-shadow: 0 3px 0 #0d2f47;
     }
 
+    /* v3.3：チャレンジ（制限付き異変） */
+    .incident-btn.challenge-ready {
+      background: #7a4a12;
+      color: #fff;
+      border-color: var(--border-gold);
+      cursor: pointer;
+      box-shadow: 0 3px 0 #3d2408;
+    }
+
+    .progress-fill-challenge {
+      height: 100%;
+      background: linear-gradient(90deg, #b7791f, var(--border-gold));
+      transition: width 0.2s;
+    }
+
+    .challenge-toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: #2a1f14;
+      color: var(--border-gold);
+      border: 2px solid var(--border-gold);
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 300;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .challenge-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
     .tree-branch-note {
       font-size: 0.72rem;
       color: var(--text-muted);
@@ -1082,7 +1121,7 @@
 
     /* 下部タブバー（シートより手前に置き、開閉アニメーション中も押せる。
        高さは --tabbar-h で固定し、シートの下端オフセットと揃える） */
-    .tabs.tabbar { flex: 0 0 auto; height: var(--tabbar-h); position: relative; z-index: 40; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .tabs.tabbar { flex: 0 0 auto; height: var(--tabbar-h); position: relative; z-index: 40; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .tabbar .tab-btn { padding: 8px 2px; font-size: 0.7rem; white-space: nowrap; overflow: hidden; }
     .save-toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
 
@@ -1299,6 +1338,19 @@
             <button id="barrierBtn" class="incident-btn" disabled>大結界（未解放）</button>
           </div>
         </div>
+        <div id="challengeHudBlock" style="display:none;">
+          <div class="gauge-header">
+            <span id="challengeHudTitle">⚔️ チャレンジ挑戦中</span>
+            <span id="challengeHudStatus"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill-challenge" id="challengeBar"></div>
+          </div>
+          <div class="incident-action-row">
+            <span id="challengeHudDetail"></span>
+            <button id="challengeExitBtn" class="incident-btn challenge-ready">挑戦をやめる</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -1447,6 +1499,17 @@
       <div id="blessingTreeArea"></div>
     </section>
 
+    <!-- タブ：チャレンジ（v3.3） -->
+    <section class="pixel-box tab-panel" id="panel-challenge">
+      <div class="section-title">
+        <span>⚔️ チャレンジ（制限付き異変）</span>
+        <span style="font-size:0.7rem; color:var(--text-muted);">制覇で恒常ボーナス</span>
+      </div>
+      <div class="setting-box" id="challengeRuleBox"></div>
+      <div class="stat-list" id="challengeBonusList" style="margin-top:10px;"></div>
+      <div class="item-list" id="challengeList"></div>
+    </section>
+
     <!-- タブ4：設定（難易度・音・購入・表示・データを集約） -->
     <section class="pixel-box tab-panel" id="panel-system">
       <div class="section-title">
@@ -1567,8 +1630,9 @@
         <span>ℹ️ バージョン・更新履歴</span>
       </div>
       <div class="setting-box version-box">
-        <div><strong>博麗お賽銭クリッカー v3.2</strong>（戦略拡張v3 第3弾 / 2026-12-03）</div>
+        <div><strong>博麗お賽銭クリッカー v3.3</strong>（戦略拡張v3 第4弾 / 2026-12-06）</div>
         <div style="margin-top:4px;">
+          ・v3.3：チャレンジ（制限付き異変）5種×3段階を追加。制限下で目標賽銭に到達すると恒常ボーナス。実績「挑戦者」も追加<br>
           ・v3.2：加護ツリー「祭事の枝」（フィーバー特化）を追加。オートメーション（自動タップ／自動購入）も解放できるようになった。フィーバーは従来どおりゲージ満タンで自動発動<br>
           ・v3.1：大結界の張り直し（第3層）と加護ツリー（幹＋豊穣＋賑わい）、時の貯蓄（時渡し）を追加<br>
           ・v3.0：統計画面（経営／巡り／蓄積の3部）を追加。神社の成長が数字で見えるようにした<br>
@@ -1602,6 +1666,7 @@
       <button class="tab-btn" data-tab="chara">👘 仲間</button>
       <button class="tab-btn" data-tab="spell">✨ 札束</button>
       <button class="tab-btn" data-tab="barrier">🌌 結界</button>
+      <button class="tab-btn" data-tab="challenge">⚔️ 挑戦</button>
       <button class="tab-btn" data-tab="stats">📊 統計</button>
       <button class="tab-btn" data-tab="system">⚙️ 設定</button>
     </nav>
@@ -1644,6 +1709,20 @@
       </div>
     </div>
   </div>
+
+  <!-- チャレンジ確認・結果モーダル（v3.3） -->
+  <div class="modal-backdrop" id="challengeModal">
+    <div class="pixel-box modal-card">
+      <div class="modal-title" id="challengeModalTitle">⚔️ チャレンジ</div>
+      <div id="challengeModalBody"></div>
+      <div class="modal-btns">
+        <button class="mini-btn" id="cancelChallengeBtn">やめる</button>
+        <button class="action-btn enabled" id="confirmChallengeBtn">挑戦する</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="challengeToast" class="challenge-toast"></div>
 
   <!-- 全データ初期化（2段階確認）モーダル -->
   <div class="modal-backdrop" id="resetModal">
@@ -1706,6 +1785,11 @@
 
       // 祭事の枝（要素2・v3.2）
       feverEchoDurationSec: 30,      // 「祭りの余韻」の持続秒（フィーバー終了後）
+
+      // チャレンジ（制限付き異変・要素3・v3.3）
+      challengeUnlockIncidents: 2,   // 解放条件：累計異変解決回数
+      challengeTargetScale: [0.1, 0.3, 0.8], // 段階別目標：通常の異変目標に対する比率（壱／弐／参）
+      challengeTimeAttackSec: [600, 600, 480], // 「宵闇の早駆け」の段階別制限時間（秒）
 
       // 異変解決（転生）バランス
       calmFirstTarget: 100000,       // 「穏やか」初回（0周目）目標賽銭
@@ -2071,7 +2155,7 @@
     // v3 実績（段階式・要素4）：定義はデータ化し、報酬は「到達段の値」で適用する。
     // 達成段は state.achTiers に保持し、一度達成した段は下がらない。
     // v3.0では「既存カウンタ＋v3統計カウンタで判定できる分」を実装。
-    // v3.1で「結界の守り人」「時の旅人」「大結界の先」を追加。残り「挑戦者」は v3.3（チャレンジ）で追加する。
+    // v3.1で「結界の守り人」「時の旅人」「大結界の先」、v3.3で「挑戦者」（チャレンジ連動）を追加。
     // =========================================================
     const ACHIEVEMENT_DEFS_V3 = [
       {
@@ -2245,6 +2329,77 @@
           { prodBonus: 0.08, text: '全生産 +8%' },
           { prodBonus: 0.12, text: '全生産 +12%' }
         ]
+      },
+      // ===== v3.3 追加：チャレンジ連動 =====
+      {
+        id: 'ach_challenger',
+        name: '挑戦者',
+        icon: '⚔️',
+        valueKind: 'count',
+        thresholds: [1, 5, 10], // チャレンジ制覇数（段階込み）
+        value: (st) => st.challengeClears || 0,
+        rewards: [
+          { prodBonus: 0.03, text: '全生産 +3%' },
+          { prodBonus: 0.06, text: '全生産 +6%' },
+          { prodBonus: 0.10, text: '全生産 +10%' }
+        ]
+      }
+    ];
+
+    // =========================================================
+    // v3.3 チャレンジ（制限付き異変・要素3）：5種×3段階（壱・弐・参）。
+    // 制限下で目標賽銭に到達すると恒常ボーナス（段階ごとに累積）。
+    // 目標は通常の異変目標に対する比率（BALANCE_TABLE.challengeTargetScale）で決め、
+    // 制限の重いものは targetScaleMult で割り引く。
+    // =========================================================
+    const CHALLENGE_DEFS = [
+      {
+        id: 'chg_clean_only',
+        name: '清掃だけの境内',
+        icon: '🧹',
+        restrictionText: '購入できる施設は「境内のお掃除」のみ',
+        rewardKey: 'autoProdBonus',
+        rewardPerStage: 0.05,
+        rewardText: '全自動生産 +5%',
+        targetScaleMult: 0.7
+      },
+      {
+        id: 'chg_hand_only',
+        name: '手水の試練',
+        icon: '👆',
+        restrictionText: '自動生産ゼロ（タップとフィーバーのみ）',
+        rewardKey: 'clickBonus',
+        rewardPerStage: 0.15,
+        rewardText: 'クリック獲得 +15%',
+        targetScaleMult: 0.5
+      },
+      {
+        id: 'chg_time_attack',
+        name: '宵闇の早駆け',
+        icon: '🌆',
+        restrictionText: '制限時間内に目標到達（時間切れで失敗・ペナルティなし）',
+        rewardKey: 'ptGainBonus',
+        rewardPerStage: 0.10,
+        rewardText: '解決pt獲得 +10%',
+        timeLimit: true
+      },
+      {
+        id: 'chg_no_fever',
+        name: '静寂の境内',
+        icon: '🌙',
+        restrictionText: 'フィーバー発動不可',
+        rewardKey: 'prodBonus',
+        rewardPerStage: 0.06,
+        rewardText: 'フィーバー中を除く全生産 +6%'
+      },
+      {
+        id: 'chg_no_visitors',
+        name: '一人参拝',
+        icon: '🚶',
+        restrictionText: '賑わい倍率が無効（参拝客は単価のみ）',
+        rewardKey: 'visitorValueBonus',
+        rewardPerStage: 0.20,
+        rewardText: '客単価 +20%'
       }
     ];
 
@@ -2525,7 +2680,10 @@
           buyUpgrade: true,       // 自動購入・通常強化（張り直し2回＋実績「施設経営者・弐」で解放）
           buyIntervalSec: 0,      // 購入間隔：0=即時／10=10秒ごと（自動購入・強化の解放後に有効）
           reserveRatio: BALANCE_TABLE.autoBuyReserveRatio // 残高下限（異変目標に対する割合）
-        }
+        },
+        // ===== v3.3：チャレンジ（制限付き異変）=====
+        challengeStages: {},   // 制覇済み段階（チャレンジid -> 0..3）。張り直しでも残る恒常記録
+        activeChallenge: null  // 挑戦中のみ { id, stage, target, startedAt, timeLimitSec, snapshot }
       };
     }
 
@@ -2611,7 +2769,10 @@
           earnedAfterBarrier: Number(parsed.earnedAfterBarrier) || 0,
           // ===== v3.2 フィールド（なければ初期値。既存資産は一切減らさない）=====
           feverEchoRemainingSec: Number(parsed.feverEchoRemainingSec) || 0,
-          autoSettings: Object.assign({}, init.autoSettings, (parsed.autoSettings && typeof parsed.autoSettings === 'object') ? parsed.autoSettings : {})
+          autoSettings: Object.assign({}, init.autoSettings, (parsed.autoSettings && typeof parsed.autoSettings === 'object') ? parsed.autoSettings : {}),
+          // ===== v3.3 フィールド（なければ初期値。既存資産は一切減らさない）=====
+          challengeStages: (parsed.challengeStages && typeof parsed.challengeStages === 'object') ? parsed.challengeStages : {},
+          activeChallenge: (parsed.activeChallenge && typeof parsed.activeChallenge === 'object' && parsed.activeChallenge.id) ? parsed.activeChallenge : null
         };
 
         // v3.2改訂：旧「自動フィーバー」設定（autoSettings.fever）は廃止し、
@@ -2621,6 +2782,19 @@
         if (gameState.autoSettings) {
           delete gameState.autoSettings.fever;
           if (typeof gameState.autoSettings.tap !== 'boolean') gameState.autoSettings.tap = true;
+        }
+
+        // v3.3：チャレンジ制覇数は段階記録から再計算して一致させる。
+        // 挑戦中データが壊れている（定義なし・スナップショットなし）場合は挑戦を破棄する
+        // （通常進行の資産はそのまま。挑戦開始時点への復元は行わない）。
+        gameState.challengeClears = CHALLENGE_DEFS.reduce(
+          (sum, def) => sum + Math.min(3, Math.max(0, Number(gameState.challengeStages[def.id]) || 0)), 0);
+        if (gameState.activeChallenge) {
+          const ac = gameState.activeChallenge;
+          const defOk = CHALLENGE_DEFS.some(def => def.id === ac.id);
+          if (!defOk || !ac.snapshot || typeof ac.snapshot !== 'object' || !(Number(ac.target) > 0)) {
+            gameState.activeChallenge = null;
+          }
         }
 
         CHARA_DEFS.forEach(def => {
@@ -2654,7 +2828,7 @@
         }
 
         if (cappedSec >= 10 && typeof window.getTotalSps === 'function' && typeof window.getOfflineRate === 'function') {
-          const sps = window.getTotalSps();
+          const sps = window.getTotalSps(true); // v3.3：オフライン収益にはチャレンジ制限を適用しない（設計方針）
           const rate = window.getOfflineRate();
           const earned = Math.floor(sps * cappedSec * rate);
           if (earned > 0) {
@@ -2818,11 +2992,14 @@
     // 賑わい倍率（参拝客数 × 参拝客お手伝い効果）
     // v3.1：加護ツリーの「客単価」は参拝客1人あたりの実入りとして buzzPerVisitor 側へ、
     // 「賑わい効率」は従来の buzzBonus 側へ、それぞれ別枠で乗せる
-    function getBuzzMultiplier() {
+    function getBuzzMultiplier(ignoreChallengeRestriction) {
+      // v3.3 チャレンジ「一人参拝」：挑戦中は賑わい倍率が無効（オフライン計算では制限を適用しない）
+      if (!ignoreChallengeRestriction && getActiveChallengeId() === 'chg_no_visitors') return 1;
       const visitors = getVisitorCount();
       const { charaBuzzBonus } = getCharaBonuses();
       const tree = getTreeBonuses();
-      const baseBuzz = visitors * BALANCE_TABLE.buzzPerVisitor * (1 + tree.visitorValueBonus);
+      const baseBuzz = visitors * BALANCE_TABLE.buzzPerVisitor
+        * (1 + tree.visitorValueBonus + getChallengeBonuses().visitorValueBonus);
       return 1 + baseBuzz * (1 + charaBuzzBonus + getAchievementV3Bonuses().buzzBonus + tree.buzzBonus);
     }
 
@@ -3136,6 +3313,8 @@
       if (facilityOn) {
         let best = null;
         FACILITY_DEFS.forEach(def => {
+          // v3.3 チャレンジ「清掃だけの境内」：自動購入もお掃除のみ
+          if (getActiveChallengeId() === 'chg_clean_only' && def.id !== 'cleaning') return;
           const cost = getFacilityCost(def, gameState.facilities[def.id] || 0);
           if (gameState.saisen - cost >= reserve && (!best || cost < best.cost)) best = { def, cost };
         });
@@ -3218,7 +3397,9 @@
     }
 
     function canExecuteBarrier() {
+      // v3.3：チャレンジ挑戦中は大結界の張り直し不可
       return isBarrierUnlocked()
+        && !gameState.activeChallenge
         && (gameState.incidentsThisEra || 0) >= BALANCE_TABLE.barrierMinIncidentsThisEra;
     }
 
@@ -3289,6 +3470,282 @@
       renderAllUI();
     }
 
+    // =========================================================
+    // v3.3：チャレンジ（制限付き異変・要素3）
+    // 通常の異変解決とは別枠の条件付き挑戦。開始時に状態スナップショットを保存し、
+    // 制覇・退出・失敗のいずれでも開始時点へ復元する（失敗ペナルティなし）。
+    // 制覇記録（challengeStages）と恒常ボーナスだけが残る。
+    // 挑戦中は異変解決・大結界の張り直し不可。加護ツリーは挑戦中も有効。
+    // オフライン収益は制限を適用せず通常計算する（設計方針）。
+    // =========================================================
+    function getActiveChallengeId() {
+      return (gameState.activeChallenge && gameState.activeChallenge.id) || null;
+    }
+
+    function getChallengeStage(id) {
+      const stages = (gameState.challengeStages && typeof gameState.challengeStages === 'object')
+        ? gameState.challengeStages : {};
+      return Math.min(3, Math.max(0, Number(stages[id]) || 0));
+    }
+
+    // チャレンジ恒常ボーナス合算（実績・記録・加護ツリーとは別枠。段階ごとに累積）
+    function getChallengeBonuses() {
+      const b = { autoProdBonus: 0, clickBonus: 0, ptGainBonus: 0, prodBonus: 0, visitorValueBonus: 0 };
+      CHALLENGE_DEFS.forEach(def => {
+        const stage = getChallengeStage(def.id);
+        if (stage > 0 && b[def.rewardKey] != null) b[def.rewardKey] += def.rewardPerStage * stage;
+      });
+      return b;
+    }
+
+    function isChallengeUnlocked() {
+      return (gameState.totalIncidents || 0) >= BALANCE_TABLE.challengeUnlockIncidents;
+    }
+
+    // 段階別の目標賽銭（通常の異変目標 × 段階比率 × チャレンジ別係数）
+    function getChallengeTargetFor(def, stage) {
+      const scale = BALANCE_TABLE.challengeTargetScale[stage - 1] || 1;
+      return Math.max(1, Math.floor(getIncidentTarget() * scale * (def.targetScaleMult || 1)));
+    }
+
+    function getChallengeTimeLimitFor(def, stage) {
+      if (!def.timeLimit) return 0;
+      return BALANCE_TABLE.challengeTimeAttackSec[stage - 1] || 0;
+    }
+
+    // 開始時点のスナップショット（挑戦中フラグ自体は含めない）
+    function snapshotChallengeState() {
+      const snap = JSON.parse(JSON.stringify(gameState));
+      snap.activeChallenge = null;
+      return snap;
+    }
+
+    // スナップショットへ復元する。制覇記録は巻き戻さず、
+    // 設定系（音・表記・自動化・次回難易度・セリフ担当）と総プレイ時間は現在の値を残す
+    function restoreChallengeSnapshot() {
+      const ac = gameState.activeChallenge;
+      if (!ac || !ac.snapshot) { gameState.activeChallenge = null; return; }
+      const keep = {
+        challengeStages: gameState.challengeStages,
+        challengeClears: gameState.challengeClears,
+        soundEnabled: gameState.soundEnabled,
+        notation: gameState.notation,
+        autoSettings: gameState.autoSettings,
+        nextDifficulty: gameState.nextDifficulty,
+        selectedSpeakerId: gameState.selectedSpeakerId,
+        totalPlaySec: Math.max(gameState.totalPlaySec || 0, ac.snapshot.totalPlaySec || 0)
+      };
+      gameState = JSON.parse(JSON.stringify(ac.snapshot));
+      Object.assign(gameState, keep);
+      gameState.activeChallenge = null;
+      SoundEngine.enabled = gameState.soundEnabled;
+    }
+
+    let challengeModalConfirm = null;
+    function openChallengeModal(title, bodyHtml, confirmLabel, onConfirm) {
+      document.getElementById('challengeModalTitle').textContent = title;
+      document.getElementById('challengeModalBody').innerHTML = bodyHtml;
+      const confirmBtn = document.getElementById('confirmChallengeBtn');
+      confirmBtn.textContent = confirmLabel;
+      confirmBtn.style.display = onConfirm ? '' : 'none';
+      document.getElementById('cancelChallengeBtn').textContent = onConfirm ? 'やめる' : '閉じる';
+      challengeModalConfirm = onConfirm || null;
+      document.getElementById('challengeModal').classList.add('open');
+    }
+
+    let challengeToastTimer = null;
+    function showChallengeToast(text) {
+      const toast = document.getElementById('challengeToast');
+      if (!toast) return;
+      toast.textContent = text;
+      toast.classList.add('show');
+      if (challengeToastTimer) clearTimeout(challengeToastTimer);
+      challengeToastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+    }
+
+    // 挑戦開始の確認（制限・目標・報酬と、開始時点へ戻るルールを表示）
+    window.confirmStartChallenge = function(id) {
+      const def = CHALLENGE_DEFS.find(d => d.id === id);
+      if (!def || gameState.activeChallenge || !isChallengeUnlocked()) return;
+      const stage = getChallengeStage(id) + 1;
+      if (stage > 3) return;
+      const stageLabel = ['壱', '弐', '参'][stage - 1];
+      const target = getChallengeTargetFor(def, stage);
+      const timeLimit = getChallengeTimeLimitFor(def, stage);
+      openChallengeModal(
+        `⚔️ ${def.name}・${stageLabel} に挑戦しますか？`,
+        `<p>制限：<strong>${def.restrictionText}</strong></p>` +
+        `<p style="margin-top:8px; color:var(--border-gold);"><strong>目標：賽銭 ${fmt(target)} 円に到達</strong>${timeLimit ? `（制限時間 ${formatDuration(timeLimit)}）` : ''}</p>` +
+        `<p style="margin-top:6px; color:var(--accent-green);">制覇報酬（恒常）：${def.rewardText}</p>` +
+        `<p style="margin-top:6px; color:var(--text-muted);">挑戦を始めると賽銭・施設・通常強化はリセットされます（仲間・スペルカード・加護ツリーは有効）。制覇・退出・失敗のいずれでも、開始時点の状態に戻ります。挑戦中は異変解決と大結界の張り直しはできません。</p>`,
+        '挑戦する',
+        () => startChallenge(def, stage, target, timeLimit)
+      );
+    };
+
+    function startChallenge(def, stage, target, timeLimit) {
+      if (gameState.activeChallenge) return;
+      const snapshot = snapshotChallengeState();
+      gameState.saisen = 0;
+      gameState.feverGauge = 0;
+      gameState.feverRemainingSec = 0;
+      gameState.feverEchoRemainingSec = 0;
+      Object.keys(gameState.facilities).forEach(k => { gameState.facilities[k] = 0; });
+      Object.keys(gameState.upgrades).forEach(k => { gameState.upgrades[k] = 0; });
+      gameState.runStartedAt = Date.now();
+      gameState.activeChallenge = {
+        id: def.id, stage, target,
+        startedAt: Date.now(),
+        timeLimitSec: timeLimit || 0,
+        snapshot
+      };
+      SoundEngine.playIncident();
+      saveGame(true);
+      renderAllUI();
+      showChallengeToast(`⚔️ ${def.name}・${['壱', '弐', '参'][stage - 1]} 開始！目標 ${fmt(target)} 円`);
+    }
+
+    // 退出の確認（ペナルティなし・開始時点へ戻る）
+    window.confirmExitChallenge = function() {
+      const ac = gameState.activeChallenge;
+      if (!ac) return;
+      const def = CHALLENGE_DEFS.find(d => d.id === ac.id);
+      openChallengeModal(
+        '⚔️ 挑戦をやめますか？',
+        `<p>${def ? def.name : 'チャレンジ'}の挑戦を終了し、開始時点の状態に戻ります。ペナルティはありません。</p>`,
+        'やめて戻る',
+        () => {
+          restoreChallengeSnapshot();
+          saveGame(true);
+          renderAllUI();
+          showChallengeToast('⚔️ 挑戦を終了し、開始時点に戻りました');
+        }
+      );
+    };
+
+    // 制覇：段階記録を残して開始時点へ戻り、恒常ボーナスを適用する
+    function completeChallenge() {
+      const ac = gameState.activeChallenge;
+      if (!ac) return;
+      const def = CHALLENGE_DEFS.find(d => d.id === ac.id);
+      const stageLabel = ['壱', '弐', '参'][ac.stage - 1] || '';
+      if (!gameState.challengeStages || typeof gameState.challengeStages !== 'object') gameState.challengeStages = {};
+      gameState.challengeStages[ac.id] = Math.max(getChallengeStage(ac.id), ac.stage);
+      gameState.challengeClears = CHALLENGE_DEFS.reduce((sum, d) => sum + getChallengeStage(d.id), 0);
+      restoreChallengeSnapshot();
+      refreshAchievements(); // 実績「挑戦者」へ反映
+      SoundEngine.playIncident();
+      saveGame(true);
+      renderAllUI();
+      openChallengeModal(
+        '🏆 チャレンジ制覇！',
+        `<p><strong>${def ? def.name : ''}・${stageLabel}</strong> を制覇しました。</p>` +
+        `<p style="margin-top:8px; color:var(--accent-green);">恒常ボーナス適用：${def ? def.rewardText : ''}</p>` +
+        `<p style="margin-top:6px; color:var(--text-muted);">開始時点の状態に戻りました。制覇記録とボーナスは残ります（制覇数 ${gameState.challengeClears} / ${CHALLENGE_DEFS.length * 3}）。</p>`,
+        '閉じる',
+        null
+      );
+    }
+
+    // 失敗（制限時間切れ）：ペナルティなしで開始時点へ戻る
+    function failChallenge() {
+      const ac = gameState.activeChallenge;
+      if (!ac) return;
+      const def = CHALLENGE_DEFS.find(d => d.id === ac.id);
+      restoreChallengeSnapshot();
+      saveGame(true);
+      renderAllUI();
+      showChallengeToast(`⏰ ${def ? def.name : 'チャレンジ'} 時間切れ…開始時点に戻りました（ペナルティなし）`);
+    }
+
+    // 挑戦の進行判定（メインループから呼ぶ。目標到達を時間切れより優先する。
+    // モーダル表示中は判定を遅らせる（おかえり表示との競合回避。制限時間は実時間で進む）
+    function checkChallengeProgress() {
+      const ac = gameState.activeChallenge;
+      if (!ac) return;
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (gameState.saisen >= ac.target) { completeChallenge(); return; }
+      if (ac.timeLimitSec > 0 && (Date.now() - ac.startedAt) / 1000 > ac.timeLimitSec) failChallenge();
+    }
+
+    // HUDのチャレンジ行（挑戦中のみ表示）
+    function renderChallengeHud() {
+      const block = document.getElementById('challengeHudBlock');
+      if (!block) return;
+      const ac = gameState.activeChallenge;
+      if (!ac) { block.style.display = 'none'; return; }
+      const def = CHALLENGE_DEFS.find(d => d.id === ac.id);
+      block.style.display = '';
+      const pct = Math.min(100, Math.floor((gameState.saisen / Math.max(1, ac.target)) * 100));
+      document.getElementById('challengeHudTitle').textContent =
+        `⚔️ ${def ? def.name : 'チャレンジ'}・${['壱', '弐', '参'][ac.stage - 1] || ''}（目標 ${fmt(ac.target)} 円）`;
+      let status = `${pct}%`;
+      if (ac.timeLimitSec > 0) {
+        const remain = Math.max(0, ac.timeLimitSec - (Date.now() - ac.startedAt) / 1000);
+        status += `／残り ${formatDuration(remain)}`;
+      }
+      document.getElementById('challengeHudStatus').textContent = status;
+      document.getElementById('challengeBar').style.width = `${pct}%`;
+      document.getElementById('challengeHudDetail').textContent = def ? `制限：${def.restrictionText}` : '';
+    }
+
+    // 挑戦タブ（一覧・段階・恒常ボーナス合計）
+    function renderChallengePanel() {
+      const ruleEl = document.getElementById('challengeRuleBox');
+      const bonusEl = document.getElementById('challengeBonusList');
+      const listEl = document.getElementById('challengeList');
+      if (!ruleEl || !bonusEl || !listEl) return;
+      const unlocked = isChallengeUnlocked();
+      const ac = gameState.activeChallenge;
+      ruleEl.innerHTML = unlocked
+        ? '制限のある状態で目標賽銭に到達すると、<strong>恒常ボーナス</strong>を得ます。開始時に現在の状態を保存し、制覇・退出・失敗のいずれでも開始時点に戻ります（失敗ペナルティなし）。挑戦中は異変解決と大結界の張り直しはできません。加護ツリーは挑戦中も有効です。'
+        : `累計の異変解決 <strong>${BALANCE_TABLE.challengeUnlockIncidents}回</strong> で解放されます（現在 ${fmt(gameState.totalIncidents || 0)} 回）。制限下で目標賽銭に到達すると恒常ボーナスを得る、条件付きの挑戦です。`;
+      const chg = getChallengeBonuses();
+      const pctText = v => `+${Math.round(v * 100)}%`;
+      bonusEl.innerHTML = [
+        statRow('チャレンジ制覇数', `${fmt(gameState.challengeClears || 0)} / ${CHALLENGE_DEFS.length * 3} 件`),
+        statRow('恒常ボーナス：全自動生産', pctText(chg.autoProdBonus)),
+        statRow('恒常ボーナス：クリック獲得', pctText(chg.clickBonus)),
+        statRow('恒常ボーナス：全生産（フィーバー中を除く）', pctText(chg.prodBonus)),
+        statRow('恒常ボーナス：客単価', pctText(chg.visitorValueBonus)),
+        statRow('恒常ボーナス：解決pt獲得', pctText(chg.ptGainBonus))
+      ].join('');
+      listEl.innerHTML = CHALLENGE_DEFS.map(def => {
+        const stage = getChallengeStage(def.id);
+        const marks = ['壱', '弐', '参'].map((m, i) => (i < stage ? '●' : '○') + m).join(' ');
+        const nextStage = stage + 1;
+        const isActive = ac && ac.id === def.id;
+        let actionHtml;
+        if (stage >= 3) {
+          actionHtml = '<span class="ach-done">全段制覇</span>';
+        } else if (isActive) {
+          actionHtml = `<button class="action-btn" onclick="confirmExitChallenge()">挑戦中（やめる）</button>`;
+        } else if (!unlocked) {
+          actionHtml = '<span class="ach-prog">未解放</span>';
+        } else if (ac) {
+          actionHtml = '<span class="ach-prog">別の挑戦中</span>';
+        } else {
+          actionHtml = `<button class="action-btn" onclick="confirmStartChallenge('${def.id}')">${['壱', '弐', '参'][nextStage - 1]}に挑戦</button>`;
+        }
+        const targetText = stage >= 3
+          ? '全段階クリア済み'
+          : `次の目標：賽銭 ${fmt(getChallengeTargetFor(def, nextStage))} 円${def.timeLimit ? `（制限時間 ${formatDuration(getChallengeTimeLimitFor(def, nextStage))}）` : ''}`;
+        return `
+          <div class="card-row ${stage > 0 ? 'unlocked-chara' : ''} ${isActive ? 'affordable' : ''}">
+            <div class="item-icon">${def.icon}</div>
+            <div class="item-info">
+              <div class="item-header">
+                <span class="item-name">${def.name}</span>
+                <span class="item-count">${marks}</span>
+              </div>
+              <div class="item-desc">制限：${def.restrictionText}<br>${targetText}<br>報酬（恒常・段階ごと累積）：${def.rewardText}（現在 +${Math.round(def.rewardPerStage * stage * 100)}%）</div>
+            </div>
+            ${actionHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
     // ---- v3.1 UI描画（HUDの時渡し／大結界行＋大結界タブ） ----
     function renderTimeBankHud() {
       const statusEl = document.getElementById('timeBankStatusText');
@@ -3339,6 +3796,8 @@
         if (!unlocked) {
           const left = BALANCE_TABLE.barrierUnlockIncidents - (gameState.totalIncidents || 0);
           bPreview.textContent = `解放まで 累計の異変解決あと ${left} 回`;
+        } else if (gameState.activeChallenge) {
+          bPreview.textContent = 'チャレンジ挑戦中は張り直し不可';
         } else if (!can) {
           bPreview.textContent = `実行には この巡りでの異変解決 ${BALANCE_TABLE.barrierMinIncidentsThisEra} 回が必要`;
         } else {
@@ -3498,12 +3957,14 @@
         statRow('張り直し後の累計賽銭', `${fmt(gameState.earnedAfterBarrier || 0)} 円`),
         statRow('実績達成率', `${achRate.done} / ${achRate.total}（${achPct}%）`),
         statRow('記録コンプリート率', `${recDone} / ${INCIDENT_RECORD_DEFS.length}（${recPct}%）`),
-        statRow('チャレンジ制覇数', `${fmt(gameState.challengeClears || 0)} 件`)
+        statRow('チャレンジ制覇数', `${fmt(gameState.challengeClears || 0)} / ${CHALLENGE_DEFS.length * 3} 件`)
       ].join('');
     }
 
     // 自動生産量（SPS・放置の主軸）
-    function getTotalSps() {
+    function getTotalSps(ignoreChallengeRestriction) {
+      // v3.3 チャレンジ「手水の試練」：挑戦中は自動生産ゼロ（オフライン計算では制限を適用しない）
+      if (!ignoreChallengeRestriction && getActiveChallengeId() === 'chg_hand_only') return 0;
       let baseSps = 0;
       FACILITY_DEFS.forEach(f => {
         const cnt = gameState.facilities[f.id] || 0;
@@ -3513,7 +3974,7 @@
       const { charaSpsBonus } = getCharaBonuses();
       const { spsMultBonus: recSpsBonus } = getIncidentRecordBonuses();
       const charaMult = 1 + charaSpsBonus + recSpsBonus;
-      const buzzMult = getBuzzMultiplier();
+      const buzzMult = getBuzzMultiplier(ignoreChallengeRestriction);
       const synergyMult = getPartySynergyMult();
       const spellMult = getSpellMult();
       const feverMult = getFeverMult();
@@ -3522,7 +3983,12 @@
       const accelMult = getTimeAccelMult();
       const echoMult = getFeverEchoMult();
 
-      return baseSps * charaMult * buzzMult * synergyMult * spellMult * feverMult * achProdMult * treeProdMult * accelMult * echoMult;
+      // v3.3 チャレンジ恒常ボーナス：「清掃だけの境内」は自動生産へ、
+      // 「静寂の境内」はフィーバー中を除く全生産へ、それぞれ別枠で乗せる
+      const chg = getChallengeBonuses();
+      const chgAutoMult = 1 + chg.autoProdBonus;
+      const chgProdMult = gameState.feverRemainingSec > 0 ? 1 : (1 + chg.prodBonus);
+      return baseSps * charaMult * buzzMult * synergyMult * spellMult * feverMult * achProdMult * treeProdMult * accelMult * echoMult * chgAutoMult * chgProdMult;
     }
 
     // タップ獲得量
@@ -3535,8 +4001,12 @@
       const buzzMult = getBuzzMultiplier();
       const spellMult = getSpellMult();
       const feverMult = getFeverMult();
-      const clickBonus = getAchievementV3Bonuses().clickBonus + getTreeBonuses().clickBonus;
-      return tap * buzzMult * spellMult * feverMult * (1 + clickBonus) * getTimeAccelMult() * getFeverEchoMult();
+      // v3.3 チャレンジ恒常ボーナス：「手水の試練」はクリックへ、「静寂の境内」は
+      // フィーバー中を除く全生産へ、それぞれ別枠で乗せる
+      const chg = getChallengeBonuses();
+      const clickBonus = getAchievementV3Bonuses().clickBonus + getTreeBonuses().clickBonus + chg.clickBonus;
+      const chgProdMult = gameState.feverRemainingSec > 0 ? 1 : (1 + chg.prodBonus);
+      return tap * buzzMult * spellMult * feverMult * (1 + clickBonus) * getTimeAccelMult() * getFeverEchoMult() * chgProdMult;
     }
 
     // 異変解決の目標賽銭＆獲得予定「解決pt」
@@ -3555,8 +4025,9 @@
       if (gameState.saisen < target) return 0;
       const cfg = DIFFICULTY_CONFIG[gameState.activeDifficulty] || DIFFICULTY_CONFIG.calm;
       const excessBonus = Math.max(1, Math.floor(Math.log10(Math.max(10, gameState.saisen / target)) * 2 + 1));
-      // 実績「異変解決者」「周回の達人」の解決pt獲得ボーナスを反映（プレビュー＝実付与で一致させる）
-      return Math.max(1, Math.floor(excessBonus * cfg.rewardMult * (1 + getAchievementV3Bonuses().ptGainBonus)));
+      // 実績「異変解決者」「周回の達人」とチャレンジ「宵闇の早駆け」の
+      // 解決pt獲得ボーナスを反映（プレビュー＝実付与で一致させる）
+      return Math.max(1, Math.floor(excessBonus * cfg.rewardMult * (1 + getAchievementV3Bonuses().ptGainBonus + getChallengeBonuses().ptGainBonus)));
     }
 
     // ===========================
@@ -3656,15 +4127,17 @@
         const g = Math.min(100, Math.floor(gameState.feverGauge));
         feverBar.style.width = `${g}%`;
         const echoRem = gameState.feverEchoRemainingSec || 0;
-        if (g >= 100) feverText.textContent = '満タン！';
+        if (g >= 100) feverText.textContent = getActiveChallengeId() === 'chg_no_fever' ? '静寂中' : '満タン！';
         else if (echoRem > 0) feverText.textContent = `🌅 余韻 ${Math.ceil(echoRem)}秒`;
         else feverText.textContent = `${g}%`;
         if (fireBtn) {
-          fireBtn.style.display = g >= 100 ? '' : 'none';
+          fireBtn.style.display = (g >= 100 && getActiveChallengeId() !== 'chg_no_fever') ? '' : 'none';
           fireBtn.textContent = '🔥 フィーバー発動！';
         }
         if (feverHint) {
-          if (g >= 100) {
+          if (getActiveChallengeId() === 'chg_no_fever') {
+            feverHint.textContent = '🌙 静寂の境内：挑戦中はフィーバー発動不可';
+          } else if (g >= 100) {
             feverHint.textContent = 'ゲージ満タン：自動で発動します';
           } else if (echoRem > 0) {
             feverHint.textContent = `🌅 祭りの余韻：全生産アップ中（残り ${Math.ceil(echoRem)} 秒）`;
@@ -3702,7 +4175,12 @@
       document.getElementById('incidentRewardPreview').textContent = `解決報酬: +${rewardPt} 解決pt`;
 
       const incBtn = document.getElementById('resolveIncidentBtn');
-      if (gameState.saisen >= target) {
+      if (gameState.activeChallenge) {
+        // v3.3：チャレンジ挑戦中は異変解決不可
+        incBtn.disabled = true;
+        incBtn.classList.remove('ready');
+        incBtn.textContent = '異変解決（挑戦中は不可）';
+      } else if (gameState.saisen >= target) {
         incBtn.disabled = false;
         incBtn.classList.add('ready');
         incBtn.textContent = `異変解決（+${rewardPt}pt）`;
@@ -3757,7 +4235,9 @@
       document.getElementById('facilityList').innerHTML = FACILITY_DEFS.map(f => {
         const count = gameState.facilities[f.id] || 0;
         const bulk = calcBulkFor(getFacilityCost, f, count, gameState.saisen);
-        const canAfford = bulk.count > 0;
+        // v3.3 チャレンジ「清掃だけの境内」：お掃除以外の施設は購入不可
+        const challengeLocked = getActiveChallengeId() === 'chg_clean_only' && f.id !== 'cleaning';
+        const canAfford = bulk.count > 0 && !challengeLocked;
         return `
           <div class="card-row ${canAfford ? 'affordable' : ''} ${lastBoughtFlash === 'facility:' + f.id ? 'just-bought' : ''}">
             <div class="item-icon">${f.icon}</div>
@@ -3770,7 +4250,7 @@
               <div class="item-desc">${f.desc}</div>
             </div>
             <button class="action-btn" ${canAfford ? '' : 'disabled'} onclick="buyFacility('${f.id}')">
-              購入 ×${bulk.showCount}（合計${fmt(bulk.total)} 円）
+              ${challengeLocked ? '挑戦中は購入不可' : `購入 ×${bulk.showCount}（合計${fmt(bulk.total)} 円）`}
             </button>
           </div>
         `;
@@ -3934,6 +4414,10 @@
       // v3.2：設定タブのオートメーション欄
       renderAutoSettings();
 
+      // v3.3：チャレンジのHUD行と挑戦タブ
+      renderChallengeHud();
+      renderChallengePanel();
+
       document.getElementById('nextModeText').textContent =
         `${nextCfg.label}（現在の挑戦難易度: ${modeCfg.label}）`;
 
@@ -4044,6 +4528,8 @@
 
     // フィーバー発動本体（ゲージ満タン時のみ。発動経路はこの関数に一元化する）
     function startFever() {
+      // v3.3 チャレンジ「静寂の境内」：挑戦中はフィーバー発動不可（自動・手動・延命すべてここで止める）
+      if (getActiveChallengeId() === 'chg_no_fever') return false;
       if (gameState.feverRemainingSec > 0) return false;
       if ((gameState.feverGauge || 0) < 100) return false;
       gameState.feverGauge = 0;
@@ -4081,6 +4567,8 @@
     window.buyFacility = function(id) {
       const def = FACILITY_DEFS.find(f => f.id === id);
       if (!def) return;
+      // v3.3 チャレンジ「清掃だけの境内」：お掃除以外の施設は購入不可
+      if (getActiveChallengeId() === 'chg_clean_only' && id !== 'cleaning') return;
       const count = gameState.facilities[id] || 0;
       const bulk = calcBulkFor(getFacilityCost, def, count, gameState.saisen);
       if (bulk.count <= 0) return;
@@ -4166,6 +4654,7 @@
     };
 
     function openIncidentModal() {
+      if (gameState.activeChallenge) return; // v3.3：チャレンジ挑戦中は異変解決不可
       const rewardPt = getIncidentRewardPreview();
       if (rewardPt <= 0) return;
       const nextCfg = DIFFICULTY_CONFIG[gameState.nextDifficulty] || DIFFICULTY_CONFIG.calm;
@@ -4399,6 +4888,19 @@
     });
     document.getElementById('confirmBarrierBtn').addEventListener('click', executeBarrierReset);
 
+    // v3.3：チャレンジの確認・結果モーダルとHUD退出ボタン
+    document.getElementById('cancelChallengeBtn').addEventListener('click', () => {
+      challengeModalConfirm = null;
+      document.getElementById('challengeModal').classList.remove('open');
+    });
+    document.getElementById('confirmChallengeBtn').addEventListener('click', () => {
+      const fn = challengeModalConfirm;
+      challengeModalConfirm = null;
+      document.getElementById('challengeModal').classList.remove('open');
+      if (fn) fn();
+    });
+    document.getElementById('challengeExitBtn').addEventListener('click', () => window.confirmExitChallenge());
+
     document.getElementById('selectCalmBtn').addEventListener('click', () => {
       gameState.nextDifficulty = 'calm';
       SoundEngine.playCoin();
@@ -4419,10 +4921,10 @@
     });
 
     // タブ状態はゲーム進行データ（セーブ）とは分離し、専用キーで保存する（UI状態のみ）
-    // 保存形式：{ tab: 'shop'|'chara'|'spell'|'barrier'|'stats'|'system', open: true|false }
+    // 保存形式：{ tab: 'shop'|'chara'|'spell'|'barrier'|'challenge'|'stats'|'system', open: true|false }
     // （旧形式 { tab } のみの場合、open は true として扱う）
     const UI_STATE_KEY = 'toho_saisen_ui_v1';
-    const VALID_TABS = ['shop', 'chara', 'spell', 'barrier', 'stats', 'system'];
+    const VALID_TABS = ['shop', 'chara', 'spell', 'barrier', 'challenge', 'stats', 'system'];
     let currentTab = 'shop';
     let panelOpen = true;
     function saveUIState() {
@@ -4588,6 +5090,9 @@
         if (fTotal > (gameState.maxFacilitiesThisEra || 0)) gameState.maxFacilitiesThisEra = fTotal;
         statsSampleAcc = 0;
       }
+
+      // v3.3：チャレンジの制覇・時間切れ判定
+      checkChallengeProgress();
 
       renderAllUI();
     }, 100);
