@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="canonical" href="https://hisupro.com/cutting.html" />
+    <title>カッティングステッカー制作 | ひすプロ</title>
+    <meta
+      name="description"
+      content="ひすプロ（HISU-PRO）のカッティングステッカー制作サービスのご案内です。車・バイク、店舗看板、ノートPCなどに貼れるロゴ・文字ステッカーを、データ持ち込み、既存ロゴのトレース、新規デザインから制作します。"
+    />
+    <meta
+      name="keywords"
+      content="ひすプロ,HISU-PRO,北九州,カッティングステッカー,カッティングシート,ステッカー制作,ロゴステッカー"
+    />
+    <style>
+      /* --- カラー定義 & 基本設定 --- */
+      :root {
+        --primary-jade: #00a381;
+        --dark-jade: #00785e;
+        --light-jade: #e8f5f1;
+        --accent-yellow: #f6d067;
+        --bg-white: #ffffff;
+        --bg-offwhite: #f9fbfa;
+        --text-main: #2c3333;
+        --text-sub: #596e79;
+        --border-color: #e2e8e5;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN",
+          "BIZ UDPGothic", Meiryo, sans-serif;
+        color: var(--text-main);
+        background-color: var(--bg-white);
+        line-height: 1.8;
+        letter-spacing: 0.05em;
+      }
+
+      a {
+        color: var(--primary-jade);
+        text-decoration: none;
+        transition: color 0.3s ease;
+      }
+
+      a:hover {
+        color: var(--dark-jade);
+      }
+
+      /* --- ナビゲーションバー --- */
+      .navbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.8rem 5%;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        position: sticky;
+        top: 0;
+        border-bottom: 1px solid var(--border-color);
+        z-index: 100;
+      }
+
+      .brand-logo-img {
+        height: 46px;
+        width: auto;
+        display: block;
+        object-fit: contain;
+      }
+
+      .nav-links {
+        display: flex;
+        list-style: none;
+        gap: 1.5rem;
+      }
+
+      .nav-links a {
+        color: var(--text-main);
+        font-weight: 500;
+        font-size: 0.95rem;
+      }
+
+      .nav-links a.active,
+      .nav-links a:hover {
+        color: var(--primary-jade);
+      }
+
+      /* --- ページヘッダー --- */
+      .page-header {
+        background: linear-gradient(135deg, #ffffff 60%, var(--light-jade) 100%);
+        padding: 3.5rem 5% 3rem;
+        text-align: center;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .page-en {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--primary-jade);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        margin-bottom: 0.3rem;
+      }
+
+      .page-title {
+        font-size: clamp(1.9rem, 5vw, 2.4rem);
+        font-weight: 800;
+        line-height: 1.4;
+        color: var(--text-main);
+        margin-bottom: 0.8rem;
+      }
+
+      .page-lead {
+        color: var(--text-sub);
+        font-size: 0.98rem;
+        max-width: 680px;
+        margin: 0 auto;
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.8rem;
+        margin-top: 1.8rem;
+      }
+
+      .btn-contact,
+      .btn-outline {
+        display: inline-block;
+        padding: 0.85rem 2rem;
+        border-radius: 4px;
+        font-weight: 700;
+        transition: all 0.3s ease;
+      }
+
+      .btn-contact {
+        background-color: var(--primary-jade);
+        color: #fff;
+        box-shadow: 0 4px 14px rgba(0, 163, 129, 0.25);
+      }
+
+      .btn-contact:hover {
+        background-color: var(--dark-jade);
+        color: #fff;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0, 163, 129, 0.35);
+      }
+
+      .btn-outline {
+        background-color: #fff;
+        color: var(--dark-jade);
+        border: 1px solid var(--primary-jade);
+      }
+
+      .btn-outline:hover {
+        background-color: var(--light-jade);
+        color: var(--dark-jade);
+        transform: translateY(-2px);
+      }
+
+      /* --- 共通セクションスタイル --- */
+      .section {
+        padding: 4rem 5%;
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      .section-bg {
+        background-color: var(--bg-offwhite);
+        border-top: 1px solid var(--border-color);
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .section-header {
+        text-align: center;
+        margin-bottom: 3rem;
+      }
+
+      .section-title {
+        font-size: 1.8rem;
+        font-weight: 700;
+        position: relative;
+        display: inline-block;
+        padding-bottom: 0.8rem;
+      }
+
+      .section-title::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 50px;
+        height: 3px;
+        background-color: var(--primary-jade);
+        border-radius: 2px;
+      }
+
+      .section-en {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--primary-jade);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        margin-bottom: 0.3rem;
+      }
+
+      .section-lead {
+        max-width: 760px;
+        margin: 0 auto 2.5rem;
+        color: var(--text-sub);
+        font-size: 0.98rem;
+        text-align: center;
+      }
+
+      /* --- カード --- */
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1.5rem;
+      }
+
+      .info-card {
+        background: var(--bg-white);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 1.8rem 1.6rem;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
+      }
+
+      .info-card h3 {
+        font-size: 1.12rem;
+        color: var(--dark-jade);
+        margin-bottom: 0.6rem;
+      }
+
+      .info-card p {
+        color: var(--text-sub);
+        font-size: 0.94rem;
+      }
+
+      .card-label {
+        display: inline-block;
+        color: var(--dark-jade);
+        background: var(--light-jade);
+        border-radius: 999px;
+        padding: 0.15rem 0.8rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 0.9rem;
+      }
+
+      /* --- 料金テーブル --- */
+      .price-table {
+        width: 100%;
+        max-width: 840px;
+        margin: 0 auto;
+        border-collapse: collapse;
+        background: var(--bg-white);
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+      }
+
+      .price-table caption {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+      }
+
+      .price-table th,
+      .price-table td {
+        padding: 1.2rem 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .price-table tr:last-child th,
+      .price-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .price-table th {
+        width: 34%;
+        background-color: var(--light-jade);
+        color: var(--dark-jade);
+        font-weight: 700;
+        font-size: 0.96rem;
+      }
+
+      .price-table td {
+        font-size: 0.95rem;
+      }
+
+      .price {
+        font-weight: 800;
+        color: var(--text-main);
+        white-space: nowrap;
+      }
+
+      .price-note {
+        max-width: 840px;
+        margin: 1rem auto 0;
+        font-size: 0.86rem;
+        color: #71817d;
+      }
+
+      /* --- 注文の流れ --- */
+      .flow-steps {
+        list-style: none;
+        max-width: 760px;
+        margin: 0 auto;
+      }
+
+      .flow-step {
+        display: flex;
+        gap: 1.2rem;
+        padding: 1.2rem 0;
+        border-bottom: 1px dashed var(--border-color);
+      }
+
+      .flow-step:last-child {
+        border-bottom: none;
+      }
+
+      .flow-num {
+        flex-shrink: 0;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background-color: var(--primary-jade);
+        color: #fff;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+      }
+
+      .flow-body h3 {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin-bottom: 0.2rem;
+      }
+
+      .flow-body p {
+        font-size: 0.93rem;
+        color: var(--text-sub);
+      }
+
+      /* --- 案内・注意ボックス --- */
+      .style-box {
+        background-color: var(--light-jade);
+        border-radius: 8px;
+        padding: 2rem;
+        max-width: 840px;
+        margin: 0 auto;
+      }
+
+      .style-box .box-title {
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: var(--dark-jade);
+        margin-bottom: 0.8rem;
+      }
+
+      .notice-list {
+        max-width: 840px;
+        margin: 0 auto;
+        list-style: none;
+      }
+
+      .notice-list li {
+        background: var(--bg-white);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+      }
+
+      .notice-list strong {
+        display: block;
+        color: var(--dark-jade);
+        margin-bottom: 0.25rem;
+      }
+
+      .notice-list p {
+        color: var(--text-sub);
+        font-size: 0.94rem;
+      }
+
+      /* --- FAQ --- */
+      .faq-list {
+        max-width: 840px;
+        margin: 0 auto;
+      }
+
+      .faq-item {
+        padding: 1.3rem 0;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .faq-item:last-child {
+        border-bottom: none;
+      }
+
+      .faq-q {
+        font-weight: 700;
+        color: var(--dark-jade);
+        margin-bottom: 0.3rem;
+      }
+
+      .faq-a {
+        font-size: 0.94rem;
+        color: var(--text-sub);
+      }
+
+      /* --- CTA --- */
+      .cta-box {
+        text-align: center;
+        background: var(--bg-offwhite);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 3rem 2rem;
+      }
+
+      .contact-checklist {
+        max-width: 620px;
+        margin: 1.6rem auto 0;
+        text-align: left;
+        background: #fff;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 1.3rem 1.6rem;
+      }
+
+      .contact-checklist h3 {
+        color: var(--dark-jade);
+        font-size: 1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .contact-checklist ul {
+        margin-left: 1.3rem;
+        color: var(--text-sub);
+        font-size: 0.93rem;
+      }
+
+      .contact-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.9rem;
+        margin-top: 2rem;
+      }
+
+      .insta-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(
+          45deg,
+          #f09433 0%,
+          #e6683c 25%,
+          #dc2743 50%,
+          #cc2366 75%,
+          #bc1888 100%
+        );
+        color: #fff;
+        padding: 0.85rem 1.7rem;
+        border-radius: 999px;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(220, 39, 67, 0.25);
+        transition: all 0.2s ease;
+      }
+
+      .insta-button:hover {
+        color: #fff;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(220, 39, 67, 0.35);
+      }
+
+      .cta-note {
+        font-size: 0.86rem;
+        color: #71817d;
+        margin-top: 1rem;
+      }
+
+      footer {
+        background-color: #1a2522;
+        color: #9ab3ac;
+        text-align: center;
+        padding: 2.5rem 1rem;
+        font-size: 0.85rem;
+      }
+
+      footer a {
+        color: #9ab3ac;
+        text-decoration: underline;
+      }
+
+      @media (max-width: 600px) {
+        .navbar {
+          padding: 0.8rem 4%;
+        }
+
+        .brand-logo-img {
+          height: 32px;
+        }
+
+        .navbar nav {
+          flex: 1 1 auto;
+          min-width: 0;
+          margin-left: 0.6rem;
+        }
+
+        .nav-links {
+          flex-wrap: nowrap;
+          gap: 0.6rem;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .nav-links::-webkit-scrollbar {
+          display: none;
+        }
+
+        .nav-links a {
+          font-size: 0.75rem;
+          white-space: nowrap;
+        }
+
+        .page-header {
+          padding: 2.8rem 5% 2.4rem;
+        }
+
+        .section {
+          padding: 3.2rem 5%;
+        }
+
+        .style-box,
+        .cta-box {
+          padding: 1.6rem 1.3rem;
+        }
+
+        .price-table th,
+        .price-table td {
+          display: block;
+          width: 100%;
+        }
+
+        .price-table th {
+          padding-bottom: 0.4rem;
+          background-color: transparent;
+          color: var(--primary-jade);
+        }
+
+        .price-table td {
+          padding-top: 0.2rem;
+          padding-bottom: 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ナビゲーションバー -->
+    <header class="navbar">
+      <a href="index.html" class="brand-logo-wrap" aria-label="ひすプロ トップページ">
+        <img src="assets/logo.png" alt="ひすプロ ロゴ" class="brand-logo-img" />
+      </a>
+      <nav aria-label="メインナビゲーション">
+        <ul class="nav-links">
+          <li><a href="index.html#services">事業内容</a></li>
+          <li><a href="print.html">印刷代行</a></li>
+          <li><a href="cutting.html" class="active" aria-current="page">カッティング</a></li>
+          <li><a href="member.html">メンバー</a></li>
+          <li><a href="index.html#company">概要</a></li>
+          <li><a href="index.html#contact">連絡先</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <!-- ページヘッダー -->
+    <section class="page-header">
+      <span class="page-en">Cutting Sticker Service</span>
+      <h1 class="page-title">カッティングステッカー制作</h1>
+      <p class="page-lead">
+        ロゴや文字の形にカッティングシートを切り抜く、オーダーメイドのステッカー制作です。<br />
+        車・バイク、店舗看板、ノートPCなど、貼りたい場所に合わせた1点からご相談いただけます。
+      </p>
+      <div class="hero-actions">
+        <a href="#contact" class="btn-contact">制作を相談する</a>
+        <a href="#price" class="btn-outline">料金を見る</a>
+      </div>
+    </section>
+
+    <!-- サービス概要 -->
+    <section class="section">
+      <div class="section-header">
+        <span class="section-en">About</span>
+        <h2 class="section-title">サービス概要</h2>
+      </div>
+
+      <p class="section-lead">
+        カッティングステッカーは、シートそのものをデザインの形に切り抜いて作ります。背景部分がないため、貼る面の色や質感を活かしながら、ロゴや文字をすっきり見せることができます。既存ロゴのデータ化から、新規デザインの制作まで対応します。
+      </p>
+
+      <div class="card-grid">
+        <article class="info-card">
+          <span class="card-label">車・バイク</span>
+          <h3>ロゴや文字をワンポイントに</h3>
+          <p>
+            チーム名、屋号、好きな文字などをステッカー化できます。貼付場所のサイズや曲面の状態を確認しながら、無理のない形状をご提案します。
+          </p>
+        </article>
+
+        <article class="info-card">
+          <span class="card-label">店舗・看板</span>
+          <h3>店名や案内表示に</h3>
+          <p>
+            店名ロゴ、営業案内、ガラス面の表示などに活用できます。大きめのデザインは、分割製作や貼り合わせも含めてご相談ください。
+          </p>
+        </article>
+
+        <article class="info-card">
+          <span class="card-label">ノートPC・道具</span>
+          <h3>身近なアイテムの目印に</h3>
+          <p>
+            ノートPC、工具箱、ケースなどへ貼る小さめのロゴや名前ステッカーも制作できます。細かいデザインは、再現できる線の太さを確認して進めます。
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- データの用意方法 -->
+    <div class="section-bg">
+      <section class="section">
+        <div class="section-header">
+          <span class="section-en">Design Data</span>
+          <h2 class="section-title">デザインの用意方法</h2>
+        </div>
+
+        <p class="section-lead">
+          お持ちのデータの状態に合わせて、3つの方法から選べます。どれに当てはまるか分からない場合も、元画像やイメージを送っていただければ確認します。
+        </p>
+
+        <div class="card-grid">
+          <article class="info-card">
+            <span class="card-label">データ持ち込み</span>
+            <h3>SVG・DXFなどのデータがある方</h3>
+            <p>
+              カット用データをお持ちの場合は、デザイン料は不要です。データの内容を確認し、そのまま製作できるか、調整が必要かをご案内します。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-label">トレース</span>
+            <h3>既存ロゴ・画像をデータ化</h3>
+            <p>
+              ロゴ画像や手描きイラストなどをもとに、カットできる形へデータ化します。画像の解像度や線の細かさによって、簡略化をご提案する場合があります。
+            </p>
+          </article>
+
+          <article class="info-card">
+            <span class="card-label">新規デザイン</span>
+            <h3>文字やロゴを新しく制作</h3>
+            <p>
+              入れたい文字、用途、イメージをうかがい、ステッカー向けのデザインを制作します。細すぎる線を避けるなど、カットに適した形へ整えます。
+            </p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- 料金 -->
+    <section class="section" id="price">
+      <div class="section-header">
+        <span class="section-en">Price</span>
+        <h2 class="section-title">料金の目安</h2>
+      </div>
+
+      <p class="section-lead">
+        料金は、ステッカーのサイズやデザインの複雑さ、色数などによって変わります。正式な金額は、内容を確認したうえでお見積もりします。
+      </p>
+
+      <table class="price-table">
+        <caption>カッティングステッカー制作の料金表</caption>
+        <tr>
+          <th scope="row">製作</th>
+          <td>
+            <span class="price">1点 1,500円〜</span><br />
+            サイズ・形状の複雑さ・色数などにより変動します。同じデザインを複数枚作る場合は、枚数を含めてお見積もりします。
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">デザイン：トレース</th>
+          <td>
+            <span class="price">2,000円〜</span><br />
+            既存ロゴや画像を、カット用データへ変換します。元画像の状態や細かさにより変動します。
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">デザイン：新規制作</th>
+          <td>
+            <span class="price">5,000円〜</span><br />
+            文字やロゴなどを新しくデザインします。内容や方向性のすり合わせ範囲により変動します。
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">デザイン修正</th>
+          <td>
+            <span class="price">3回まで無料</span>／4回目から <span class="price">500円／回</span><br />
+            製作開始前のデザイン確認時に適用します。
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">データ持ち込み</th>
+          <td>
+            <span class="price">デザイン料不要</span><br />
+            SVG・DXFなどのカット用データをお持ちの場合です。確認の結果、データ修正や変換が必要な場合は、事前にご相談のうえで進めます。
+          </td>
+        </tr>
+      </table>
+
+      <p class="price-note">
+        ※表示料金は目安です。郵送をご希望の場合は、送料を含めた総額をお見積もり時にご案内します。お支払い方法や納期についても、お見積もり時にあわせてご案内します。
+      </p>
+    </section>
+
+    <!-- 注文の流れ -->
+    <div class="section-bg">
+      <section class="section">
+        <div class="section-header">
+          <span class="section-en">Flow</span>
+          <h2 class="section-title">注文の流れ</h2>
+        </div>
+
+        <ol class="flow-steps">
+          <li class="flow-step">
+            <div class="flow-num">1</div>
+            <div class="flow-body">
+              <h3>ご相談</h3>
+              <p>
+                貼りたい場所、希望サイズ、色、枚数、希望納期をお知らせください。既存ロゴや元画像、カット用データがある場合は、あわせてお送りください。
+              </p>
+            </div>
+          </li>
+          <li class="flow-step">
+            <div class="flow-num">2</div>
+            <div class="flow-body">
+              <h3>お見積もり・デザイン確認</h3>
+              <p>
+                製作可否と料金を確認し、デザイン案をご提示します。データ持ち込みの場合は、データがそのまま使えるかを確認します。
+              </p>
+            </div>
+          </li>
+          <li class="flow-step">
+            <div class="flow-num">3</div>
+            <div class="flow-body">
+              <h3>デザイン確定</h3>
+              <p>
+                サイズ、色、形状を最終確認します。デザイン修正は3回まで無料、4回目から500円／回です。
+              </p>
+            </div>
+          </li>
+          <li class="flow-step">
+            <div class="flow-num">4</div>
+            <div class="flow-body">
+              <h3>製作</h3>
+              <p>
+                確定したデザインをもとに、カッティングシートを切り抜いて仕上げます。進行状況や完成見込みは、必要に応じてご連絡します。
+              </p>
+            </div>
+          </li>
+          <li class="flow-step">
+            <div class="flow-num">5</div>
+            <div class="flow-body">
+              <h3>お渡し・郵送</h3>
+              <p>
+                完成品をお渡し、または郵送します。貼り付け作業の可否は、場所や内容により異なりますので、ご希望の場合は事前にご相談ください。
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <!-- サイズ・仕様と注意点 -->
+    <section class="section">
+      <div class="section-header">
+        <span class="section-en">Size &amp; Notes</span>
+        <h2 class="section-title">対応サイズ・注意点</h2>
+      </div>
+
+      <div class="style-box" style="margin-bottom: 2rem;">
+        <p class="box-title">対応サイズの目安</p>
+        <p>
+          基本のカット幅は<strong>約20cm以内</strong>です。これを超える長尺・大判デザインは、分割して製作し、貼り合わせる方法も含めてご相談いただけます。分割する場合は、継ぎ目の位置や見え方を事前に確認して進めます。
+        </p>
+      </div>
+
+      <ul class="notice-list">
+        <li>
+          <strong>細かいデザインについて</strong>
+          <p>
+            細すぎる線、小さすぎる文字、入り組んだ形状は、切り抜きや貼り付けの際に再現が難しくなる場合があります。その際は、線を太くする、細部を簡略化するなどの調整をご提案します。
+          </p>
+        </li>
+        <li>
+          <strong>色数について</strong>
+          <p>
+            基本は単色での製作です。複数色の場合は、色ごとにシートを切り分け、重ね貼りで表現します。色数が増えるほど工程が増えるため、製作料金が変動します。
+          </p>
+        </li>
+        <li>
+          <strong>貼付面について</strong>
+          <p>
+            貼る面の素材、凹凸、曲面の状態によって、密着のしやすさや仕上がりが変わります。用途や貼付場所が決まっている場合は、ご相談時にお知らせください。
+          </p>
+        </li>
+        <li>
+          <strong>ロゴ・イラストの権利について</strong>
+          <p>
+            既存ロゴ、キャラクター、イラストなどをトレースする場合は、権利者ご本人からのご依頼、または使用許諾を得ているものに限ります。
+          </p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- よくある質問 -->
+    <div class="section-bg">
+      <section class="section">
+        <div class="section-header">
+          <span class="section-en">FAQ</span>
+          <h2 class="section-title">よくある質問</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <p class="faq-q">Q. 1点だけでも注文できますか？</p>
+            <p class="faq-a">
+              はい。製作料金は1点1,500円〜が目安です。サイズやデザインの複雑さによって金額が変わりますので、まずは内容をお知らせください。
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <p class="faq-q">Q. ロゴの画像しかありませんが、制作できますか？</p>
+            <p class="faq-a">
+              画像をもとにトレースして、カット用データへ変換できます。トレース料金は2,000円〜が目安です。画像の解像度や線の細かさによっては、簡略化をご提案する場合があります。
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <p class="faq-q">Q. どんなデータ形式を持ち込めますか？</p>
+            <p class="faq-a">
+              SVG・DXFなどのカット用データが基本です。その他の形式をお持ちの場合も、変換や調整ができるか確認しますので、まずはご相談ください。
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <p class="faq-q">Q. 約20cmより大きなステッカーも作れますか？</p>
+            <p class="faq-a">
+              デザインによっては、分割製作と貼り合わせで対応できる場合があります。完成サイズと貼付場所をお知らせいただければ、分割方法を含めてご案内します。
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <p class="faq-q">Q. 複数色のデザインもできますか？</p>
+            <p class="faq-a">
+              色ごとに切り分けて重ね貼りする方法で対応を検討できます。色数や重なり方によって製作料金が変わりますので、デザイン案をもとにお見積もりします。
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 問い合わせ -->
+    <section class="section" id="contact">
+      <div class="cta-box">
+        <div class="section-header" style="margin-bottom: 1.5rem;">
+          <span class="section-en">Contact</span>
+          <h2 class="section-title">制作のご相談</h2>
+        </div>
+        <p style="color: var(--text-sub); max-width: 680px; margin: 0 auto;">
+          「このロゴをステッカーにしたい」「車に貼る文字を作りたい」など、まずはお気軽にご相談ください。デザインが決まっていない段階でも、用途やイメージから一緒に整理します。
+        </p>
+
+        <div class="contact-checklist">
+          <h3>ご相談時に分かるとスムーズなこと</h3>
+          <ul>
+            <li>貼りたい場所と、希望する完成サイズ</li>
+            <li>希望する色と枚数</li>
+            <li>既存ロゴ・元画像・カット用データの有無</li>
+            <li>希望納期と、お渡し・郵送の希望</li>
+          </ul>
+        </div>
+
+        <div class="contact-actions">
+          <a
+            href="mailto:hisupuro3848@gmail.com?subject=%E3%82%AB%E3%83%83%E3%83%86%E3%82%A3%E3%83%B3%E3%82%B0%E3%82%B9%E3%83%86%E3%83%83%E3%82%AB%E3%83%BC%E5%88%B6%E4%BD%9C%E3%81%AE%E7%9B%B8%E8%AB%87"
+            class="btn-contact"
+          >メールで相談する</a>
+          <a
+            href="https://www.instagram.com/hisupuro/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="insta-button"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+            </svg>
+            Instagram @hisupuro
+          </a>
+        </div>
+        <p class="cta-note">
+          メール：hisupuro3848@gmail.com ／ 公式InstagramのDMからもご相談いただけます。
+        </p>
+      </div>
+    </section>
+
+    <!-- フッター -->
+    <footer>
+      <p>&copy; 2026 ひすプロ All Rights Reserved.</p>
+      <p style="margin-top: 0.5rem;"><a href="index.html">トップページへ戻る</a></p>
+    </footer>
+  </body>
+</html>
