@@ -52,7 +52,7 @@
   /* ===== KPI（大きな数字） ===== */
   .kpi-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 10px;
     margin-bottom: 16px;
   }
@@ -66,6 +66,8 @@
   .kpi-num { font-size: 36px; font-weight: 800; line-height: 1.1; color: var(--text); }
   .kpi-num.alert { color: #f87171; }
   .kpi-label { font-size: 12px; color: var(--muted); margin-top: 2px; letter-spacing: 0.08em; }
+  .kpi-num.money { font-size: 26px; padding-top: 6px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
   /* ===== タブ ===== */
   .tabbar {
@@ -471,6 +473,7 @@
     <div class="kpi-card"><div class="kpi-num" id="kpiTasks">–</div><div class="kpi-label">社長タスク</div></div>
     <div class="kpi-card"><div class="kpi-num" id="kpiCases">–</div><div class="kpi-label">進行中の案件</div></div>
     <div class="kpi-card"><div class="kpi-num" id="kpiBacklog">–</div><div class="kpi-label">未処理の書類（合計）</div></div>
+    <div class="kpi-card"><div class="kpi-num money" id="kpiRevenue">–</div><div class="kpi-label">今月の売上</div><div class="kpi-sub" id="kpiRevenueSub"></div></div>
   </div>
 
   <!-- ===== 仮想オフィス ===== -->
@@ -1154,6 +1157,21 @@ async function loadData() {
     setKpi('kpiTasks', openTasks, openTasks > 0);
     setKpi('kpiCases', openCases, false);
     setKpi('kpiBacklog', backlog, backlog >= 6);
+    // 収益レポーター（GASが revenue を返すようになったら表示。未対応の間は「–」のまま）
+    const rev = data.revenue;
+    const revEl = document.getElementById('kpiRevenue');
+    const revSub = document.getElementById('kpiRevenueSub');
+    if (revEl && rev && typeof rev.monthTotal === 'number') {
+      const yen = function (n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); };
+      revEl.textContent = yen(rev.monthTotal);
+      if (revSub) {
+        revSub.textContent = 'MEG分 ' + yen(rev.monthMeg) + ' ／ 本人分 ' + yen(rev.monthSelf)
+          + (rev.todayTotal ? ' ／ 今日 ' + yen(rev.todayTotal) : '');
+      }
+    } else if (revEl) {
+      revEl.textContent = '–';
+      if (revSub) revSub.textContent = '収益連携の開通待ち';
+    }
     const taskCntEl = document.getElementById('taskCnt');
     if (taskCntEl) {
       taskCntEl.textContent = openTasks;

@@ -725,6 +725,10 @@
                 <div class="num na" id="kpiTabako">—</div>
                 <div class="lbl">タバコ買い出し 未対応<span class="sub" id="kpiTabakoSub"></span></div>
               </div>
+              <div class="kpi wide">
+                <div class="num na" id="kpiRevenue">—</div>
+                <div class="lbl">今月の売上<span class="sub" id="kpiRevenueSub"></span></div>
+              </div>
             </div>
           </section>
 
@@ -873,6 +877,7 @@
           <button class="cmd" type="button" data-cmd="tabako"><span class="q">「タバコの未対応は？」</span><span class="k">KEY 4 / TOBACCO</span></button>
           <button class="cmd" type="button" data-cmd="tasks"><span class="q">「社長タスクは？」</span><span class="k">KEY 5 / TASKS</span></button>
           <button class="cmd" type="button" data-cmd="summary"><span class="q">「今日の数字は？」</span><span class="k">KEY 6 / SUMMARY</span></button>
+          <button class="cmd" type="button" data-cmd="revenue"><span class="q">「今月の売上は？」</span><span class="k">KEY 7 / REVENUE</span></button>
         </div>
           <div class="wake-setting">
             <label for="wakeWordInput">この端末での呼び名 <span class="en">WAKE WORD — 端末ごとに保存されます</span></label>
@@ -912,6 +917,7 @@
           magiOk: false, tabakoOk: false, tabakoKnown: false,
           shiji: null, task: null, anken: null, doc: null,
           tabako: null, tabakoDoing: 0,
+          revenue: null, /* 収益レポーター集計（GASの revenue。未開通の間は null） */
           tasks: [], lastOkAt: 0
         };
         var fetchAttempted = false;
@@ -926,6 +932,7 @@
             if (c && typeof c.shiji === "number") {
               live.shiji = c.shiji; live.task = c.task; live.anken = c.anken; live.doc = c.doc;
               live.tasks = asArr(c.tasks).slice();
+              if (c.revenue && typeof c.revenue.monthTotal === "number") live.revenue = c.revenue;
               if (c.tabakoKnown && typeof c.tabako === "number") {
                 live.tabakoKnown = true; live.tabako = c.tabako;
                 live.tabakoDoing = typeof c.tabakoDoing === "number" ? c.tabakoDoing : 0;
@@ -939,7 +946,7 @@
             localStorage.setItem(KPI_CACHE_KEY, JSON.stringify({
               shiji: live.shiji, task: live.task, anken: live.anken, doc: live.doc,
               tabako: live.tabako, tabakoDoing: live.tabakoDoing, tabakoKnown: live.tabakoKnown,
-              tasks: live.tasks, at: Date.now()
+              tasks: live.tasks, revenue: live.revenue, at: Date.now()
             }));
           } catch (e) { /* ignore */ }
         }
@@ -984,6 +991,17 @@
           setKpi("kpiTabako", live.tabakoKnown ? live.tabako : null, live.tabakoKnown && !live.tabakoOk);
           var sub = document.getElementById("kpiTabakoSub");
           if (sub) sub.textContent = (live.tabakoKnown && live.tabakoDoing > 0) ? "対応中 " + live.tabakoDoing + "件" : "";
+          /* 収益レポーター: GASが revenue を返すまでは「—」＋開通待ち表示 */
+          var revKnown = !!(live.revenue && typeof live.revenue.monthTotal === "number");
+          setKpi("kpiRevenue", revKnown ? "¥" + Number(live.revenue.monthTotal).toLocaleString("ja-JP") : null, revKnown && st === "stale");
+          var revSub = document.getElementById("kpiRevenueSub");
+          if (revSub) {
+            revSub.textContent = revKnown
+              ? "MEG分 ¥" + Number(live.revenue.monthMeg || 0).toLocaleString("ja-JP")
+                + " ／ 本人分 ¥" + Number(live.revenue.monthSelf || 0).toLocaleString("ja-JP")
+                + (live.revenue.todayTotal ? " ／ 今日 ¥" + Number(live.revenue.todayTotal).toLocaleString("ja-JP") : "")
+              : (st === "live" ? "収益連携の開通待ち" : "");
+          }
           var badge = document.getElementById("kpiBadge");
           if (badge) {
             badge.className = "live-badge" + (st === "live" ? " live" : st === "stale" ? " stale" : st === "error" ? " err" : "");
@@ -1045,6 +1063,9 @@
             live.doc = directives.filter(function (d) { return !isDone(d); }).length
               + cases.filter(function (c) { return !isDone(c); }).length
               + openTasks.length;
+            if (data.revenue && typeof data.revenue.monthTotal === "number") {
+              live.revenue = data.revenue;
+            }
             live.magiOk = true;
             live.lastOkAt = Date.now();
             saveCache();
@@ -1444,7 +1465,33 @@
               return;
             }
             var t = live.tabakoKnown ? "タバコの買い出し未対応" + live.tabako + "件" : "タバコの件数は取得できていません";
-            say("今日の数字です。未対応の指示" + live.shiji + "件、社長タスク" + live.task + "件、進行中の案件" + live.anken + "件、未処理の書類" + live.doc + "件、" + t + "です。", "CMD 今日の数字 → KPI一括応答（実データ）");
+            var r = (live.revenue && typeof live.revenue.monthTotal === "number")
+              ? "、今月の売上" + Number(live.revenue.monthTotal).toLocaleString("ja-JP") + "円"
+              : "";
+            say("今日の数字です。未対応の指示" + live.shiji + "件、社長タスク" + live.task + "件、進行中の案件" + live.anken + "件、未処理の書類" + live.doc + "件、" + t + r + "です。", "CMD 今日の数字 → KPI一括応答（実データ）");
+          },
+          revenue: function () {
+            var rev = live.revenue;
+            if (!rev || typeof rev.monthTotal !== "number") {
+              say(live.magiOk
+                ? "収益の連携は、まだ開通待ちです。開通したら今月の売上をお答えします。"
+                : "ごめんなさい、今は売上を取得できていません。",
+                "CMD 売上 → 収益連携の開通待ち");
+              return;
+            }
+            var yen = function (n) { return Number(n || 0).toLocaleString("ja-JP") + "円"; };
+            var msg = "今月の売上は" + yen(rev.monthTotal) + "です。内訳は、MEG分" + yen(rev.monthMeg)
+              + "、本人分" + yen(rev.monthSelf) + "です。";
+            if (rev.todayTotal) {
+              msg += "今日の売上は" + yen(rev.todayTotal) + "です。";
+            }
+            var items = asArr(rev.byItem).slice(0, 3);
+            if (items.length) {
+              msg += "主な収入源は、" + items.map(function (it) {
+                return String(it.item || "その他") + " " + yen(it.total);
+              }).join("、") + "です。";
+            }
+            say(msg, "CMD 売上 → 今月 " + yen(rev.monthTotal) + "（実データ）");
           }
         };
         function runCommand(name) {
@@ -1457,7 +1504,7 @@
         }
         document.addEventListener("keydown", function (e) {
           if (e.metaKey || e.ctrlKey || e.altKey) return;
-          var map = { "1": "greet", "2": "time", "3": "weather", "4": "tabako", "5": "tasks", "6": "summary" };
+          var map = { "1": "greet", "2": "time", "3": "weather", "4": "tabako", "5": "tasks", "6": "summary", "7": "revenue" };
           if (map[e.key]) runCommand(map[e.key]);
         });
 
@@ -1481,6 +1528,7 @@
           if (/何時|時刻|時間/.test(text)) return "time";
           if (/天気|雨|気温/.test(text)) return "weather";
           if (/タバコ|たばこ|買い出し|買出し/.test(text)) return "tabako";
+          if (/売上|収益|収入|儲け|もうけ/.test(text)) return "revenue";
           if (/タスク|やること|予定/.test(text)) return "tasks";
           if (/数字|状況|サマリ|まとめ/.test(text)) return "summary";
           if (/おはよう|こんにちは|こんばんは|ただいま|お疲れ/.test(text)) return "greet";
