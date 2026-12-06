@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEGデモトレード（無料体験版） | ひすプロ</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05080f;color:#dbe7ff;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;padding:12px}
+.wrap{max-width:980px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+h1{font-size:1.35rem;letter-spacing:.06em;color:#fff;text-shadow:0 0 14px #22d3ee}
+.badge{background:#3b0764;border:1px solid #e879f9;color:#f5d0fe;border-radius:999px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
+.badge.demo{background:#052e16;border-color:#34f5a3;color:#bbf7d0}
+.updated{margin-left:auto;font-size:.8rem;color:#8fa3c8}
+.err{background:#450a0a;border:1px solid #ff5d73;color:#fecdd3;border-radius:8px;padding:10px;text-align:center;margin-bottom:12px}
+.note{background:#141f38;border:1px solid #8a6d1f;color:#fde68a;border-radius:8px;padding:8px 10px;text-align:center;margin-bottom:12px;font-size:.85rem;line-height:1.6}
+.ticker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tick{flex:1 1 140px;background:#0b1322;border:1px solid #1e2c47;border-radius:8px;padding:8px 10px}
+.tick .sym{font-weight:700;color:#7dd3fc}
+.tick .tprice{color:#fff;font-weight:600}
+.tick .tscore{font-size:.75rem;color:#8fa3c8;margin-top:2px}
+.tick .tscore b{color:#e879f9}
+.balance{text-align:center;background:#0b1322;border:1px solid #1e2c47;border-radius:12px;padding:16px 12px;margin-bottom:12px}
+.balance .lbl{font-size:.8rem;color:#8fa3c8;letter-spacing:.15em}
+.balance .eq{font-size:2.5rem;font-weight:800;color:#fff;text-shadow:0 0 18px rgba(52,245,163,.45);line-height:1.15}
+.balance .sub{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:center;margin-top:6px;font-size:.95rem}
+.pos{color:#34f5a3}.neg{color:#ff5d73}
+.panel{background:#0b1322;border:1px solid #1e2c47;border-radius:12px;padding:12px;margin-bottom:12px}
+.panel h2{font-size:1rem;color:#7dd3fc;margin-bottom:8px;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:6px 8px;border-bottom:1px solid #1e2c47;text-align:right;white-space:nowrap}
+th{color:#8fa3c8;font-weight:600}
+th:first-child,td:first-child{text-align:left}
+.tblwrap{overflow-x:auto}
+.empty{color:#8fa3c8;font-size:.9rem;padding:8px 0}
+canvas.chart{width:100%;height:auto;display:block}
+.chartmeta{font-size:.75rem;color:#8fa3c8;margin-top:4px;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px}
+.fld label{display:block;font-size:.8rem;color:#8fa3c8;margin-bottom:4px}
+.fld input[type=number],.fld select{width:100%;background:#070d1a;border:1px solid #27395e;border-radius:8px;color:#fff;padding:8px 10px;font-size:.95rem}
+.syms{display:flex;flex-wrap:wrap;gap:6px}
+.syms label{display:inline-flex;align-items:center;gap:5px;background:#070d1a;border:1px solid #27395e;border-radius:999px;padding:5px 11px;font-size:.85rem;color:#dbe7ff;cursor:pointer}
+.syms input{accent-color:#22d3ee}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{border-radius:8px;padding:10px 18px;font-size:.95rem;font-weight:700;cursor:pointer;border:1px solid #27395e;background:#0b1322;color:#dbe7ff}
+button.start{background:#052e16;border-color:#34f5a3;color:#bbf7d0}
+button.stop{background:#450a0a;border-color:#ff5d73;color:#fecdd3}
+button:disabled{opacity:.45;cursor:not-allowed}
+.statusline{font-size:.9rem;margin-top:10px;color:#8fa3c8}
+.statusline b{color:#fff}
+.rules{font-size:.78rem;color:#8fa3c8;line-height:1.7;margin-top:10px}
+.log{font-size:.8rem;line-height:1.8;max-height:180px;overflow-y:auto;color:#aebfe0}
+.log .t{color:#5b6b8c}
+footer{color:#5b6b8c;font-size:.75rem;text-align:center;padding:10px 4px;line-height:1.7}
+footer a{color:#7dd3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>🤖 MEGデモトレード</h1>
+  <span class="badge demo">無料体験版</span>
+  <span class="badge">仮想資金シミュレーター</span>
+  <span class="updated" id="updatedAt">最終チェック —</span>
+</header>
+
+<div class="note">
+  これは仮想資金のシミュレーターです。実際の取引は行われません。<br>
+  表示される成績はシミュレーション結果であり、投資の成果を保証するものではありません。
+</div>
+
+<div class="err" id="loadError" hidden>価格データを取得できませんでした（通信環境をご確認ください）</div>
+
+<section class="panel" id="settingsPanel">
+  <h2>シミュレーション設定</h2>
+  <div class="grid">
+    <div class="fld">
+      <label for="inCapital">仮想資金（ドル）</label>
+      <input type="number" id="inCapital" min="10" step="any" value="1000">
+    </div>
+    <div class="fld">
+      <label for="inThreshold">エントリー スコア閾値（0〜100）</label>
+      <input type="number" id="inThreshold" min="0" max="100" step="1" value="65">
+    </div>
+    <div class="fld">
+      <label for="inStopLoss">損切り（%）</label>
+      <input type="number" id="inStopLoss" min="0.1" step="any" value="3">
+    </div>
+    <div class="fld">
+      <label for="inTakeProfit">利確（%）</label>
+      <input type="number" id="inTakeProfit" min="0.1" step="any" value="6">
+    </div>
+    <div class="fld">
+      <label for="inMaxPos">同時保有数（最大）</label>
+      <input type="number" id="inMaxPos" min="1" max="6" step="1" value="3">
+    </div>
+    <div class="fld">
+      <label for="inInterval">チェック間隔</label>
+      <select id="inInterval">
+        <option value="1">1分</option>
+        <option value="5" selected>5分</option>
+        <option value="15">15分</option>
+      </select>
+    </div>
+  </div>
+  <div class="fld" style="margin-top:12px">
+    <label>対象銘柄（複数選択可）</label>
+    <div class="syms" id="symChecks"></div>
+  </div>
+  <div class="btns">
+    <button class="start" id="btnStart">▶ シミュレーション開始</button>
+    <button class="stop" id="btnStop" disabled>■ 停止</button>
+    <button id="btnReset">↺ リセット</button>
+  </div>
+  <div class="statusline" id="statusLine">状態：<b>未開始</b></div>
+  <p class="rules">
+    判定ルール（本家MEGペーパートレードと同一）：1時間足の確定足で EMA12/26 と RSI14 からスコア（0〜100）を算出し、閾値以上でロングエントリー。
+    1トレードのリスクは資金の1%、手数料0.1%＋スリッページ0.05%（片道）をコストとして計上。
+    当日の実現損失が開始時資金の−3%に達すると、その日は新規エントリーを停止します（キルスイッチ）。
+    価格は Binance 公開API から取得しています（APIキー不要）。
+  </p>
+</section>
+
+<div class="ticker" id="ticker"></div>
+
+<section class="balance">
+  <div class="lbl">残高 ・ ライブ（仮想）</div>
+  <div class="eq" id="bigEquity">—</div>
+  <div class="sub">
+    <span>開始来損益 <b id="totalPnl">—</b></span>
+    <span>本日損益 <b id="dayPnl">—</b></span>
+    <span>現金残高 <b id="cashVal">—</b></span>
+    <span>キルスイッチ <b id="ksVal">—</b></span>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>資産曲線</h2>
+  <canvas class="chart" id="chart" width="960" height="220"></canvas>
+  <div class="chartmeta" id="chartMeta">資産曲線：データ蓄積中</div>
+</section>
+
+<section class="panel">
+  <h2>保有ポジション</h2>
+  <div class="empty" id="positionsEmpty">現在ポジションはありません</div>
+  <div class="tblwrap">
+  <table id="positionsTable" hidden>
+    <thead><tr><th>銘柄</th><th>数量</th><th>取得価格</th><th>現在価格</th><th>含み損益</th><th>損切り</th><th>利確</th></tr></thead>
+    <tbody id="positionsBody"></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>決済履歴</h2>
+  <div class="empty" id="tradesEmpty">まだ決済はありません</div>
+  <div class="tblwrap">
+  <table id="tradesTable" hidden>
+    <thead><tr><th>決済時刻</th><th>銘柄</th><th>取得価格</th><th>決済価格</th><th>理由</th><th>損益</th></tr></thead>
+    <tbody id="tradesBody"></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>イベントログ</h2>
+  <div class="log" id="eventLog"><span class="t">—</span> まだイベントはありません</div>
+</section>
+
+<footer>
+  MEGデモトレードは仮想資金によるシミュレーションです。実際の資産は一切使っていません。<br>
+  本ページは投資勧誘を目的としたものではなく、表示される成績は投資の成果を保証するものではありません。<br>
+  <a href="./index.html">← MEGトレードルーム（本家）へ</a>　／　<a href="../index.html">ひすプロ トップへ</a>
+</footer>
+
+</div>
+<script>
+'use strict';
+/* MEG Demo Trader - browser-only reproduction of paper_trader.py logic.
+   Same scoring (EMA12/26 + RSI14 on closed 1h candles), same costs
+   (fee 0.1% + slippage 0.05% per side), risk 1% per trade, daily -3%
+   kill switch. Settings (capital/symbols/threshold/SL/TP/max positions/
+   check interval) are user-configurable in this demo version. */
+var API_BASE = 'https://data-api.binance.vision/api/v3/klines';
+var ALL_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
+var KLINE_LIMIT = 100;
+var FEE_RATE = 0.001;      /* 0.1% per side */
+var SLIPPAGE = 0.0005;     /* 0.05% on fill price */
+var RISK_PER_TRADE = 0.01; /* 1% of equity per trade */
+var DAILY_LOSS_LIMIT = 0.03;
+var LS_KEY = 'megDemoTrade.v1';
+var MAX_CURVE = 600;
+
+var settings = null;   /* {capital, symbols, threshold, stopLossPct, takeProfitPct, maxPositions, intervalMin} */
+var state = null;      /* {cash, positions, history, equityCurve, daily, lastSignalCandle} */
+var running = false;
+var timerId = null;
+var busy = false;
+var lastPrices = {};   /* symbol -> latest (in-progress candle) close */
+var lastScores = {};   /* symbol -> {score, rsi, price} from closed candle */
+var eventLog = [];     /* {time, msg} newest first */
+
+function $(id) { return document.getElementById(id); }
+function nowJst() { return new Date(Date.now() + 9 * 3600 * 1000); }
+function jstDateStr() { return nowJst().toISOString().slice(0, 10); }
+function fmtTime(d) {
+  function p(n) { return (n < 10 ? '0' : '') + n; }
+  return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
+}
+function fmtStamp(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  var j = new Date(d.getTime() + 9 * 3600 * 1000);
+  function p(n) { return (n < 10 ? '0' : '') + n; }
+  return (j.getUTCMonth() + 1) + '/' + j.getUTCDate() + ' ' +
+         p(j.getUTCHours()) + ':' + p(j.getUTCMinutes());
+}
+function fmtMoney(v) {
+  var s = (v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  return s;
+}
+function fmtSigned(v) { return (v >= 0 ? '+' : '-') + '$' + Math.abs(v).toFixed(2); }
+function fmtPrice(v) {
+  if (v >= 100) return '$' + v.toFixed(2);
+  if (v >= 1) return '$' + v.toFixed(4);
+  return '$' + v.toFixed(5);
+}
+function fmtQty(v) { return v >= 100 ? v.toFixed(2) : v.toFixed(6); }
+function shortSym(s) { return s.replace(/USDT$/, ''); }
+
+function logEvent(msg) {
+  eventLog.unshift({time: fmtTime(nowJst()), msg: msg});
+  if (eventLog.length > 50) eventLog.length = 50;
+  renderLog();
+}
+function renderLog() {
+  if (!eventLog.length) return;
+  $('eventLog').innerHTML = eventLog.map(function (e) {
+    return '<div><span class="t">' + e.time + '</span> ' + e.msg + '</div>';
+  }).join('');
+}
+
+/* ---------------- indicators (same formulas as paper_trader.py) ---------------- */
+function emaSeries(values, period) {
+  var k = 2.0 / (period + 1), out = [], cur = null;
+  for (var i = 0; i < values.length; i++) {
+    cur = (cur === null) ? values[i] : (values[i] - cur) * k + cur;
+    out.push(cur);
+  }
+  return out;
+}
+function rsiLast(closes, period) {
+  period = period || 14;
+  if (closes.length <= period) return 50.0;
+  var gains = [], losses = [], i, d;
+  for (i = 1; i < closes.length; i++) {
+    d = closes[i] - closes[i - 1];
+    gains.push(Math.max(d, 0));
+    losses.push(Math.max(-d, 0));
+  }
+  var avgGain = 0, avgLoss = 0;
+  for (i = 0; i < period; i++) { avgGain += gains[i]; avgLoss += losses[i]; }
+  avgGain /= period; avgLoss /= period;
+  for (i = period; i < gains.length; i++) {
+    avgGain = (avgGain * (period - 1) + gains[i]) / period;
+    avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
+  }
+  if (avgLoss === 0) return 100.0;
+  var rs = avgGain / avgLoss;
+  return 100.0 - 100.0 / (1.0 + rs);
+}
+function scoreSymbol(candles) {
+  var closed = candles.slice(0, -1); /* last element is the in-progress candle */
+  var closes = closed.map(function (c) { return c.close; });
+  var emaFast = emaSeries(closes, 12);
+  var emaSlow = emaSeries(closes, 26);
+  var rsi = rsiLast(closes, 14);
+  var score = 50;
+  var n = closes.length;
+  if (emaFast[n - 1] > emaSlow[n - 1]) score += 20;
+  if (emaFast[n - 2] <= emaSlow[n - 2] && emaFast[n - 1] > emaSlow[n - 1]) score += 15;
+  if (rsi >= 50 && rsi <= 70) score += 15;
+  else if (rsi >= 40 && rsi < 50) score += 5;
+  else if (rsi > 80) score -= 15;
+  else if (rsi < 30) score -= 10;
+  return {
+    score: Math.max(0, Math.min(100, score)),
+    rsi: Math.round(rsi * 10) / 10,
+    candle: closed[n - 1]
+  };
+}
+
+/* ---------------- state ---------------- */
+function defaultState(capital) {
+  return {
+    cash: capital,
+    positions: [],
+    history: [],
+    equityCurve: [],
+    daily: {date: jstDateStr(), startEquity: capital, realizedPnl: 0},
+    lastSignalCandle: {}
+  };
+}
+function equityOf() {
+  var eq = state.cash;
+  for (var i = 0; i < state.positions.length; i++) {
+    var p = state.positions[i];
+    eq += p.qty * (lastPrices[p.symbol] != null ? lastPrices[p.symbol] : p.entryPrice);
+  }
+  return eq;
+}
+function saveAll() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      settings: settings, state: state, running: running, eventLog: eventLog.slice(0, 30)
+    }));
+  } catch (e) { /* storage full/blocked: keep running in-memory */ }
+}
+function loadAll() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    var d = JSON.parse(raw);
+    if (!d || !d.settings || !d.state) return false;
+    settings = d.settings; state = d.state;
+    running = !!d.running;
+    eventLog = d.eventLog || [];
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- market data ---------------- */
+function fetchKlines(symbol) {
+  var url = API_BASE + '?symbol=' + symbol + '&interval=1h&limit=' + KLINE_LIMIT;
+  return fetch(url).then(function (resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  }).then(function (raw) {
+    return raw.map(function (k) {
+      return {openTime: k[0], open: +k[1], high: +k[2], low: +k[3], close: +k[4]};
+    });
+  });
+}
+
+/* ---------------- one cycle (mirrors paper_trader.run) ---------------- */
+function runCycle() {
+  if (!state || busy) return;
+  busy = true;
+  var jobs = settings.symbols.map(function (sym) {
+    return fetchKlines(sym).then(function (candles) { return {symbol: sym, candles: candles}; });
+  });
+  Promise.all(jobs).then(function (results) {
+    var market = {}, signals = {}, i, sym;
+    for (i = 0; i < results.length; i++) {
+      market[results[i].symbol] = results[i].candles;
+      signals[results[i].symbol] = scoreSymbol(results[i].candles);
+      lastPrices[results[i].symbol] = results[i].candles[results[i].candles.length - 1].close;
+      lastScores[results[i].symbol] = {
+        score: signals[results[i].symbol].score,
+        rsi: signals[results[i].symbol].rsi,
+        price: signals[results[i].symbol].candle.close
+      };
+    }
+    $('loadError').hidden = true;
+
+    /* Day rollover (JST) */
+    var today = jstDateStr();
+    if (state.daily.date !== today) {
+      state.daily = {date: today, startEquity: equityOf(), realizedPnl: 0};
+    }
+
+    /* FILLS/RISK: exit checks. Demo checks the latest candle (incl.
+       in-progress) high/low so short check intervals react live;
+       the original engine checks the latest CLOSED candle only.
+       If both SL and TP are touched, SL wins (same as original). */
+    var remaining = [];
+    for (i = 0; i < state.positions.length; i++) {
+      var p = state.positions[i];
+      var cd = market[p.symbol][market[p.symbol].length - 1];
+      var exitPrice = null, reason = null;
+      if (cd.low <= p.sl) { exitPrice = p.sl; reason = '損切り'; }
+      else if (cd.high >= p.tp) { exitPrice = p.tp; reason = '利確'; }
+      if (exitPrice === null) { remaining.push(p); continue; }
+      var fill = exitPrice * (1 - SLIPPAGE);
+      var proceeds = p.qty * fill;
+      var fee = proceeds * FEE_RATE;
+      var pnl = proceeds - fee - p.qty * p.entryPrice - p.entryFee;
+      state.cash += proceeds - fee;
+      state.daily.realizedPnl += pnl;
+      state.history.push({
+        symbol: p.symbol, qty: p.qty, entryPrice: p.entryPrice,
+        exitPrice: fill, entryTime: p.entryTime,
+        exitTime: new Date().toISOString(), reason: reason,
+        pnl: Math.round(pnl * 10000) / 10000
+      });
+      logEvent('決済 ' + shortSym(p.symbol) + '（' + reason + '） ' + fmtSigned(pnl));
+    }
+    state.positions = remaining;
+
+    /* RISK: daily kill switch */
+    var killSwitch = state.daily.realizedPnl <= -DAILY_LOSS_LIMIT * state.daily.startEquity;
+
+    /* VET + SIZE + FILLS: entries (one evaluation per closed candle) */
+    var equity = equityOf();
+    var held = {};
+    state.positions.forEach(function (pp) { held[pp.symbol] = true; });
+    for (i = 0; i < settings.symbols.length; i++) {
+      sym = settings.symbols[i];
+      var sig = signals[sym];
+      var candleTime = sig.candle.openTime;
+      if (state.lastSignalCandle[sym] === candleTime) continue;
+      state.lastSignalCandle[sym] = candleTime;
+      if (killSwitch || state.positions.length >= settings.maxPositions) continue;
+      if (held[sym] || sig.score < settings.threshold) continue;
+      var refPrice = sig.candle.close;
+      var eFill = refPrice * (1 + SLIPPAGE);
+      var riskAmount = equity * RISK_PER_TRADE;
+      var qty = riskAmount / (eFill * (settings.stopLossPct / 100));
+      var notional = qty * eFill;
+      var eFee = notional * FEE_RATE;
+      if (notional + eFee > state.cash) {
+        qty = state.cash / (eFill * (1 + FEE_RATE));
+        notional = qty * eFill;
+        eFee = notional * FEE_RATE;
+      }
+      if (qty <= 0) continue;
+      state.cash -= notional + eFee;
+      state.positions.push({
+        symbol: sym, qty: qty, entryPrice: eFill, entryFee: eFee,
+        entryTime: new Date().toISOString(),
+        sl: eFill * (1 - settings.stopLossPct / 100),
+        tp: eFill * (1 + settings.takeProfitPct / 100),
+        candleTime: candleTime
+      });
+      held[sym] = true;
+      logEvent('エントリー ' + shortSym(sym) + ' ' + fmtPrice(eFill) + '（スコア ' + sig.score + '）');
+    }
+
+    /* CHIEF: equity curve */
+    equity = equityOf();
+    state.equityCurve.push({time: new Date().toISOString(), equity: Math.round(equity * 10000) / 10000});
+    while (state.equityCurve.length > MAX_CURVE) {
+      state.equityCurve = state.equityCurve.filter(function (_, idx) { return idx % 2 === 0; });
+    }
+    $('updatedAt').textContent = '最終チェック ' + fmtTime(nowJst()) + ' JST';
+    saveAll();
+    render();
+  }).catch(function (err) {
+    $('loadError').hidden = false;
+    logEvent('価格取得に失敗しました（' + err.message + '）');
+  }).then(function () { busy = false; });
+}
+
+/* ---------------- rendering ---------------- */
+function render() {
+  renderTicker();
+  if (!state) return;
+  var eq = equityOf();
+  var totalPnl = eq - settings.capital;
+  var dayPnl = eq - state.daily.startEquity;
+  var killSwitch = state.daily.realizedPnl <= -DAILY_LOSS_LIMIT * state.daily.startEquity;
+  $('bigEquity').textContent = fmtMoney(eq);
+  var tp = $('totalPnl');
+  tp.textContent = fmtSigned(totalPnl) + ' (' + (totalPnl / settings.capital * 100).toFixed(2) + '%)';
+  tp.className = totalPnl >= 0 ? 'pos' : 'neg';
+  var dp = $('dayPnl');
+  dp.textContent = fmtSigned(dayPnl);
+  dp.className = dayPnl >= 0 ? 'pos' : 'neg';
+  $('cashVal').textContent = fmtMoney(state.cash);
+  var ks = $('ksVal');
+  ks.textContent = killSwitch ? 'ON' : 'OFF';
+  ks.className = killSwitch ? 'neg' : 'pos';
+
+  /* positions */
+  var pb = $('positionsBody');
+  pb.innerHTML = '';
+  $('positionsEmpty').style.display = state.positions.length ? 'none' : '';
+  $('positionsTable').hidden = !state.positions.length;
+  state.positions.forEach(function (p) {
+    var cur = lastPrices[p.symbol] != null ? lastPrices[p.symbol] : p.entryPrice;
+    var upnl = p.qty * (cur - p.entryPrice);
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + shortSym(p.symbol) + '</td><td>' + fmtQty(p.qty) + '</td><td>' +
+      fmtPrice(p.entryPrice) + '</td><td>' + fmtPrice(cur) + '</td>' +
+      '<td class="' + (upnl >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(upnl) + '</td><td>' +
+      fmtPrice(p.sl) + '</td><td>' + fmtPrice(p.tp) + '</td>';
+    pb.appendChild(tr);
+  });
+
+  /* history (newest first) */
+  var hb = $('tradesBody');
+  hb.innerHTML = '';
+  $('tradesEmpty').style.display = state.history.length ? 'none' : '';
+  $('tradesTable').hidden = !state.history.length;
+  state.history.slice().reverse().forEach(function (t) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + fmtStamp(t.exitTime) + '</td><td>' + shortSym(t.symbol) + '</td><td>' +
+      fmtPrice(t.entryPrice) + '</td><td>' + fmtPrice(t.exitPrice) + '</td><td>' + t.reason + '</td>' +
+      '<td class="' + (t.pnl >= 0 ? 'pos' : 'neg') + '">' + fmtSigned(t.pnl) + '</td>';
+    hb.appendChild(tr);
+  });
+
+  drawChart();
+  renderStatus();
+}
+function renderTicker() {
+  var html = '';
+  ALL_SYMBOLS.forEach(function (sym) {
+    var sc = lastScores[sym];
+    var price = lastPrices[sym];
+    html += '<div class="tick"><span class="sym">' + shortSym(sym) + '</span> ' +
+      '<span class="tprice">' + (price != null ? fmtPrice(price) : '—') + '</span>' +
+      '<div class="tscore">SCORE <b>' + (sc ? sc.score : '—') + '</b> / RSI ' + (sc ? sc.rsi : '—') + '</div></div>';
+  });
+  $('ticker').innerHTML = html;
+}
+function renderStatus() {
+  var s = running ? '実行中（' + settings.intervalMin + '分ごとに自動チェック）' : (state ? '停止中' : '未開始');
+  $('statusLine').innerHTML = '状態：<b>' + s + '</b>' +
+    (state ? '　保有 ' + state.positions.length + ' / ' + settings.maxPositions + '　決済 ' + state.history.length + ' 件' : '');
+  $('btnStart').disabled = running;
+  $('btnStop').disabled = !running;
+  var lock = running || !!state;
+  ['inCapital', 'inThreshold', 'inStopLoss', 'inTakeProfit', 'inMaxPos', 'inInterval'].forEach(function (id) {
+    $(id).disabled = lock;
+  });
+  document.querySelectorAll('#symChecks input').forEach(function (cb) { cb.disabled = lock; });
+}
+function drawChart() {
+  var cv = $('chart'), ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#070d1a';
+  ctx.fillRect(0, 0, W, H);
+  var curve = state ? state.equityCurve : [];
+  if (curve.length < 2) {
+    $('chartMeta').textContent = '資産曲線：データ蓄積中';
+    return;
+  }
+  var vals = curve.map(function (pt) { return pt.equity; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  if (max - min < 1e-9) { max += 0.5; min -= 0.5; }
+  var pad = (max - min) * 0.1;
+  max += pad; min -= pad;
+  ctx.strokeStyle = '#1e2c47';
+  ctx.beginPath();
+  var baseY = H - (settings.capital - min) / (max - min) * H;
+  if (baseY >= 0 && baseY <= H) { ctx.moveTo(0, baseY); ctx.lineTo(W, baseY); }
+  ctx.stroke();
+  ctx.strokeStyle = '#34f5a3';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  curve.forEach(function (pt, i) {
+    var x = i / (curve.length - 1) * (W - 8) + 4;
+    var y = H - (pt.equity - min) / (max - min) * H;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  var cur = vals[vals.length - 1];
+  $('chartMeta').textContent = '資産曲線 MAX ' + fmtMoney(Math.max.apply(null, vals)) +
+    ' / MIN ' + fmtMoney(Math.min.apply(null, vals)) + ' / 現在 ' + fmtMoney(cur);
+}
+
+/* ---------------- controls ---------------- */
+function readSettingsFromForm() {
+  var symbols = [];
+  document.querySelectorAll('#symChecks input:checked').forEach(function (cb) { symbols.push(cb.value); });
+  return {
+    capital: parseFloat($('inCapital').value),
+    symbols: symbols,
+    threshold: parseInt($('inThreshold').value, 10),
+    stopLossPct: parseFloat($('inStopLoss').value),
+    takeProfitPct: parseFloat($('inTakeProfit').value),
+    maxPositions: parseInt($('inMaxPos').value, 10),
+    intervalMin: parseInt($('inInterval').value, 10)
+  };
+}
+function validateSettings(s) {
+  if (!(s.capital > 0)) return '仮想資金を入力してください';
+  if (!s.symbols.length) return '対象銘柄を1つ以上選んでください';
+  if (!(s.threshold >= 0 && s.threshold <= 100)) return 'スコア閾値は0〜100で入力してください';
+  if (!(s.stopLossPct > 0) || !(s.takeProfitPct > 0)) return '損切り／利確は0より大きい値を入力してください';
+  if (!(s.maxPositions >= 1 && s.maxPositions <= 6)) return '同時保有数は1〜6で入力してください';
+  return null;
+}
+function startTimer() {
+  stopTimer();
+  timerId = setInterval(runCycle, settings.intervalMin * 60 * 1000);
+}
+function stopTimer() {
+  if (timerId !== null) { clearInterval(timerId); timerId = null; }
+}
+function applySettingsToForm() {
+  if (!settings) return;
+  $('inCapital').value = settings.capital;
+  $('inThreshold').value = settings.threshold;
+  $('inStopLoss').value = settings.stopLossPct;
+  $('inTakeProfit').value = settings.takeProfitPct;
+  $('inMaxPos').value = settings.maxPositions;
+  $('inInterval').value = String(settings.intervalMin);
+  document.querySelectorAll('#symChecks input').forEach(function (cb) {
+    cb.checked = settings.symbols.indexOf(cb.value) >= 0;
+  });
+}
+
+function init() {
+  var html = '';
+  ALL_SYMBOLS.forEach(function (sym) {
+    html += '<label><input type="checkbox" value="' + sym + '" checked> ' + shortSym(sym) + '</label>';
+  });
+  $('symChecks').innerHTML = html;
+
+  var restored = loadAll();
+  if (restored) {
+    applySettingsToForm();
+    renderLog();
+    render();
+    if (running) {
+      startTimer();
+      runCycle();
+      logEvent('前回の状態を復元して再開しました');
+    } else {
+      logEvent('前回の状態を復元しました（停止中）');
+    }
+  } else {
+    settings = readSettingsFromForm();
+    renderTicker();
+    renderStatus();
+  }
+
+  $('btnStart').addEventListener('click', function () {
+    if (!state) {
+      var s = readSettingsFromForm();
+      var err = validateSettings(s);
+      if (err) { alert(err); return; }
+      settings = s;
+      state = defaultState(settings.capital);
+      logEvent('シミュレーションを開始しました（仮想資金 ' + fmtMoney(settings.capital) + '）');
+    } else {
+      logEvent('シミュレーションを再開しました');
+    }
+    running = true;
+    saveAll();
+    render();
+    startTimer();
+    runCycle();
+  });
+  $('btnStop').addEventListener('click', function () {
+    running = false;
+    stopTimer();
+    saveAll();
+    render();
+    logEvent('シミュレーションを停止しました');
+  });
+  $('btnReset').addEventListener('click', function () {
+    if (!confirm('シミュレーションをリセットしますか？（設定・履歴はすべて消えます）')) return;
+    running = false;
+    stopTimer();
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+    state = null;
+    lastPrices = {}; lastScores = {}; eventLog = [];
+    settings = readSettingsFromForm();
+    $('updatedAt').textContent = '最終チェック —';
+    $('bigEquity').textContent = '—';
+    $('totalPnl').textContent = '—';
+    $('dayPnl').textContent = '—';
+    $('cashVal').textContent = '—';
+    $('ksVal').textContent = '—';
+    $('eventLog').innerHTML = '<span class="t">—</span> まだイベントはありません';
+    renderTicker();
+    render();
+    var cv = $('chart'), ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    $('chartMeta').textContent = '資産曲線：データ蓄積中';
+    renderStatus();
+  });
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
