@@ -186,6 +186,10 @@ flex: none;
 .empty { color: var(--muted); font-size: 15px; padding: 8px 2px;}
 .req.amount { font-size: 16px; font-weight: 800; color: var(--accent); margin-bottom: 4px;}
 .req.amount.unset { font-size: 13px; font-weight: 700; color: var(--muted);}
+.payline { font-size: 14px; font-weight: 700; margin-bottom: 4px;}
+.payline .pp-unpaid { color: #ff7ab8;}
+.payline .pp-paid { color: var(--ok);}
+.kindbadge { display: inline-block; border-radius: 999px; background: #4a2438; color: #ffb9d9; font-size: 12px; font-weight: 800; padding: 2px 10px; vertical-align: 2px; margin-left: 6px;}
 /* いつものタバコ */
 .usual {
 background: var(--card);
@@ -355,8 +359,14 @@ return String(s == null? '': s)
 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-/** 銘柄の表示名（送信ページと同じ形式：銘柄（詳細）10mg ×2） */
+/** 銘柄の表示名（送信ページと同じ形式：銘柄（詳細）10mg ×2。ご飯は（ご飯）店名：メニュー ×個数） */
 function brandLabel(item, withCount) {
+if (item.kind === 'ご飯') {
+let s = '（ご飯）' + (item.brand || '');
+if (item.detail) s += '：' + item.detail;
+if (withCount) s += ' ×' + item.count;
+return s;
+}
 let s = '';
 if (item.category) s += '';
 s += item.brand || '';
@@ -443,13 +453,23 @@ let html = '<div class="time">' + esc(item.time) + '</div>'
 + (isMid
 ? '<span class="badge st-mid">対応中</span>'
 : '<span class="badge st-pending">未対応</span>')
++ (item.kind === 'ご飯' ? '<span class="kindbadge">🍚 ご飯のお使い</span>' : '')
 + '</div>'
 + '<div class="brand">' + esc(brandLabel(item, true)) + '</div>';
+if (item.kind !== 'ご飯') {
 if (item.amount != null) {
 html += '<div class="amount">¥' + Number(item.amount).toLocaleString('ja-JP')
 + '（単価 ¥' + Number(item.unitPrice).toLocaleString('ja-JP') + ' × ' + item.count + '）</div>';
 } else {
 html += '<div class="amount unset">価格未設定</div>';
+}
+}
+if (item.payment) {
+html += '<div class="payline">支払い：' + esc(item.payment)
++ (item.payment === 'PayPay'
+? (item.paid ? ' <span class="pp-paid">（支払い済み）</span>' : ' <span class="pp-unpaid">（未払い）</span>')
+: '')
++ '</div>';
 }
 if (item.memo) html += '<div class="memo">メモ：' + esc(item.memo) + '</div>';
 if (item.photoUrl) html += '<div class="photo">📷 <a href="' + esc(item.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a></div>';

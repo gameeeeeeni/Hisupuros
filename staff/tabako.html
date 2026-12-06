@@ -209,12 +209,60 @@
     white-space: pre-wrap;
   }
   .mine-reply .r-label { font-size: 12px; font-weight: 700; color: var(--accent); display: block; margin-bottom: 2px; }
+  /* PayPay案内エリア（注文確定後・あなたのリクエスト内） */
+  .paypay-box {
+    background: #2b1e28;
+    border: 2px solid #ff7ab8;
+    border-radius: 14px;
+    padding: 14px;
+    margin-top: 14px;
+  }
+  .paypay-box .pp-label { font-size: 13px; font-weight: 700; color: #ff7ab8; margin-bottom: 8px; }
+  .paypay-box .pp-id { font-size: 17px; font-weight: 700; margin: 6px 0; }
+  .paypay-box .pp-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .paypay-box img.pp-qr { max-width: 220px; width: 100%; border-radius: 12px; display: block; margin: 8px auto; background: #fff; }
+  a.pp-link {
+    display: block;
+    background: #ff7ab8;
+    color: #2b0a1c;
+    text-align: center;
+    text-decoration: none;
+    font-size: 18px; font-weight: 800;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 8px 0;
+  }
+  .pay-badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 13px; font-weight: 800;
+    flex: none;
+    background: var(--card2); color: var(--text); border: 1px solid var(--border);
+  }
+  .pay-badge.pay-paypay { background: #4a2438; color: #ffb9d9; border-color: #ff7ab8; }
+  .pay-badge.pay-paid { background: var(--ok); color: #0a1f12; border-color: var(--ok); }
+  .paid-btn {
+    width: 100%;
+    background: #ff7ab8;
+    color: #2b0a1c;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px; font-weight: 800;
+    padding: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    margin-top: 10px;
+  }
+  .paid-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .paid-msg { font-size: 13px; margin-top: 8px; text-align: center; }
+  .paid-msg.err { color: #ff7a7a; }
 </style>
 </head>
 <body>
 
-<h1>🚬 タバコ買い出しリクエスト</h1>
-<div class="sub">選んで送るだけ。買い出し担当のスマホにすぐ届きます。</div>
+<h1>🚬 買い出しリクエスト</h1>
+<div class="sub">タバコも、ご飯のお使いも。選んで送るだけ。買い出し担当のスマホにすぐ届きます。</div>
 
 <div id="buyerBanner" style="display:none">本日は買い出し対応をお休みしています</div>
 
@@ -245,7 +293,26 @@
 </div>
 
 <div class="sec">
-  <div class="sec-label">③ 銘柄</div>
+  <div class="sec-label">③ たばこ？　ご飯のお使い？</div>
+  <div class="btn-grid" id="kindGrid">
+    <div class="chip selected" data-kind="タバコ">🚬 タバコ</div>
+    <div class="chip" data-kind="ご飯">🍚 ご飯（お使い）</div>
+  </div>
+</div>
+
+<div id="foodBox" style="display:none">
+  <div class="sec">
+    <div class="sec-label">④ ご飯のお使い</div>
+    <div class="sub-label" style="margin-top:0">買いにいく店名</div>
+    <input type="text" id="foodShop" placeholder="例：セブンイレブン、◯◯食堂" autocomplete="off">
+    <div class="sub-label">メニュー・買うもの</div>
+    <textarea id="foodMenu" placeholder="例：おにぎり（鮭）2個、お茶 500ml 1本"></textarea>
+  </div>
+</div>
+
+<div id="tobaccoBox">
+<div class="sec">
+  <div class="sec-label">④ 銘柄</div>
   <div class="btn-grid" id="categoryTabs"></div>
   <div style="height:10px"></div>
   <div class="btn-grid" id="brandGrid"></div>
@@ -286,31 +353,41 @@
     <div class="mini-status" id="addBrandStatus"></div>
   </div>
 </div>
+</div>
 
 <div class="sec">
-  <div class="sec-label">④ 個数</div>
+  <div class="sec-label">⑤ 個数</div>
   <div class="stepper">
     <button type="button" id="minus">−</button>
     <div class="num" id="countNum">1</div>
     <button type="button" id="plus">＋</button>
-    <div class="unit">箱（最大10）</div>
+    <div class="unit" id="countUnit">箱（最大10）</div>
   </div>
 </div>
 
 <div class="sec">
-  <div class="sec-label">⑤ メモ（任意）</div>
+  <div class="sec-label">⑥ メモ（任意）</div>
   <textarea id="memo" placeholder="例：お客さん用、急ぎでお願いします"></textarea>
 </div>
 
 <div class="sec">
-  <div class="sec-label">⑥ 写真（任意）</div>
+  <div class="sec-label">⑦ 写真（任意）</div>
   <input type="file" id="photoInput" accept="image/*">
   <div id="photoPreview"></div>
   <button type="button" class="subbtn" id="photoClear" style="display:none">写真を外す</button>
 </div>
 
+<div class="sec">
+  <div class="sec-label">⑧ 支払い方法</div>
+  <div class="btn-grid" id="paymentGrid">
+    <div class="chip selected" data-payment="現金">💴 現金</div>
+    <div class="chip" data-payment="PayPay">📱 PayPay</div>
+  </div>
+</div>
+
 <button id="sendBtn">📩 買い出しをお願いする</button>
 <div id="status"></div>
+<div id="paypayBox" style="display:none"></div>
 
 <div class="history" id="historyBox" style="display:none">
   <div class="sec-label">最近送ったリクエスト（この端末のみ）</div>
@@ -371,7 +448,7 @@ const FALLBACK_MASTER = {
 
 let master = loadCachedMaster() || FALLBACK_MASTER;
 
-const state = { shop: '', shopIsOther: false, category: '', brand: '', detail: '', detailRequired: false, mg: null, mgRequired: false, count: 1 };
+const state = { shop: '', shopIsOther: false, kind: 'タバコ', payment: '現金', category: '', brand: '', detail: '', detailRequired: false, mg: null, mgRequired: false, count: 1 };
 
 /** 店主の買い出し対応可否。null=未確認（送信可として扱う・フェイルオープン）、true/false=確認済み */
 let buyerAccepting = null;
@@ -623,13 +700,43 @@ senderInput.addEventListener('input', () => {
 });
 
 function validate() {
-  let ok = !!(state.shop && state.brand && senderInput.value.trim());
+  let ok = !!(state.shop && senderInput.value.trim());
   if (state.shopIsOther && !shopOtherInput.value.trim()) ok = false; // 「その他」は店名入力が必須
-  if (state.detailRequired && !state.detail) ok = false;
-  if (state.mgRequired && state.mg == null) ok = false;
+  if (state.kind === 'ご飯') {
+    // ご飯のお使いは、買いにいく店名とメニュー（買うもの）の両方が必須
+    if (!document.getElementById('foodShop').value.trim()) ok = false;
+    if (!document.getElementById('foodMenu').value.trim()) ok = false;
+  } else {
+    if (!state.brand) ok = false;
+    if (state.detailRequired && !state.detail) ok = false;
+    if (state.mgRequired && state.mg == null) ok = false;
+  }
   if (buyerAccepting === false) ok = false; // 店主がお休みの間は送信不可
   document.getElementById('sendBtn').disabled = !ok;
 }
+
+/* ===== 依頼種別（タバコ／ご飯）の切替 ===== */
+document.querySelectorAll('#kindGrid .chip').forEach(c => {
+  c.addEventListener('click', () => {
+    state.kind = c.dataset.kind;
+    selectInGrid('kindGrid', 'kind', state.kind);
+    const isFood = state.kind === 'ご飯';
+    document.getElementById('tobaccoBox').style.display = isFood ? 'none' : 'block';
+    document.getElementById('foodBox').style.display = isFood ? 'block' : 'none';
+    document.getElementById('countUnit').textContent = isFood ? '個（最大10）' : '箱（最大10）';
+    validate();
+  });
+});
+document.getElementById('foodShop').addEventListener('input', validate);
+document.getElementById('foodMenu').addEventListener('input', validate);
+
+/* ===== 支払い方法（現金／PayPay）の切替 ===== */
+document.querySelectorAll('#paymentGrid .chip').forEach(c => {
+  c.addEventListener('click', () => {
+    state.payment = c.dataset.payment;
+    selectInGrid('paymentGrid', 'payment', state.payment);
+  });
+});
 
 /* ===== 銘柄を追加 ===== */
 document.getElementById('addBrandToggle').addEventListener('click', () => {
@@ -740,6 +847,12 @@ function loadHistory() {
   catch (e) { return []; }
 }
 function brandLabel(item) {
+  if (item.kind === 'ご飯') {
+    // ご飯のお使いは brand=店名／detail=メニュー として表示する
+    let s = '（ご飯）' + (item.brand || '');
+    if (item.detail) s += '：' + item.detail;
+    return s;
+  }
   let s = item.brand || '';
   if (item.detail) s += '（' + item.detail + '）';
   if (item.mg) s += item.mg + 'mg';
@@ -752,8 +865,9 @@ function renderHistory() {
   box.style.display = 'block';
   document.getElementById('historyList').innerHTML = h.slice(0, 5).map(item =>
     '<div class="history-item"><b>' + item.time + '</b>　' +
-    item.shop + '／' + (item.category ? item.category + ' ' : '') +
-    brandLabel(item) + ' ×' + item.count + '</div>'
+    item.shop + '／' + (item.kind === 'ご飯' ? '' : (item.category ? item.category + ' ' : '')) +
+    brandLabel(item) + ' ×' + item.count +
+    (item.payment ? '／' + item.payment : '') + '</div>'
   ).join('');
 }
 renderHistory();
@@ -831,13 +945,17 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     shopOtherInput.focus();
     return;
   }
+  const isFood = state.kind === 'ご飯';
   const payload = {
     shop: state.shop,
     sender: senderInput.value.trim(),
-    category: state.category,
-    brand: state.brand,
-    detail: state.detailRequired ? state.detail : '',
-    mg: state.mgRequired ? state.mg : null,
+    kind: state.kind,
+    payment: state.payment,
+    category: isFood ? '' : state.category,
+    brand: isFood ? document.getElementById('foodShop').value.trim() : state.brand,
+    detail: isFood ? document.getElementById('foodMenu').value.trim()
+      : (state.detailRequired ? state.detail : ''),
+    mg: isFood ? null : (state.mgRequired ? state.mg : null),
     count: state.count,
     memo: document.getElementById('memo').value.trim(),
   };
@@ -861,12 +979,22 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
     status.textContent = '✅ 送りました！（' + brandLabel(payload) + ' ×' + payload.count + '）';
     status.className = 'ok';
 
+    // PayPay払いの注文では、確定画面に送金案内を出す
+    if ('paypay' in data) lastPaypay = data.paypay;
+    if (payload.payment === 'PayPay') {
+      showPaypayBox(document.getElementById('paypayBox'), lastPaypay,
+        'お支払いはこちらからお願いします。支払ったら、下の「あなたのリクエスト」にある「支払いました」ボタンも押してください。');
+    } else {
+      document.getElementById('paypayBox').style.display = 'none';
+    }
+
     const h = loadHistory();
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     h.unshift({
-      time: hh + ':' + mm, shop: payload.shop, category: payload.category,
+      time: hh + ':' + mm, shop: payload.shop, kind: payload.kind, payment: payload.payment,
+      category: payload.category,
       brand: payload.brand, detail: payload.detail, mg: payload.mg, count: payload.count,
     });
     localStorage.setItem('tabako_history', JSON.stringify(h.slice(0, 10)));
@@ -877,7 +1005,8 @@ document.getElementById('sendBtn').addEventListener('click', async () => {
       saveMyRequest({
         rowId: data.rowId, code: data.code,
         time: (now.getMonth() + 1) + '/' + now.getDate() + ' ' + hh + ':' + mm,
-        shop: payload.shop, category: payload.category,
+        shop: payload.shop, kind: payload.kind, payment: payload.payment,
+        category: payload.category,
         brand: payload.brand, detail: payload.detail, mg: payload.mg, count: payload.count,
       });
     }
@@ -956,6 +1085,90 @@ const MY_STATUS_VIEW = {
 };
 
 /**
+ * 店主の PayPay 送金情報（GAS の注文応答・my_status 応答に含まれる paypay）。
+ * undefined = まだ取得していない（旧GAS等）、null = 店主が未設定。
+ */
+let lastPaypay = undefined;
+
+/**
+ * PayPay案内エリアの中身を組み立てる。
+ * paypay にリンクがあれば支払いボタン、QR画像があれば画像、IDがあればID表示を出す。
+ * paypay が null（未設定）のときは「PayPay情報は店主に確認してください」と出す。
+ */
+function fillPaypayBox(box, paypay, noteText) {
+  box.innerHTML = '';
+  const label = document.createElement('div');
+  label.className = 'pp-label';
+  label.textContent = '📱 PayPayでのお支払い';
+  box.appendChild(label);
+  if (paypay && (paypay.link || paypay.id || paypay.qrUrl)) {
+    if (paypay.link) {
+      const a = document.createElement('a');
+      a.className = 'pp-link';
+      a.href = paypay.link;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'PayPayで支払う（リンクを開く）';
+      box.appendChild(a);
+    }
+    if (paypay.qrUrl) {
+      const img = document.createElement('img');
+      img.className = 'pp-qr';
+      img.src = paypay.qrUrl;
+      img.alt = 'PayPay受け取り用QRコード';
+      img.loading = 'lazy';
+      img.addEventListener('error', () => { img.remove(); });
+      box.appendChild(img);
+    }
+    if (paypay.id) {
+      const idLine = document.createElement('div');
+      idLine.className = 'pp-id';
+      idLine.textContent = 'PayPay ID：' + paypay.id;
+      box.appendChild(idLine);
+    }
+  } else {
+    const t = document.createElement('div');
+    t.textContent = 'PayPay情報は店主に確認してください';
+    box.appendChild(t);
+  }
+  if (noteText) {
+    const note = document.createElement('div');
+    note.className = 'pp-note';
+    note.textContent = noteText;
+    box.appendChild(note);
+  }
+}
+
+function showPaypayBox(box, paypay, noteText) {
+  fillPaypayBox(box, paypay, noteText);
+  box.className = 'paypay-box';
+  box.style.display = 'block';
+}
+
+/** 「支払いました」ボタン：GAS の pay_done で支払い完了を記録し、状況を取り直す */
+async function markPaid(entry, btn, msgEl) {
+  btn.disabled = true;
+  btn.textContent = '記録中…';
+  msgEl.textContent = '';
+  msgEl.className = 'paid-msg';
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ type: 'pay_done', rowId: entry.rowId, code: entry.code }),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'server error');
+    loadMyStatus();
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = '支払いました';
+    msgEl.textContent = '⚠️ 記録できませんでした。もう一度試してください。';
+    msgEl.className = 'paid-msg err';
+  }
+}
+
+/**
  * 保存済みの自分の注文を描画する。statusMap（rowId → my_status の結果）が
  * ある項目には状態バッジと店主返信を付ける。保存が無ければセクションを出さない。
  */
@@ -1001,6 +1214,35 @@ function renderMyRequests(statusMap) {
       reply.appendChild(document.createTextNode(found.reply));
       row.appendChild(reply);
     }
+    // 支払い方法の表示（サーバー確認済みの値を優先し、無ければ端末保存の値を使う）
+    const payment = (found && found.payment) || entry.payment || '';
+    if (payment) {
+      const payRow = document.createElement('div');
+      payRow.className = 'm-head';
+      payRow.style.marginTop = '8px';
+      const payBadge = document.createElement('span');
+      const isPaid = !!(found && found.paid);
+      payBadge.className = 'pay-badge' + (payment === 'PayPay' ? ' pay-paypay' : '') + (isPaid ? ' pay-paid' : '');
+      payBadge.textContent = '支払い：' + payment + (payment === 'PayPay' ? (isPaid ? '（支払い済み）' : '（未払い）') : '');
+      payRow.appendChild(payBadge);
+      row.appendChild(payRow);
+    }
+    // PayPay払いで未払いの注文には、送金案内と「支払いました」ボタンを出す
+    if (payment === 'PayPay' && !(found && found.paid)) {
+      const pp = document.createElement('div');
+      showPaypayBox(pp, lastPaypay === undefined ? null : lastPaypay,
+        '支払ったら、下の「支払いました」ボタンを押してください。');
+      row.appendChild(pp);
+      const msg = document.createElement('div');
+      msg.className = 'paid-msg';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'paid-btn';
+      btn.textContent = '支払いました';
+      btn.addEventListener('click', () => markPaid(entry, btn, msg));
+      row.appendChild(btn);
+      row.appendChild(msg);
+    }
     box.appendChild(row);
   });
 }
@@ -1028,6 +1270,7 @@ async function loadMyStatus() {
     });
     const data = await res.json();
     if (data && data.ok && Array.isArray(data.items)) {
+      if ('paypay' in data) lastPaypay = data.paypay;
       const map = {};
       data.items.forEach(it => { map[it.rowId] = it; });
       renderMyRequests(map);
