@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 1 ガイド：HTMLの骨組み | 脱出ゲームづくり教材</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    margin: 0; padding: 24px 16px 48px;
+    background: #1d2733; color: #eef3f7; line-height: 1.8;
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #3f5872; }
+  p, li { font-size: 15px; }
+  a { color: #8ec9ff; }
+  code {
+    background: #10161d; padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: "SF Mono", Consolas, monospace;
+  }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+  .file-link {
+    display: block; margin: 14px 0; padding: 12px 16px;
+    background: #27384c; border: 1px solid #3f5872; border-radius: 10px;
+    color: #eef3f7; text-decoration: none; font-weight: 700;
+  }
+  .file-link:hover { background: #2f435c; }
+  .file-link .d { display: block; font-weight: 400; font-size: 13px; color: #b9cbdd; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← 教材トップへ戻る</a>
+  <h1>Step 1 ガイド：HTMLの骨組み</h1>
+
+  <h2>今日やること</h2>
+  <p>脱出ゲームの「枠」だけのページを作る。タイトル画面と、ゲーム画面（場面エリア）の箱を用意するところまで。中身のギミックはまだ作らない。</p>
+  <a class="file-link" href="step1-starter.html">使うファイル：step1-starter.html
+    <span class="d">TODOコメント入りの骨組み。開いて、コピーまたはダウンロードして編集しよう</span>
+  </a>
+
+  <h2>ファイルの開き方</h2>
+  <ul>
+    <li>書くとき：テキストエディタで <code>step1-starter.html</code> を開いて編集する</li>
+    <li>確認するとき：同じファイルをブラウザ（Chrome）で開けば、そのまま画面が見れる。編集したらブラウザを再読み込み（リロード）すると反映される</li>
+    <li>この「書く→開いて確認→直す」の繰り返しが、Web制作の基本の流れ</li>
+  </ul>
+
+  <h2>HTMLとは何か（超入門）</h2>
+  <ul>
+    <li>HTMLは「画面に何を置くか」を書く言語。文章やボタンの“中身と構造”を決める</li>
+    <li>書き方はタグで囲む形：<code>&lt;h1&gt;見出し&lt;/h1&gt;</code> のように、始まりのタグと終わりのタグで挟む</li>
+    <li>タグは「箱」のイメージ。<code>&lt;div&gt;</code>という箱の中に、見出しやボタンの箱を入れ子にしていく</li>
+    <li>見た目（色や配置）はCSS、動きはJavaScriptの担当。今日はHTMLだけ触る</li>
+  </ul>
+
+  <h2>課題（3つ＋おまけ）</h2>
+  <p>スターターファイルの中のTODOコメントが課題の場所だよ。</p>
+  <ol>
+    <li><strong>タイトルを変える</strong>（TODO 1）— <code>&lt;title&gt;</code> の中身を自分のゲーム名に変えて、ブラウザのタブに表示されるか確認する</li>
+    <li><strong>見出しを書く</strong>（TODO 2）— <code>&lt;h1&gt;〜&lt;/h1&gt;</code> でタイトル画面に大きな見出しを出す</li>
+    <li><strong>ボタンを置く</strong>（TODO 4）— <code>&lt;button&gt;スタート&lt;/button&gt;</code> を置く（押してもまだ何も起きなくてOK。それは Step 3 でやる）</li>
+    <li>おまけ：TODO 3 の説明文と、TODO 5 の場面エリアの仮文字も書いてみる</li>
+  </ol>
+  <p>できたらファイルを見せてね。めぐが添削するよ。</p>
+
+  <h2>詰まったら</h2>
+  <ul>
+    <li>エラーっぽい表示や「思ったのと違う」時は、スクショか「どこに何を書いたか」をそのまま貼って聞いてくれたらOK</li>
+    <li>聞き方のコツ：「TODO 2に ○○ と書いたけど、画面に出ない」みたいに、書いた場所と内容の2つをセットで伝えると一発で原因が分かる</li>
+    <li>分からなくて止まるのは普通のこと。そこを聞くのがレッスンの本体だよ</li>
+  </ul>
+
+</main>
+</body>
+</html>
