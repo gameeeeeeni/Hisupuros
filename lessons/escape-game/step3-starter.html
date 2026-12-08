@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サイト構築勉強用</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 16px;
+    background: #38B48B;
+    color: #fff;
+    text-align: center;
+  }
+  h1 {
+    font-size: 50px;
+    color: White;
+  }
+  /* 場面表示エリアの枠 */
+  #scene {
+    max-width: 430px;
+    height: 320px;
+    margin: 16px auto;
+    background: #445;
+    border: 2px solid #888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  button {
+    font-size: 20px;
+    padding: 10px 28px;
+    margin-top: 12px;
+    background: Silver;
+    color: white;
+    border-radius: 8px;
+  }
+  .door {
+    width: 80px;
+    height: 160px;
+    background: Black;
+    position: absolute;
+    right: 20px;
+    bottom: 0;
+  }
+</style>
+</head>
+<body>
+
+  <!-- タイトル画面のエリア -->
+  <div id="title-screen">
+    <h1>白紙空間からの脱出</h1>
+    <p>何もない空間に自分でコードを打ち込みサイト構築の謎を解読しよう</p>
+    <!-- TODO 1: このボタンに onclick="startGame()" を追加してみよう -->
+    <button>スタート</button>
+  </div>
+
+  <!-- 場面表示エリア（ゲーム画面の枠） -->
+  <div id="scene">
+    <p>場面はここに出るよ</p>
+    <div class="door"></div>
+  </div>
+
+  <!-- TODO 2: ここにメッセージ欄を置いてみよう。例： <p id="message">ここにメッセージが出るよ</p> -->
+
+
+  <!-- TODO 3: ここに <script> タグを作って、その中に空の関数 startGame() を書いてみよう -->
+  <!-- 形： <script> function startGame() { } </script> のように書く -->
+  <!-- TODO 4: 関数の { } の中に「タイトル画面を消す」命令を書こう -->
+  <!--   ヒント： document.getElementById("title-screen").style.display = "none"; -->
+  <!-- TODO 5: 続けて「メッセージを書き換える」命令を書こう -->
+  <!--   ヒント： document.getElementById("message").textContent = "好きな文章"; -->
+
+
+</body>
+</html>

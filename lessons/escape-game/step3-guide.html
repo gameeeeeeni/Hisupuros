@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 3 ガイド：JavaScript入門 | 脱出ゲームづくり教材</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    margin: 0; padding: 24px 16px 48px;
+    background: #1d2733; color: #eef3f7; line-height: 1.8;
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #3f5872; }
+  p, li { font-size: 15px; }
+  a { color: #8ec9ff; }
+  code {
+    background: #10161d; padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: "SF Mono", Consolas, monospace;
+  }
+  pre {
+    background: #10161d; padding: 12px 16px; border-radius: 8px; overflow-x: auto;
+    font-family: "SF Mono", Consolas, monospace; font-size: 13px; line-height: 1.6;
+  }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+  .file-link {
+    display: block; margin: 14px 0; padding: 12px 16px;
+    background: #27384c; border: 1px solid #3f5872; border-radius: 10px;
+    color: #eef3f7; text-decoration: none; font-weight: 700;
+  }
+  .file-link:hover { background: #2f435c; }
+  .file-link .d { display: block; font-weight: 400; font-size: 13px; color: #b9cbdd; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← 教材トップへ戻る</a>
+  <h1>Step 3 ガイド：JavaScript入門（最初の「動き」）</h1>
+
+  <h2>今日やること</h2>
+  <p>HTMLが「中身」、CSSが「見た目」なら、JavaScriptは「動き」の担当。今回はスタートボタンを押したら画面が変わる、最初の動きをつける。</p>
+  <a class="file-link" href="step3-starter.html">使うファイル：step3-starter.html
+    <span class="d">Step 2 の完成形を引き継いだ骨組み。TODOコメントの箇所を埋めていこう</span>
+  </a>
+
+  <h2>イベントと関数</h2>
+  <ul>
+    <li><strong>イベント</strong>：「押された」「クリックされた」のような出来事</li>
+    <li><strong>関数</strong>：イベントが起きたときに実行する「命令のまとめ」。<code>function 名前() { ... }</code> の形で書く</li>
+    <li>ボタンに <code>onclick="startGame()"</code> と書くと、「このボタンが押されたら startGame という関数を実行して」という意味になる</li>
+  </ul>
+
+  <h2>JavaScriptの置き場所</h2>
+  <p><code>&lt;script&gt;</code> タグの中に書く。今回は <code>&lt;/body&gt;</code> の直前（ページの一番下）に置くのが定番。理由：HTMLを読み終わった後にスクリプトが動くので、「まだ無い箱を探す」事故が起きない。</p>
+
+  <h2>画面のものを探して変える</h2>
+  <pre>document.getElementById("message").textContent = "ゲームスタート！";</pre>
+  <ul>
+    <li><code>document.getElementById("message")</code> ＝「id が message の箱を探してこい」</li>
+    <li><code>.textContent = "..."</code> ＝「その箱の中の文字を、これに書き換えろ」</li>
+    <li><code>.style.display = "none"</code> ＝「その箱を見えなくしろ」（CSSの display をJSから変えている）</li>
+  </ul>
+
+  <h2>注意</h2>
+  <ul>
+    <li>JavaScriptは大文字・小文字を厳密に区別する（getElementById の I と d の大きさが違うのも本物）。スペルミスは無言で動かない、CSSと同じ</li>
+    <li>文字列（文章）は <code>" "</code> か <code>' '</code> で囲む</li>
+    <li>文の終わりには <code>;</code>（セミコロン）を付けるのが基本形</li>
+  </ul>
+
+  <h2>課題（TODO 5つ）</h2>
+  <ol>
+    <li><strong>TODO 1</strong>：スタートボタンに onclick を追加する</li>
+    <li><strong>TODO 2</strong>：メッセージ欄（id="message" の p）を追加する</li>
+    <li><strong>TODO 3</strong>：script の置き場所に空の関数 startGame() を書く</li>
+    <li><strong>TODO 4</strong>：関数の中身その1 — タイトル画面を消す</li>
+    <li><strong>TODO 5</strong>：関数の中身その2 — メッセージの文字を書き換える</li>
+  </ol>
+
+  <h2>次回予告</h2>
+  <p>Step 4 は場面の切り替え。左右の矢印で「今どの場面か」を切り替える仕組みを作る。</p>
+</main>
+</body>
+</html>
