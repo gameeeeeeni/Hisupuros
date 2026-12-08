@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サイト構築勉強用</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 16px;
+    /* TODO 1: 背景色と文字色を自分の好みに変えてみよう */
+    background: #222;
+    color: #fff;
+    text-align: center;
+  }
+  /* TODO 2: タイトル文字（h1）の大きさと色を変えてみよう。例： font-size: 40px; color: gold; */
+  h1 {
+
+  }
+  /* 場面表示エリアの枠 */
+  #scene {
+    max-width: 430px;
+    height: 320px;
+    margin: 16px auto;
+    background: #445;
+    border: 2px solid #888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* TODO 4: ここに position: relative; を追加しよう（ドアを置く場所の基準になる） */
+
+  }
+  button {
+    font-size: 18px;
+    padding: 10px 28px;
+    margin-top: 12px;
+    /* TODO 3: ボタンの見た目を変えてみよう。例： background: gold; color: #222; border-radius: 8px; */
+
+  }
+  /* TODO 6: ドアのCSSをここに書こう。.door { } の形で、width・height・background・position・right・bottom を指定する */
+
+</style>
+</head>
+<body>
+
+  <!-- タイトル画面のエリア -->
+  <div id="title-screen">
+    <h1>白紙空間からの脱出</h1>
+    <p>何もない空間に自分でコードを打ち込みサイト構築の謎を解読しよう</p>
+    <button>スタート</button>
+  </div>
+
+  <!-- 場面表示エリア（ゲーム画面の枠） -->
+  <div id="scene">
+    <p>場面はここに出るよ</p>
+    <!-- TODO 5: ここにドア用の箱を置いてみよう。例： <div class="door"></div> -->
+
+  </div>
+
+</body>
+</html>

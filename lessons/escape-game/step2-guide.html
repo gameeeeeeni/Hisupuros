@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 2 ガイド：CSSで色と形をつける | 脱出ゲームづくり教材</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    margin: 0; padding: 24px 16px 48px;
+    background: #1d2733; color: #eef3f7; line-height: 1.8;
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #3f5872; }
+  p, li { font-size: 15px; }
+  a { color: #8ec9ff; }
+  code {
+    background: #10161d; padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: "SF Mono", Consolas, monospace;
+  }
+  pre {
+    background: #10161d; padding: 12px 16px; border-radius: 8px; overflow-x: auto;
+    font-family: "SF Mono", Consolas, monospace; font-size: 13px; line-height: 1.6;
+  }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+  .file-link {
+    display: block; margin: 14px 0; padding: 12px 16px;
+    background: #27384c; border: 1px solid #3f5872; border-radius: 10px;
+    color: #eef3f7; text-decoration: none; font-weight: 700;
+  }
+  .file-link:hover { background: #2f435c; }
+  .file-link .d { display: block; font-weight: 400; font-size: 13px; color: #b9cbdd; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← 教材トップへ戻る</a>
+  <h1>Step 2 ガイド：CSSで「白紙空間」に色と形をつける</h1>
+
+  <h2>今日やること</h2>
+  <p>Step 1 で作った枠に、CSSで色・大きさ・位置を指定して、「白紙空間」の最初の景色を作る。ページ全体の色を変え、タイトルとボタンの見た目を整え、場面エリアの中に「ドア」を描くところまで。</p>
+  <a class="file-link" href="step2-starter.html">使うファイル：step2-starter.html
+    <span class="d">Step 1 の完成形を引き継いだ骨組み。TODOコメントの箇所を埋めていこう</span>
+  </a>
+
+  <h2>CSSの書き方</h2>
+  <p>CSSは <code>&lt;style&gt;</code> の中に書く。基本形はこれだけ：</p>
+  <pre>セレクタ {
+  プロパティ: 値;
+}</pre>
+  <ul>
+    <li>セレクタ＝「どこを」変えるか。<code>body</code> のようなタグ名、<code>#scene</code> のようなID、<code>.door</code> のようなクラス</li>
+    <li>プロパティ＝「何を」変えるか。<code>background</code>（背景色）、<code>color</code>（文字色）、<code>width</code> / <code>height</code>（幅・高さ）など</li>
+    <li>値＝「どう」変えるか。<code>#333</code> のような色コードや、<code>120px</code> のような大きさ</li>
+  </ul>
+
+  <h2>クラス（.名前）とは</h2>
+  <p>HTML側で <code>&lt;div class="door"&gt;&lt;/div&gt;</code> と名前を付けると、CSS側で <code>.door { ... }</code> と書いて、その名前のものだけを狙ってデザインできる。ID（#）が「世界に1つだけ」の名前なのに対して、クラスは「同じ名前を何個にも付けられる」のが特徴（例：壁が4面あれば全部に class="wall" を付けられる）。</p>
+
+  <h2>position（位置の指定）</h2>
+  <p>場面エリアの中にドアを「右下に置く」みたいな配置は、<code>position</code> を使う。</p>
+  <ul>
+    <li>親（#scene）に <code>position: relative;</code> を書く</li>
+    <li>子（.door）に <code>position: absolute;</code> と <code>right: 20px; bottom: 0;</code> のように書くと、親の右下を基準に置ける</li>
+  </ul>
+
+  <h2>課題（TODO 6つ）</h2>
+  <ol>
+    <li><strong>TODO 1</strong>：body の背景色と文字色を自分の好みに変える</li>
+    <li><strong>TODO 2</strong>：h1（タイトル文字）の大きさと色を変える</li>
+    <li><strong>TODO 3</strong>：ボタンの色・形を変える（背景色、文字色、角を丸くする border-radius など）</li>
+    <li><strong>TODO 4</strong>：#scene に position: relative を追加する</li>
+    <li><strong>TODO 5</strong>：場面エリアの中に、ドア用の <code>&lt;div class="door"&gt;&lt;/div&gt;</code> を置く</li>
+    <li><strong>TODO 6</strong>：.door のCSSを書く（大きさ、色、置く場所）</li>
+  </ol>
+
+  <h2>詰まったら</h2>
+  <ul>
+    <li>色コードは <code>#</code> ＋ 16進数6文字。好きな色が分からなければ、まず red / blue / gold のような色の名前（英語）でも書ける</li>
+    <li>書き終わったらファイルを送ってね。添削するよ</li>
+  </ul>
+
+  <h2>次回予告</h2>
+  <p>Step 3 は JavaScript 入門。スタートボタンを押したら画面が変わる、最初の「動き」をつける。</p>
+</main>
+</body>
+</html>
