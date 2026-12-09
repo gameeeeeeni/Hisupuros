@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サイト構築勉強用</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 16px;
+    background: #38B48B;
+    color: #fff;
+    text-align: center;
+  }
+  h1 {
+    font-size: 50px;
+    color: White;
+  }
+  /* 場面表示エリアの枠 */
+  #scene {
+    max-width: 430px;
+    height: 320px;
+    margin: 16px auto;
+    background: #445;
+    border: 2px solid #888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  button {
+    font-size: 20px;
+    padding: 10px 28px;
+    margin-top: 12px;
+    background: Silver;
+    color: white;
+    border-radius: 8px;
+  }
+  .door {
+    width: 80px;
+    height: 160px;
+    background: Black;
+    position: absolute;
+    right: 20px;
+    bottom: 0;
+  }
+  /* 調べられる物の共通デザイン */
+  .obj {
+    position: absolute;
+    padding: 8px 10px;
+    background: #fff;
+    color: #223;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #obj-memo    { left: 16px;  bottom: 16px; }
+  #obj-window  { left: 50%;   top: 60px; transform: translateX(-50%); }
+  #obj-drawer  { left: 50%;   bottom: 30px; transform: translateX(-50%); }
+  #obj-clock   { right: 24px; top: 24px; }
+</style>
+</head>
+<body>
+
+  <!-- タイトル画面のエリア -->
+  <div id="title-screen">
+    <h1>白紙空間からの脱出</h1>
+    <p>何もない空間に自分でコードを打ち込みサイト構築の謎を解読しよう</p>
+    <button onclick="startGame()">スタート</button>
+  </div>
+
+  <!-- 場面表示エリア（ゲーム画面の枠） -->
+  <div id="scene">
+    <p id="scene-name">北の壁</p>
+    <!-- 北の壁の物 -->
+    <div class="door" id="door"></div>
+    <div class="obj" id="obj-memo">メモ</div>
+    <!-- 東の壁の物 -->
+    <div class="obj" id="obj-window" style="display:none;">浮かぶウィンドウ</div>
+    <!-- 南の壁の物 -->
+    <div class="obj" id="obj-drawer" style="display:none;">引き出し</div>
+    <!-- 西の壁の物 -->
+    <div class="obj" id="obj-clock" style="display:none;">時計</div>
+    <!-- TODO 4: ここに自分のアイデアの物を1つ追加してみよう（どの壁に置くかも決めよう） -->
+  </div>
+
+  <!-- 左右の矢印ボタン -->
+  <button onclick="changeScene(-1)">◀</button>
+  <button onclick="changeScene(1)">▶</button>
+
+  <!-- メッセージ欄 -->
+  <p id="message">ここにメッセージが出るよ</p>
+
+  <script>
+    let scene = 0;
+
+    function startGame() {
+      document.getElementById("title-screen").style.display = "none";
+      document.getElementById("message").textContent = "ゲームスタート！";
+    }
+
+    function changeScene(direction) {
+      scene = scene + direction;
+      if (scene < 0) { scene = 3; }
+      if (scene > 3) { scene = 0; }
+      if (scene === 0) {
+        document.getElementById("scene-name").textContent = "北の壁";
+      } else if (scene === 1) {
+        document.getElementById("scene-name").textContent = "東の壁";
+      } else if (scene === 2) {
+        document.getElementById("scene-name").textContent = "南の壁";
+      } else {
+        document.getElementById("scene-name").textContent = "西の壁";
+      }
+      document.getElementById("door").style.display = (scene === 0) ? "block" : "none";
+      document.getElementById("obj-memo").style.display = (scene === 0) ? "block" : "none";
+      document.getElementById("obj-window").style.display = (scene === 1) ? "block" : "none";
+      document.getElementById("obj-drawer").style.display = (scene === 2) ? "block" : "none";
+      document.getElementById("obj-clock").style.display = (scene === 3) ? "block" : "none";
+      // TODO 4 の続き：自分で追加した物も、置いた壁のときだけ表示されるように上の仲間に加えよう
+    }
+
+    // TODO 1: ここに対応表 texts を書いてみよう（名前：説明文 の対応表）
+    // 形： const texts = { memo: "…", clock: "…" };
+    // 例として2つだけ書いておくので、残り（window / drawer / door）を自分の文で書いてみよう
+    //   memo:   "床にメモが落ちている。『コードは真実を映す』と書いてある"
+    //   clock:  "時計は止まっている。針は3時を指している"
+    // TODO 4 の続き：自分の物の説明文もここに追加しよう
+
+    // TODO 2: ここに関数 look(name) を書いてみよう
+    // 形： function look(name) { }
+    // 中身のヒント： document.getElementById("message").textContent = texts[name];
+    // TODO 5（おまけ）: ドア（name が "door" のとき）だけ、対応表ではなく特別な文を出すように if文で分けてみよう
+    //   ヒント： if (name === "door") { …特別な文… } else { …いつもの処理… }
+
+    // TODO 3: 上のHTML側で、各 .obj の div とドアに onclick をつけてみよう
+    // 形： <div class="obj" id="obj-memo" onclick="look('memo')">メモ</div>
+    // ドアは id="door" の div に onclick="look('door')" を追加しよう
+
+  </script>
+
+</body>
+</html>
