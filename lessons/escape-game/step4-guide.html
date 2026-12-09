@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 4 ガイド：場面の切り替え | 脱出ゲームづくり教材</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    margin: 0; padding: 24px 16px 48px;
+    background: #1d2733; color: #eef3f7; line-height: 1.8;
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #3f5872; }
+  p, li { font-size: 15px; }
+  a { color: #8ec9ff; }
+  code {
+    background: #10161d; padding: 1px 6px; border-radius: 4px; font-size: 13px;
+    font-family: "SF Mono", Consolas, monospace;
+  }
+  pre {
+    background: #10161d; padding: 12px 16px; border-radius: 8px; overflow-x: auto;
+    font-family: "SF Mono", Consolas, monospace; font-size: 13px; line-height: 1.6;
+  }
+  .back { display: inline-block; margin-bottom: 16px; font-size: 14px; }
+  .file-link {
+    display: block; margin: 14px 0; padding: 12px 16px;
+    background: #27384c; border: 1px solid #3f5872; border-radius: 10px;
+    color: #eef3f7; text-decoration: none; font-weight: 700;
+  }
+  .file-link:hover { background: #2f435c; }
+  .file-link .d { display: block; font-weight: 400; font-size: 13px; color: #b9cbdd; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← 教材トップへ戻る</a>
+  <h1>Step 4 ガイド：場面の切り替え（変数とif文）</h1>
+
+  <h2>今日やること</h2>
+  <p>Step 3 でボタンに「動き」をつけた。今回は左右の矢印ボタンで、部屋の「今どの壁を見ているか」を切り替える仕組みを作る。脱出ゲームらしい画面にぐっと近づく回。</p>
+  <a class="file-link" href="step4-starter.html">使うファイル：step4-starter.html
+    <span class="d">Step 3 の完成形を引き継いだ骨組み。TODOコメントの箇所を埋めていこう</span>
+  </a>
+
+  <h2>変数（let）— 数字を覚えておく箱</h2>
+  <pre>let scene = 0;</pre>
+  <ul>
+    <li><strong>変数</strong>：値を入れておく「名前付きの箱」。<code>let</code> で作る</li>
+    <li><code>scene</code> という箱に <code>0</code> を入れた、という意味。0＝北の壁、1＝東の壁、2＝南の壁、3＝西の壁、と自分で決めて使う</li>
+    <li>箱の中身はあとから書き換えられる。<code>scene = 1;</code> と書けば中身が 1 になる</li>
+    <li><code>let</code> は最初に箱を作るときだけ書く。2回目からは <code>let</code> なしで <code>scene = ...</code> と書く</li>
+  </ul>
+
+  <h2>関数の引数 — 呼ぶときに値を渡す</h2>
+  <pre>function changeScene(direction) {
+  scene = scene + direction;
+}</pre>
+  <ul>
+    <li><code>direction</code> は、関数を呼ぶときに外から渡される値が入る箱（<strong>引数</strong>という）</li>
+    <li>ボタンに <code>onclick="changeScene(-1)"</code> と書けば、押したときに direction に <code>-1</code> が入る</li>
+    <li><code>scene = scene + direction;</code> は「今の scene に direction を足して、結果を scene に入れ直す」という意味。<code>=</code> は「等しい」ではなく「入れる」</li>
+  </ul>
+
+  <h2>if文 — 条件に合うときだけ実行する</h2>
+  <pre>if (scene &lt; 0) {
+  scene = 3;
+}</pre>
+  <ul>
+    <li><code>if (条件) { ... }</code> は、「条件が合うときだけ { } の中を実行する」という書き方</li>
+    <li><code>scene &lt; 0</code> は「scene が 0 より小さい」という条件。<code>&lt;</code> は「より小さい」、<code>&gt;</code> は「より大きい」</li>
+    <li><code>===</code> は「等しいかどうか」のチェック。<code>=</code>（入れる）と <code>===</code>（比べる）は別物なので注意</li>
+  </ul>
+
+  <h2>if 〜 else if 〜 else — 複数の場合分け</h2>
+  <pre>if (scene === 0) {
+  document.getElementById("scene-name").textContent = "北の壁";
+} else if (scene === 1) {
+  document.getElementById("scene-name").textContent = "東の壁";
+} else {
+  document.getElementById("scene-name").textContent = "ほかの壁";
+}</pre>
+  <ul>
+    <li>上から順に条件をチェックして、最初に合ったものだけを実行する</li>
+    <li>どれにも合わなければ <code>else</code> の中が実行される</li>
+    <li>今回は scene が 0〜3 の4通りなので、<code>else if</code> をつなげて4つ分書く</li>
+  </ul>
+
+  <h2>順番の注意</h2>
+  <p>端の処理（-1 になったら 3 にする等）は、場面名を書き換える<strong>前に</strong>行う。先に scene の値を正しい範囲に直してから、その値に合った名前を表示する、という流れ。</p>
+
+  <h2>課題（TODO 6つ）</h2>
+  <ol>
+    <li><strong>TODO 1</strong>：script の先頭に変数 <code>let scene = 0;</code> を書く（0＝北の壁）</li>
+    <li><strong>TODO 2</strong>：◀ ボタンに <code>onclick="changeScene(-1)"</code>、▶ ボタンに <code>onclick="changeScene(1)"</code> を追加する</li>
+    <li><strong>TODO 3</strong>：空の関数 <code>changeScene(direction)</code> を書く</li>
+    <li><strong>TODO 4</strong>：関数の中で <code>scene = scene + direction;</code> を書く</li>
+    <li><strong>TODO 5</strong>：if文で端の処理を書く（scene が -1 になったら 3 に、4 になったら 0 に）</li>
+    <li><strong>TODO 6</strong>：if 〜 else if 〜 else で場面名を書き換える。北の壁（scene が 0）のときだけドアを表示し、他の壁ではドアを隠す</li>
+  </ol>
+
+  <h2>次回予告</h2>
+  <p>Step 5 は調べる仕組み。部屋の物をタップすると、その説明テキストがメッセージ欄に出るようにする。</p>
+</main>
+</body>
+</html>

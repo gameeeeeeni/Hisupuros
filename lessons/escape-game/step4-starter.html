@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>サイト構築勉強用</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 16px;
+    background: #38B48B;
+    color: #fff;
+    text-align: center;
+  }
+  h1 {
+    font-size: 50px;
+    color: White;
+  }
+  /* 場面表示エリアの枠 */
+  #scene {
+    max-width: 430px;
+    height: 320px;
+    margin: 16px auto;
+    background: #445;
+    border: 2px solid #888;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  button {
+    font-size: 20px;
+    padding: 10px 28px;
+    margin-top: 12px;
+    background: Silver;
+    color: white;
+    border-radius: 8px;
+  }
+  .door {
+    width: 80px;
+    height: 160px;
+    background: Black;
+    position: absolute;
+    right: 20px;
+    bottom: 0;
+  }
+</style>
+</head>
+<body>
+
+  <!-- タイトル画面のエリア -->
+  <div id="title-screen">
+    <h1>白紙空間からの脱出</h1>
+    <p>何もない空間に自分でコードを打ち込みサイト構築の謎を解読しよう</p>
+    <button onclick="startGame()">スタート</button>
+  </div>
+
+  <!-- 場面表示エリア（ゲーム画面の枠） -->
+  <div id="scene">
+    <p id="scene-name">北の壁</p>
+    <div class="door" id="door"></div>
+  </div>
+
+  <!-- 左右の矢印ボタン -->
+  <!-- TODO 2: ◀ ボタンに onclick="changeScene(-1)"、▶ ボタンに onclick="changeScene(1)" を追加してみよう -->
+  <button>◀</button>
+  <button>▶</button>
+
+  <!-- メッセージ欄 -->
+  <p id="message">ここにメッセージが出るよ</p>
+
+  <script>
+    // TODO 1: ここに変数を書いてみよう。今どの場面か（0＝北の壁）を覚える箱。
+    // 形： let scene = 0;
+
+    function startGame() {
+      document.getElementById("title-screen").style.display = "none";
+      document.getElementById("message").textContent = "ゲームスタート！";
+    }
+
+    // TODO 3: ここに空の関数 changeScene(direction) を書いてみよう
+    // 形： function changeScene(direction) { }
+    // TODO 4: 関数の { } の中に「今の場面に direction を足す」命令を書こう
+    //   ヒント： scene = scene + direction;
+    // TODO 5: 続けて if文で「端の処理」を書こう（scene が -1 になったら 3 に、4 になったら 0 に）
+    //   ヒント： if (scene < 0) { scene = 3; } と if (scene > 3) { scene = 0; }
+    // TODO 6: 最後に if 〜 else if 〜 else で場面名を書き換えよう
+    //   ヒント： scene が 0 なら「北の壁」、1 なら「東の壁」、2 なら「南の壁」、3 なら「西の壁」
+    //   場面名の書き換え方： document.getElementById("scene-name").textContent = "北の壁";
+    //   ドアの表示・非表示： document.getElementById("door").style.display = "block";（表示）
+    //                        document.getElementById("door").style.display = "none";（非表示）
+    //   北の壁のときだけ表示、他の壁では非表示にしてみよう
+
+  </script>
+
+</body>
+</html>
