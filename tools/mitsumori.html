@@ -74,7 +74,10 @@ textarea{resize:vertical;min-height:64px}
 #sheet .remarks{margin-top:14px;font-size:13px;white-space:pre-wrap}
 @media print{
   body{background:#fff;padding:0;max-width:none}
-  header,.card,.noprint{display:none!important}
+  header,.noprint{display:none!important}
+  .card{display:none!important}
+  .card.preview-card{display:block!important;border:none;padding:0;margin:0}
+  .card.preview-card h2{display:none!important}
   #sheet{border:none;padding:10mm 12mm}
   @page{size:A4;margin:0}
 }
@@ -122,7 +125,7 @@ textarea{resize:vertical;min-height:64px}
   <textarea id="remarks" placeholder="例：納期はご入金確認後7日程度。お支払いは銀行振込またはPayPayにてお願いいたします。"></textarea>
 </div>
 
-<div class="card">
+<div class="card preview-card">
   <h2>プレビュー</h2>
   <div id="sheet"></div>
 </div>
