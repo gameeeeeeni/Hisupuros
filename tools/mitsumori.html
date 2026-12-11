@@ -164,6 +164,7 @@ const TEMPLATES = [
   {name:"ポストカードデザイン", unit:"式", price:0},
   {name:"出張・作業費", unit:"式", price:0},
 ];
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyloa9hWnUYyhVLxneBjOst-aR9tx-bjisCmTBjDPEYMc7VS8VIKBqpIXPbi_DNzaIN/exec";
 const $ = id => document.getElementById(id);
 const yen = n => "¥" + Math.round(n).toLocaleString("ja-JP");
 let currentNo = null;
@@ -322,7 +323,7 @@ $("saveBtn").addEventListener("click",()=>{
   setStatus("履歴に保存しました（見積番号 "+d.no+"）");
 });
 $("sheetBtn").addEventListener("click",async()=>{
-  const url=localStorage.getItem("mitsumori_gas_url")||"";
+  const url=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
   if(!url){ setStatus("先に下の設定欄へGASウェブアプリURLを保存してください。"); return; }
   if(!currentNo) currentNo=nextNo();
   const d=snapshot();
@@ -352,7 +353,7 @@ $("gasSave").addEventListener("click",()=>{
   const now=new Date(), valid=new Date(now.getTime()+30*86400000);
   $("issueDate").value=todayStr(now);
   $("validDate").value=todayStr(valid);
-  $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||"";
+  $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
   addItemRow(); refresh(); renderHistory();
 })();
 </script>
