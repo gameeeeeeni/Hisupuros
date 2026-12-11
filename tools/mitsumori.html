@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#00A381">
+<link rel="manifest" href="mitsumori-manifest.webmanifest">
+<link rel="icon" href="mitsumori-icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="見積書作成">
 <title>見積書作成｜ひすプロ</title>
 <style>
 :root{
@@ -111,11 +116,13 @@ textarea{resize:vertical;min-height:64px}
   <h2>品目</h2>
   <div id="items"></div>
   <button class="btn btn-sub" id="addItem" type="button">＋ 品目を追加</button>
-  <div class="field" style="margin-top:6px"><label>値引き（円・任意）</label>
+  <div class="field" style="margin-top:6px"><label>値引き（税込合計から引く・円・任意）</label>
     <input type="number" id="discount" value="0" min="0" inputmode="numeric"></div>
   <div class="totals">
     <div class="trow"><span>小計（税別）</span><span id="subTotal">¥0</span></div>
     <div class="trow"><span>消費税（10%）</span><span id="tax">¥0</span></div>
+    <div class="trow"><span>税込合計</span><span id="taxInTotal">¥0</span></div>
+    <div class="trow" id="discRowUi" style="display:none"><span>値引き</span><span id="discTotal">¥0</span></div>
     <div class="trow grand"><span>合計（税込）</span><span id="grandTotal">¥0</span></div>
   </div>
 </div>
@@ -282,15 +289,19 @@ function collect(){
     div.querySelector(".amount").textContent=yen(price*qty);
   });
   const discount=Number($("discount").value)||0;
-  const sub=items.reduce((a,i)=>a+i.amount,0)-discount;
+  const sub=items.reduce((a,i)=>a+i.amount,0);
   const tax=Math.floor(sub*0.10);
-  return {items,discount,sub,tax,grand:sub+tax};
+  const taxIn=sub+tax;
+  return {items,discount,sub,tax,taxIn,grand:taxIn-discount};
 }
 
 function refresh(){
   const c=collect();
   $("subTotal").textContent=yen(c.sub);
   $("tax").textContent=yen(c.tax);
+  $("taxInTotal").textContent=yen(c.taxIn);
+  $("discRowUi").style.display = c.discount>0 ? "" : "none";
+  $("discTotal").textContent="-"+yen(c.discount);
   $("grandTotal").textContent=yen(c.grand);
   renderSheet(c);
 }
@@ -305,9 +316,7 @@ function renderSheet(c){
     '<td class="ctr">'+i.qty+"</td>"+
     '<td class="ctr">'+escapeHtml(i.unit)+"</td>"+
     '<td class="num">'+yen(i.amount)+"</td></tr>").join("");
-  const discRow = c.discount>0 ?
-    '<tr><td>値引き</td><td class="num">-'+yen(c.discount)+
-    '</td><td class="ctr">1</td><td class="ctr">式</td><td class="num">-'+yen(c.discount)+"</td></tr>" : "";
+  const discRow = "";
   $("sheet").innerHTML =
     '<p class="title">御見積書</p>'+
     '<div class="head"><div><div class="to">'+escapeHtml(client||"　　　　")+' 御中</div>'+
@@ -323,6 +332,8 @@ function renderSheet(c){
     '<table class="sumtable">'+
     '<tr><td>小計（税別）</td><td class="num">'+yen(c.sub)+"</td></tr>"+
     '<tr><td>消費税（10%）</td><td class="num">'+yen(c.tax)+"</td></tr>"+
+    (c.discount>0 ?
+      '<tr><td>値引き（税込）</td><td class="num">-'+yen(c.discount)+"</td></tr>" : "")+
     '<tr><td><b>合計（税込）</b></td><td class="num"><b>'+yen(c.grand)+"</b></td></tr></table>"+
     ($("remarks").value.trim()?
       '<div class="remarks">備考：\n'+escapeHtml($("remarks").value.trim())+"</div>":"")+
@@ -429,6 +440,11 @@ $("gasSave").addEventListener("click",()=>{
   $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
   addItemRow(); refresh(); renderHistory(); renderPresets();
 })();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('mitsumori-sw.js', { scope: './mitsumori.html' }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
