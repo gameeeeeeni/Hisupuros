@@ -121,6 +121,18 @@ textarea{resize:vertical;min-height:64px}
 </div>
 
 <div class="card">
+  <h2>保存した品目（この端末）</h2>
+  <p class="note">名刺印刷代など、よく使う品目と金額を保存しておくと、品目の「テンプレートから選ぶ」から選べます。</p>
+  <div id="presetList"><p class="note">まだありません</p></div>
+  <div class="grid2" style="display:grid;grid-template-columns:1fr 110px 70px;gap:8px;margin-top:10px">
+    <div><label>品名</label><input type="text" id="presetName" placeholder="例：名刺印刷（100枚）"></div>
+    <div><label>単価（税別・円）</label><input type="number" id="presetPrice" min="0" inputmode="numeric" placeholder="0"></div>
+    <div><label>単位</label><input type="text" id="presetUnit" value="式"></div>
+  </div>
+  <button class="btn btn-sub" id="presetAdd" type="button">＋ 品目を保存</button>
+</div>
+
+<div class="card">
   <h2>備考</h2>
   <textarea id="remarks" placeholder="例：納期はご入金確認後7日程度。お支払いは銀行振込またはPayPayにてお願いいたします。"></textarea>
 </div>
@@ -164,6 +176,47 @@ const TEMPLATES = [
   {name:"ポストカードデザイン", unit:"式", price:0},
   {name:"出張・作業費", unit:"式", price:0},
 ];
+const PRESET_KEY = "mitsumori_presets";
+function loadPresets(){
+  try{ return JSON.parse(localStorage.getItem(PRESET_KEY)) || []; }
+  catch(e){ return []; }
+}
+function savePresets(list){ localStorage.setItem(PRESET_KEY, JSON.stringify(list)); }
+function tplOptions(){
+  const presets = loadPresets();
+  let h = '<option value="-1">テンプレートから選ぶ</option>';
+  if(presets.length){
+    h += '<optgroup label="保存した品目">' + presets.map((t,i)=>
+      '<option value="c'+i+'">'+escapeHtml(t.name)+
+      (t.price? "（"+yen(t.price)+"）":"")+'</option>').join("") + '</optgroup>';
+  }
+  h += '<optgroup label="標準テンプレート">' + TEMPLATES.map((t,i)=>
+    '<option value="'+i+'">'+t.name+
+    (t.price? "（"+yen(t.price)+"〜）":"")+'</option>').join("") + '</optgroup>';
+  return h;
+}
+function refreshTplSelects(){
+  document.querySelectorAll("#items .tpl").forEach(sel=>{ sel.innerHTML = tplOptions(); });
+}
+function renderPresets(){
+  const presets = loadPresets();
+  const box = $("presetList");
+  if(!presets.length){ box.innerHTML = '<p class="note">まだありません</p>'; return; }
+  box.innerHTML = "";
+  presets.forEach((t,i)=>{
+    const row = document.createElement("div");
+    row.className = "grid2";
+    row.style.cssText = "display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:6px";
+    row.innerHTML = "<span>"+escapeHtml(t.name)+"　"+yen(t.price)+" / "+escapeHtml(t.unit)+"</span>"+
+      '<button class="del" type="button">削除</button>';
+    row.querySelector(".del").addEventListener("click", ()=>{
+      const list = loadPresets(); list.splice(i,1); savePresets(list);
+      renderPresets(); refreshTplSelects();
+    });
+    box.appendChild(row);
+  });
+}
+
 const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyloa9hWnUYyhVLxneBjOst-aR9tx-bjisCmTBjDPEYMc7VS8VIKBqpIXPbi_DNzaIN/exec";
 const $ = id => document.getElementById(id);
 const yen = n => "¥" + Math.round(n).toLocaleString("ja-JP");
@@ -178,9 +231,7 @@ function addItemRow(data){
   data = data || {name:"", qty:1, unit:"式", price:0};
   const div = document.createElement("div");
   div.className = "item";
-  const opts = ['<option value="-1">テンプレートから選ぶ</option>']
-    .concat(TEMPLATES.map((t,i)=>'<option value="'+i+'">'+t.name+
-      (t.price? "（"+yen(t.price)+"〜）":"")+'</option>')).join("");
+  const opts = tplOptions();
   div.innerHTML =
     '<select class="tpl">'+opts+'</select>'+
     '<div class="grid2"><div><label>品名</label>'+
@@ -191,15 +242,27 @@ function addItemRow(data){
     '<div><label>数量</label><input type="number" class="iqty" min="0" step="any" inputmode="decimal" value="'+data.qty+'"></div>'+
     '<div><label>単位</label><input type="text" class="iunit" value="'+escapeHtml(data.unit)+'"></div>'+
     '</div>'+
-    '<div class="grid2"><span></span><span class="amount">¥0</span></div>';
+    '<div class="grid2"><button class="del savePreset" type="button">この品目を保存</button><span class="amount">¥0</span></div>';
   div.querySelector(".tpl").addEventListener("change", e=>{
-    const i = Number(e.target.value);
-    if(i>=0){ const t=TEMPLATES[i];
+    const v = e.target.value;
+    let t = null;
+    if(v.startsWith("c")) t = loadPresets()[Number(v.slice(1))];
+    else if(Number(v)>=0) t = TEMPLATES[Number(v)];
+    if(t){
       div.querySelector(".iname").value=t.name;
       div.querySelector(".iunit").value=t.unit;
       div.querySelector(".iprice").value=t.price;
     }
     refresh();
+  });
+  div.querySelector(".savePreset").addEventListener("click", ()=>{
+    const name = div.querySelector(".iname").value.trim();
+    if(!name){ $("status").textContent = "品名を入れてから保存してください。"; return; }
+    const list = loadPresets();
+    list.push({name, unit: div.querySelector(".iunit").value.trim() || "式",
+               price: Number(div.querySelector(".iprice").value)||0});
+    savePresets(list); renderPresets(); refreshTplSelects();
+    $("status").textContent = "「"+name+"」を保存しました。";
   });
   div.querySelector(".del").addEventListener("click", ()=>{ div.remove(); refresh(); });
   div.querySelectorAll("input").forEach(el=>el.addEventListener("input", refresh));
@@ -343,6 +406,16 @@ $("newBtn").addEventListener("click",()=>{
   loadData({issueDate:todayStr(now),validDate:todayStr(valid),items:[null]});
   setStatus("");
 });
+$("presetAdd").addEventListener("click",()=>{
+  const name=$("presetName").value.trim();
+  if(!name){ setStatus("保存する品名を入れてください。"); return; }
+  const list=loadPresets();
+  list.push({name, unit:$("presetUnit").value.trim()||"式",
+             price:Number($("presetPrice").value)||0});
+  savePresets(list); renderPresets(); refreshTplSelects();
+  $("presetName").value=""; $("presetPrice").value="";
+  setStatus("「"+name+"」を保存しました。");
+});
 $("gasSave").addEventListener("click",()=>{
   localStorage.setItem("mitsumori_gas_url",$("gasUrl").value.trim());
   setStatus("GASウェブアプリURLを保存しました。");
@@ -354,7 +427,7 @@ $("gasSave").addEventListener("click",()=>{
   $("issueDate").value=todayStr(now);
   $("validDate").value=todayStr(valid);
   $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
-  addItemRow(); refresh(); renderHistory();
+  addItemRow(); refresh(); renderHistory(); renderPresets();
 })();
 </script>
 </body>
