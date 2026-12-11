@@ -149,7 +149,8 @@ textarea{resize:vertical;min-height:64px}
   <div id="sheet"></div>
 </div>
 
-<button class="btn btn-main noprint" id="printBtn" type="button">印刷 / PDF保存</button>
+<button class="btn btn-main noprint" id="pdfBtn" type="button">PDFを保存 / 共有</button>
+<button class="btn btn-sub noprint" id="printBtn" type="button">印刷（ブラウザ用）</button>
 <button class="btn btn-sub noprint" id="saveBtn" type="button">履歴に保存</button>
 <button class="btn btn-sub noprint" id="sheetBtn" type="button">スプレッドシートに保存</button>
 <button class="btn btn-gray noprint" id="newBtn" type="button">新規作成（入力をクリア）</button>
@@ -388,6 +389,51 @@ $("addItem").addEventListener("click",()=>{ addItemRow(); refresh(); });
 ["client","subject","issueDate","validDate","phoneSel","discount","remarks"]
   .forEach(id=>$(id).addEventListener("input",refresh));
 $("printBtn").addEventListener("click",()=>window.print());
+let html2pdfLoading = null;
+function loadHtml2pdf(){
+  if(window.html2pdf) return Promise.resolve();
+  if(!html2pdfLoading){
+    html2pdfLoading = new Promise((resolve,reject)=>{
+      const sc=document.createElement("script");
+      sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+      sc.onload=resolve; sc.onerror=()=>{ html2pdfLoading=null; reject(new Error("load")); };
+      document.head.appendChild(sc);
+    });
+  }
+  return html2pdfLoading;
+}
+$("pdfBtn").addEventListener("click", async ()=>{
+  if(!currentNo) currentNo=nextNo();
+  refresh();
+  setStatus("PDFを作成中…");
+  try{
+    await loadHtml2pdf();
+    const wrap=document.createElement("div");
+    wrap.style.cssText="position:fixed;left:-9999px;top:0;width:186mm;background:#fff";
+    const clone=$("sheet").cloneNode(true);
+    clone.style.border="none"; clone.style.padding="0";
+    wrap.appendChild(clone); document.body.appendChild(wrap);
+    const opt={margin:[12,12,12,12], image:{type:"jpeg",quality:0.98},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
+    const blob=await html2pdf().set(opt).from(clone).outputPdf("blob");
+    wrap.remove();
+    const fname="見積書_"+currentNo+".pdf";
+    const file=new File([blob],fname,{type:"application/pdf"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:fname});
+      setStatus("PDFを共有しました（"+fname+"）");
+    }else{
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob); a.download=fname; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      setStatus("PDFを保存しました（"+fname+"）");
+    }
+  }catch(e){
+    if(e && e.name==="AbortError"){ setStatus("共有をキャンセルしました。"); return; }
+    setStatus("PDF作成に失敗しました。通信環境を確認して、もう一度お試しください。");
+  }
+});
 $("saveBtn").addEventListener("click",()=>{
   if(!currentNo) currentNo=nextNo();
   const d=snapshot();
