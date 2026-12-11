@@ -95,6 +95,15 @@ textarea{resize:vertical;min-height:64px}
 </header>
 
 <div class="card">
+  <h2>書類の種類</h2>
+  <div class="field"><label>見積書 / 請求書</label>
+    <select id="docType">
+      <option value="estimate" selected>見積書</option>
+      <option value="invoice">請求書</option>
+    </select></div>
+</div>
+
+<div class="card">
   <h2>宛先・件名</h2>
   <div class="field"><label>宛名（お客様名）</label>
     <input type="text" id="client" placeholder="例：あかりの台所"></div>
@@ -102,9 +111,9 @@ textarea{resize:vertical;min-height:64px}
     <input type="text" id="subject" placeholder="例：垂れ幕デザイン・印刷一式"></div>
   <div class="row2">
     <div class="field"><label>発行日</label><input type="date" id="issueDate"></div>
-    <div class="field"><label>有効期限</label><input type="date" id="validDate"></div>
+    <div class="field"><label id="validLabel">有効期限</label><input type="date" id="validDate"></div>
   </div>
-  <div class="field"><label>見積書に載せる電話番号</label>
+  <div class="field"><label>書類に載せる電話番号</label>
     <select id="phoneSel">
       <option value="080-4699-6805" selected>仕事用 080-4699-6805</option>
       <option value="080-7989-9969">個人用 080-7989-9969</option>
@@ -296,7 +305,9 @@ function collect(){
   return {items,discount,sub,tax,taxIn,grand:taxIn-discount};
 }
 
+function isInvoice(){ return $("docType").value==="invoice"; }
 function refresh(){
+  $("validLabel").textContent = isInvoice() ? "お支払期限" : "有効期限";
   const c=collect();
   $("subTotal").textContent=yen(c.sub);
   $("tax").textContent=yen(c.tax);
@@ -319,14 +330,14 @@ function renderSheet(c){
     '<td class="num">'+yen(i.amount)+"</td></tr>").join("");
   const discRow = "";
   $("sheet").innerHTML =
-    '<p class="title">御見積書</p>'+
+    '<p class="title">'+(isInvoice()?"御請求書":"御見積書")+'</p>'+
     '<div class="head"><div><div class="to">'+escapeHtml(client||"　　　　")+' 御中</div>'+
     '<p class="subject">件名：'+escapeHtml(subject)+"</p>"+
-    "<p>下記のとおりお見積もり申し上げます。</p></div>"+
-    '<div class="meta">見積番号：'+(currentNo||"（保存時に採番）")+"<br>"+
+    "<p>下記のとおり"+(isInvoice()?"ご請求":"お見積もり")+"申し上げます。</p></div>"+
+    '<div class="meta">'+(isInvoice()?"請求番号":"見積番号")+'：'+(currentNo||"（保存時に採番）")+"<br>"+
     "発行日："+fmtDate($("issueDate").value)+"<br>"+
-    "有効期限："+fmtDate($("validDate").value)+"</div></div>"+
-    '<div class="grandbox"><span class="glabel">御見積金額（税込）</span>'+
+    (isInvoice()?"お支払期限":"有効期限")+"："+fmtDate($("validDate").value)+"</div></div>"+
+    '<div class="grandbox"><span class="glabel">'+(isInvoice()?"御請求金額":"御見積金額")+'（税込）</span>'+
     '<span class="gval">'+yen(c.grand)+"</span></div>"+
     "<table><tr><th>品名</th><th class='num'>単価</th><th>数量</th><th>単位</th><th class='num'>金額</th></tr>"+
     rows+discRow+"</table>"+
@@ -344,7 +355,7 @@ function renderSheet(c){
 
 function snapshot(){
   const c=collect();
-  return {no:currentNo, client:$("client").value.trim(),
+  return {no:currentNo, docType:$("docType").value, client:$("client").value.trim(),
     subject:$("subject").value.trim(), issueDate:$("issueDate").value,
     validDate:$("validDate").value, phone:$("phoneSel").value,
     items:c.items, discount:c.discount, sub:c.sub, tax:c.tax, grand:c.grand,
@@ -352,6 +363,7 @@ function snapshot(){
 }
 function loadData(d){
   currentNo=d.no||null;
+  $("docType").value=d.docType||"estimate";
   $("client").value=d.client||""; $("subject").value=d.subject||"";
   $("issueDate").value=d.issueDate||todayStr(new Date());
   $("validDate").value=d.validDate||"";
@@ -386,7 +398,7 @@ function renderHistory(){
 function setStatus(msg){ $("status").textContent=msg; }
 
 $("addItem").addEventListener("click",()=>{ addItemRow(); refresh(); });
-["client","subject","issueDate","validDate","phoneSel","discount","remarks"]
+["client","subject","issueDate","validDate","phoneSel","discount","remarks","docType"]
   .forEach(id=>$(id).addEventListener("input",refresh));
 $("printBtn").addEventListener("click",()=>window.print());
 let html2pdfLoading = null;
@@ -408,19 +420,18 @@ $("pdfBtn").addEventListener("click", async ()=>{
   setStatus("PDFを作成中…");
   try{
     await loadHtml2pdf();
-    const wrap=document.createElement("div");
-    wrap.style.cssText="position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto;padding:12mm";
-    const clone=$("sheet").cloneNode(true);
-    clone.style.border="none"; clone.style.padding="0"; clone.style.width="186mm"; clone.style.margin="0 auto";
-    wrap.appendChild(clone); document.body.appendChild(wrap);
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const sheet=$("sheet");
+    sheet.scrollIntoView({block:"start"});
+    await new Promise(r=>setTimeout(r,350));
+    const prevBorder=sheet.style.border;
+    sheet.style.border="none";
     const opt={margin:[12,12,12,12], image:{type:"jpeg",quality:0.98},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+      html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff"},
       jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
     let blob;
-    try{ blob=await html2pdf().set(opt).from(clone).outputPdf("blob"); }
-    finally{ wrap.remove(); }
-    const fname="見積書_"+currentNo+".pdf";
+    try{ blob=await html2pdf().set(opt).from(sheet).outputPdf("blob"); }
+    finally{ sheet.style.border=prevBorder; }
+    const fname=(isInvoice()?"請求書_":"見積書_")+currentNo+".pdf";
     const file=new File([blob],fname,{type:"application/pdf"});
     if(navigator.canShare && navigator.canShare({files:[file]})){
       await navigator.share({files:[file],title:fname});
