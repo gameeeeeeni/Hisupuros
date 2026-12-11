@@ -409,15 +409,17 @@ $("pdfBtn").addEventListener("click", async ()=>{
   try{
     await loadHtml2pdf();
     const wrap=document.createElement("div");
-    wrap.style.cssText="position:fixed;left:-9999px;top:0;width:186mm;background:#fff";
+    wrap.style.cssText="position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto;padding:12mm";
     const clone=$("sheet").cloneNode(true);
-    clone.style.border="none"; clone.style.padding="0";
+    clone.style.border="none"; clone.style.padding="0"; clone.style.width="186mm"; clone.style.margin="0 auto";
     wrap.appendChild(clone); document.body.appendChild(wrap);
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const opt={margin:[12,12,12,12], image:{type:"jpeg",quality:0.98},
       html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
       jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
-    const blob=await html2pdf().set(opt).from(clone).outputPdf("blob");
-    wrap.remove();
+    let blob;
+    try{ blob=await html2pdf().set(opt).from(clone).outputPdf("blob"); }
+    finally{ wrap.remove(); }
     const fname="見積書_"+currentNo+".pdf";
     const file=new File([blob],fname,{type:"application/pdf"});
     if(navigator.canShare && navigator.canShare({files:[file]})){
