@@ -577,17 +577,17 @@ textarea { resize: vertical; line-height: 1.6; }
 
 // === CALC START ===
 const QUOTE_DEFAULT_SETTINGS = {
-  print: { ratePct: 20, minFee: 2000, designOne: 12000, designTwo: 20000 },
+  print: { ratePct: 10, minFee: 0, designOne: 1500, designTwo: 2500 },
   cut: { unit: 1500, trace: 2000, newDesign: 5000, freeRevisions: 3, revisionFee: 500 },
   issuer: { tel: '080-4699-6805', url: 'https://hisupro.com', address: '' },
   validDays: 30
 };
 
-// 印刷代行: 手数料 = max(印刷費 × 手数料率, 最低手数料)。円未満は切り上げ。
+// 印刷代行: プリントパック通常料金＋10%を100円単位で切り上げ（最低上乗せ額なし）。
 // input: { printCost, shipping, design: 'none' | 'one' | 'two' }
 function calcPrintQuote(input, s) {
-  const rateFee = Math.ceil(input.printCost * s.print.ratePct / 100);
-  const fee = Math.max(rateFee, s.print.minFee);
+  const printCharge = Math.ceil(input.printCost * (1 + s.print.ratePct / 100) / 100) * 100;
+  const fee = Math.max(printCharge - input.printCost, s.print.minFee || 0);
   const designFee = input.design === 'one' ? s.print.designOne
     : input.design === 'two' ? s.print.designTwo : 0;
   const total = input.printCost + fee + input.shipping + designFee;
