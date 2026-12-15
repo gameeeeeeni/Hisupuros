@@ -1,6 +1,6 @@
 // ひすプロ「見積書作成」専用 Service Worker
 // 対象は見積書作成(mitsumori)とそのPWAアセットのみ。他ページには関与しない。
-const CACHE = 'hisupro-mitsumori-v1';
+const CACHE = 'hisupro-mitsumori-v2';
 const ASSETS = [
   'mitsumori.html',
   'mitsumori-manifest.webmanifest',

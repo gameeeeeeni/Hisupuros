@@ -45,6 +45,8 @@ textarea{resize:vertical;min-height:64px}
 .btn{width:100%;border:none;border-radius:14px;font-size:16px;font-weight:700;
   padding:14px;cursor:pointer;font-family:inherit;margin-bottom:10px}
 .btn-main{background:var(--jade);color:#fff}
+a.btn{display:block;text-align:center;text-decoration:none}
+.btn[disabled]{opacity:.55}
 .btn-sub{background:var(--card);color:var(--jade-dark);border:2px solid var(--jade)}
 .btn-gray{background:var(--card);color:var(--muted);border:2px solid var(--line)}
 .totals{font-size:16px}
@@ -158,8 +160,16 @@ textarea{resize:vertical;min-height:64px}
   <div id="sheet"></div>
 </div>
 
-<button class="btn btn-main noprint" id="pdfBtn" type="button">PDFを保存 / 共有</button>
-<button class="btn btn-sub noprint" id="printBtn" type="button">印刷（ブラウザ用）</button>
+<button class="btn btn-main noprint" id="pdfBtn" type="button">PDFを作成する</button>
+<div class="card noprint" id="pdfResult" style="display:none">
+  <h2>PDFができました</h2>
+  <p class="note" id="pdfResultName"></p>
+  <a class="btn btn-main" id="pdfDownload" href="#" download>PDFを保存する</a>
+  <button class="btn btn-sub" id="pdfShare" type="button">PDFを共有する</button>
+  <p class="note">保存できない場合は「PDFを保存する」を長押しして「リンクをダウンロード」を選ぶか、下の「印刷 / PDF保存（ブラウザ）」から「PDFとして保存」を選んでください。</p>
+</div>
+<button class="btn btn-sub noprint" id="printBtn" type="button">印刷 / PDF保存（ブラウザ）</button>
+<p class="note noprint">スマホでは、印刷画面で送信先を「PDFとして保存」にするとPDF保存できます。</p>
 <button class="btn btn-sub noprint" id="saveBtn" type="button">履歴に保存</button>
 <button class="btn btn-sub noprint" id="sheetBtn" type="button">スプレッドシートに保存</button>
 <button class="btn btn-gray noprint" id="newBtn" type="button">新規作成（入力をクリア）</button>
@@ -418,37 +428,61 @@ function loadHtml2pdf(){
   }
   return html2pdfLoading;
 }
+let pdfBlob=null, pdfName="", pdfUrl=null;
+function showPdfResult(blob,fname){
+  pdfBlob=blob; pdfName=fname;
+  if(pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl=URL.createObjectURL(blob);
+  const dl=$("pdfDownload");
+  dl.href=pdfUrl; dl.download=fname;
+  $("pdfResultName").textContent=fname+"（"+Math.max(1,Math.round(blob.size/1024))+"KB）";
+  $("pdfResult").style.display="";
+  $("pdfResult").scrollIntoView({block:"center",behavior:"smooth"});
+}
+$("pdfShare").addEventListener("click", async ()=>{
+  if(!pdfBlob){ setStatus("先に「PDFを作成する」を押してください。"); return; }
+  const file=new File([pdfBlob],pdfName,{type:"application/pdf"});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:pdfName});
+      setStatus("PDFを共有しました（"+pdfName+"）");
+    }else{
+      setStatus("この端末では共有が使えません。「PDFを保存する」から保存してください。");
+    }
+  }catch(e){
+    if(e && e.name==="AbortError"){ setStatus("共有をキャンセルしました。"); return; }
+    setStatus("共有できませんでした。「PDFを保存する」から保存してください。");
+  }
+});
 $("pdfBtn").addEventListener("click", async ()=>{
   if(!currentNo) currentNo=nextNo();
   refresh();
+  const btn=$("pdfBtn");
+  btn.disabled=true;
   setStatus("PDFを作成中…");
   try{
     await loadHtml2pdf();
     const sheet=$("sheet");
-    sheet.scrollIntoView({block:"start"});
-    await new Promise(r=>setTimeout(r,350));
     const prevBorder=sheet.style.border;
     sheet.style.border="none";
-    const opt={margin:[12,12,12,12], image:{type:"jpeg",quality:0.98},
-      html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff"},
+    const opt={margin:[10,10,10,10], image:{type:"jpeg",quality:0.95},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",windowWidth:760,
+        onclone:(doc)=>{
+          const s=doc.getElementById("sheet");
+          if(s){ s.style.width="700px"; s.style.maxWidth="none"; s.style.border="none"; }
+        }},
       jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
     let blob;
     try{ blob=await html2pdf().set(opt).from(sheet).outputPdf("blob"); }
     finally{ sheet.style.border=prevBorder; }
+    if(!blob || !blob.size) throw new Error("empty");
     const fname=(isInvoice()?"請求書_":"見積書_")+currentNo+".pdf";
-    const file=new File([blob],fname,{type:"application/pdf"});
-    if(navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:fname});
-      setStatus("PDFを共有しました（"+fname+"）");
-    }else{
-      const a=document.createElement("a");
-      a.href=URL.createObjectURL(blob); a.download=fname; a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-      setStatus("PDFを保存しました（"+fname+"）");
-    }
+    showPdfResult(blob,fname);
+    setStatus("PDFを作成しました。下の「PDFを保存する」または「PDFを共有する」を押してください。");
   }catch(e){
-    if(e && e.name==="AbortError"){ setStatus("共有をキャンセルしました。"); return; }
-    setStatus("PDF作成に失敗しました。通信環境を確認して、もう一度お試しください。");
+    setStatus("PDF作成に失敗しました（"+(e&&e.name?e.name:"error")+"）。「印刷 / PDF保存（ブラウザ）」から「PDFとして保存」をお試しください。");
+  }finally{
+    btn.disabled=false;
   }
 });
 $("saveBtn").addEventListener("click",()=>{
@@ -503,6 +537,7 @@ $("gasSave").addEventListener("click",()=>{
   $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
   addItemRow(); refresh(); renderHistory(); renderPresets();
 })();
+window.addEventListener('load',()=>{ setTimeout(()=>{ loadHtml2pdf().catch(()=>{}); },600); });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('mitsumori-sw.js', { scope: './mitsumori.html' }).catch(() => {});
