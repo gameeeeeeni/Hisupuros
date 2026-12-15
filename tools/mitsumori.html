@@ -164,6 +164,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <div class="card noprint" id="pdfResult" style="display:none">
   <h2>PDFができました</h2>
   <p class="note" id="pdfResultName"></p>
+  <img id="pdfPreview" alt="作成したPDFのプレビュー" style="width:100%;border:1px solid #ccc;border-radius:8px;margin-bottom:10px">
   <a class="btn btn-main" id="pdfDownload" href="#" download>PDFを保存する</a>
   <button class="btn btn-sub" id="pdfShare" type="button">PDFを共有する</button>
   <p class="note">保存できない場合は「PDFを保存する」を長押しして「リンクをダウンロード」を選ぶか、下の「印刷 / PDF保存（ブラウザ）」から「PDFとして保存」を選んでください。</p>
@@ -415,27 +416,20 @@ $("addItem").addEventListener("click",()=>{ addItemRow(); refresh(); });
 ["client","subject","issueDate","validDate","phoneSel","discount","remarks","docType"]
   .forEach(id=>$(id).addEventListener("input",refresh));
 $("printBtn").addEventListener("click",()=>window.print());
-let html2pdfLoading = null;
-function loadHtml2pdf(){
-  if(window.html2pdf) return Promise.resolve();
-  if(!html2pdfLoading){
-    html2pdfLoading = new Promise((resolve,reject)=>{
-      const sc=document.createElement("script");
-      sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-      sc.onload=resolve; sc.onerror=()=>{ html2pdfLoading=null; reject(new Error("load")); };
-      document.head.appendChild(sc);
-    });
-  }
-  return html2pdfLoading;
-}
+
+/* ===== PDF生成：DOM撮影を使わず、入力データからCanvasに直接描画する =====
+   html2canvas方式はスマホで白紙になる問題が繰り返し発生したため廃止。
+   Canvas描画→JPEG→PDF（画像埋め込み）を自前で組み立てるので、
+   外部ライブラリもDOM撮影も不要。 */
 let pdfBlob=null, pdfName="", pdfUrl=null;
-function showPdfResult(blob,fname){
+function showPdfResult(blob,fname,previewUrl){
   pdfBlob=blob; pdfName=fname;
   if(pdfUrl) URL.revokeObjectURL(pdfUrl);
   pdfUrl=URL.createObjectURL(blob);
   const dl=$("pdfDownload");
   dl.href=pdfUrl; dl.download=fname;
   $("pdfResultName").textContent=fname+"（"+Math.max(1,Math.round(blob.size/1024))+"KB）";
+  if(previewUrl) $("pdfPreview").src=previewUrl;
   $("pdfResult").style.display="";
   $("pdfResult").scrollIntoView({block:"center",behavior:"smooth"});
 }
@@ -454,6 +448,209 @@ $("pdfShare").addEventListener("click", async ()=>{
     setStatus("共有できませんでした。「PDFを保存する」から保存してください。");
   }
 });
+
+const PDF_W=1654, PDF_H=2339, PDF_M=140; /* A4 200dpi */
+const PDF_FONT='"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif';
+function wrapLines(ctx,text,maxW){
+  const lines=[];
+  String(text||"").split("\n").forEach(part=>{
+    if(!part){ lines.push(""); return; }
+    let line="";
+    for(const ch of part){
+      if(ctx.measureText(line+ch).width>maxW && line){ lines.push(line); line=ch; }
+      else line+=ch;
+    }
+    lines.push(line);
+  });
+  return lines;
+}
+function drawSheetPages(d){
+  const pages=[]; let cv,ctx,y;
+  const CW=PDF_W-PDF_M*2;
+  function newPage(first){
+    cv=document.createElement("canvas"); cv.width=PDF_W; cv.height=PDF_H;
+    ctx=cv.getContext("2d");
+    ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,PDF_W,PDF_H);
+    ctx.fillStyle="#222222"; ctx.textBaseline="alphabetic";
+    pages.push(cv); y=PDF_M;
+    if(!first){
+      ctx.font="700 44px "+PDF_FONT; ctx.textAlign="center";
+      ctx.fillText(d.invoice?"御請求書（続き）":"御見積書（続き）",PDF_W/2,y+44);
+      y+=110;
+    }
+  }
+  function text(str,x,yy,size,weight,align,color){
+    ctx.font=(weight||"400")+" "+size+"px "+PDF_FONT;
+    ctx.textAlign=align||"left"; ctx.fillStyle=color||"#222222";
+    ctx.fillText(str,x,yy);
+  }
+  function line(x1,y1,x2,y2,w,color){
+    ctx.strokeStyle=color||"#999999"; ctx.lineWidth=w||2;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  }
+  newPage(true);
+  /* タイトル */
+  text(d.invoice?"御　請　求　書":"御　見　積　書",PDF_W/2,y+72,72,"800","center");
+  y+=150;
+  /* 宛名・メタ */
+  const metaX=PDF_W-PDF_M;
+  text((d.client||"　　　　")+" 御中",PDF_M,y+52,52,"700","left");
+  line(PDF_M,y+72,PDF_M+CW*0.55,y+72,4,"#222222");
+  text((d.invoice?"請求番号":"見積番号")+"："+(d.no||""),metaX,y+20,36,"400","right");
+  text("発行日："+fmtDate(d.issueDate),metaX,y+72,36,"400","right");
+  text((d.invoice?"お支払期限":"有効期限")+"："+fmtDate(d.validDate),metaX,y+124,36,"400","right");
+  y+=110;
+  ctx.font="400 38px "+PDF_FONT;
+  wrapLines(ctx,"件名："+(d.subject||""),CW*0.55).forEach(l=>{ y+=52; text(l,PDF_M,y,38); });
+  y+=56; text("下記のとおり"+(d.invoice?"ご請求":"お見積もり")+"申し上げます。",PDF_M,y,38);
+  y+=40;
+  /* 合計ボックス */
+  ctx.strokeStyle="#222222"; ctx.lineWidth=5;
+  ctx.strokeRect(PDF_M,y,CW,110);
+  text((d.invoice?"御請求金額":"御見積金額")+"（税込）",PDF_M+36,y+72,42,"700");
+  text(yen(d.grand),PDF_W-PDF_M-36,y+78,64,"800","right");
+  y+=160;
+  /* 品目テーブル */
+  const cols=[{w:594,label:"品名",align:"left"},{w:240,label:"単価",align:"right"},
+              {w:140,label:"数量",align:"center"},{w:140,label:"単位",align:"center"},
+              {w:260,label:"金額",align:"right"}];
+  function tableHeader(){
+    ctx.fillStyle="#eef6f3"; ctx.fillRect(PDF_M,y,CW,64);
+    let x=PDF_M;
+    cols.forEach(c=>{
+      ctx.strokeStyle="#999999"; ctx.lineWidth=2; ctx.strokeRect(x,y,c.w,64);
+      text(c.label, c.align==="right"?x+c.w-16 : c.align==="center"?x+c.w/2 : x+16,
+           y+44,36,"700",c.align);
+      x+=c.w;
+    });
+    y+=64;
+  }
+  tableHeader();
+  const items=d.items.filter(i=>i.name||i.amount);
+  items.forEach(it=>{
+    ctx.font="400 38px "+PDF_FONT;
+    const nameLines=wrapLines(ctx,it.name||"",cols[0].w-32);
+    const rh=Math.max(68,nameLines.length*50+24);
+    if(y+rh>PDF_H-PDF_M-40){ newPage(false); tableHeader(); }
+    let x=PDF_M;
+    cols.forEach(c=>{ ctx.strokeStyle="#999999"; ctx.lineWidth=2; ctx.strokeRect(x,y,c.w,rh); x+=c.w; });
+    nameLines.forEach((l,i)=>text(l,PDF_M+16,y+48+i*50,38));
+    const baseY=y+48;
+    text(yen(it.price),PDF_M+cols[0].w+cols[1].w-16,baseY,38,"400","right");
+    text(String(it.qty),PDF_M+cols[0].w+cols[1].w+cols[2].w/2,baseY,38,"400","center");
+    text(it.unit||"",PDF_M+cols[0].w+cols[1].w+cols[2].w+cols[3].w/2,baseY,38,"400","center");
+    text(yen(it.amount),PDF_W-PDF_M-16,baseY,38,"400","right");
+    y+=rh;
+  });
+  /* 合計表・備考・発行者（収まらなければ次ページ） */
+  ctx.font="400 36px "+PDF_FONT;
+  const remarkLines=d.remarks&&d.remarks.trim()?wrapLines(ctx,d.remarks.trim(),CW-32):[];
+  const need=64*4+60+(remarkLines.length?remarkLines.length*48+80:0)+220;
+  if(y+need>PDF_H-PDF_M){ newPage(false); }
+  y+=36;
+  const sumW=620, sumX=PDF_W-PDF_M-sumW;
+  const sumRows=[["小計（税別）",yen(d.sub),"400"],["消費税（10%）",yen(d.tax),"400"]];
+  if(d.discount>0) sumRows.push(["値引き（税込）","-"+yen(d.discount),"400"]);
+  sumRows.push(["合計（税込）",yen(d.grand),"800"]);
+  sumRows.forEach(r=>{
+    ctx.strokeStyle="#999999"; ctx.lineWidth=2;
+    ctx.strokeRect(sumX,y,sumW*0.52,64); ctx.strokeRect(sumX+sumW*0.52,y,sumW*0.48,64);
+    text(r[0],sumX+16,y+44,36,r[2]);
+    text(r[1],PDF_W-PDF_M-16,y+44,36,r[2],"right");
+    y+=64;
+  });
+  if(remarkLines.length){
+    y+=70; text("備考：",PDF_M,y,36,"700");
+    remarkLines.forEach(l=>{ y+=48; text(l,PDF_M,y,36); });
+  }
+  y+=110;
+  text("ひすプロ",metaX,y,48,"800","right");
+  y+=56; text("代表　古庄 陸大",metaX,y,38,"400","right");
+  if(d.phone){ y+=52; text("TEL："+d.phone,metaX,y,38,"400","right"); }
+  y+=52; text("https://hisupro.com",metaX,y,38,"400","right");
+  /* ページ番号 */
+  if(pages.length>1){
+    pages.forEach((p,i)=>{
+      const c2=p.getContext("2d");
+      c2.font="400 32px "+PDF_FONT; c2.textAlign="center"; c2.fillStyle="#666666";
+      c2.fillText((i+1)+" / "+pages.length,PDF_W/2,PDF_H-60);
+    });
+  }
+  return pages;
+}
+function canvasJpeg(cv){
+  return new Promise((resolve,reject)=>{
+    if(cv.toBlob){
+      cv.toBlob(b=>b?resolve(b):reject(new Error("canvas")),"image/jpeg",0.92);
+    }else{
+      try{
+        const bin=atob(cv.toDataURL("image/jpeg",0.92).split(",")[1]);
+        const arr=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+        resolve(new Blob([arr],{type:"image/jpeg"}));
+      }catch(e){ reject(e); }
+    }
+  });
+}
+function countInk(cv){
+  const c=cv.getContext("2d");
+  const step=8; let ink=0,total=0;
+  const img=c.getImageData(0,0,cv.width,cv.height).data;
+  for(let yy=0;yy<cv.height;yy+=step){
+    for(let xx=0;xx<cv.width;xx+=step){
+      const i=(yy*cv.width+xx)*4; total++;
+      if(img[i]<240||img[i+1]<240||img[i+2]<240) ink++;
+    }
+  }
+  return ink/total;
+}
+async function buildPdfBlob(d){
+  const pages=drawSheetPages(d);
+  if(countInk(pages[0])<0.001) throw new Error("blank");
+  const jpegs=[];
+  for(const cv of pages){
+    const b=await canvasJpeg(cv);
+    jpegs.push(new Uint8Array(await b.arrayBuffer()));
+  }
+  const enc=new TextEncoder();
+  const chunks=[]; let len=0; const offsets=[];
+  function push(data){
+    const u=typeof data==="string"?enc.encode(data):data;
+    chunks.push(u); len+=u.length;
+  }
+  function obj(num,body){
+    offsets[num]=len;
+    push(num+" 0 obj\n"); push(body); push("\nendobj\n");
+  }
+  push("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  const pageNums=jpegs.map((_,i)=>3+i*3);
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids ["+pageNums.map(n=>n+" 0 R").join(" ")+
+        "] /Count "+jpegs.length+" >>");
+  jpegs.forEach((jpg,i)=>{
+    const pNum=3+i*3, cNum=4+i*3, iNum=5+i*3;
+    obj(pNum,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] "+
+             "/Resources << /XObject << /Im"+i+" "+iNum+" 0 R >> >> "+
+             "/Contents "+cNum+" 0 R >>");
+    const content="q 595.28 0 0 841.89 0 0 cm /Im"+i+" Do Q";
+    obj(cNum,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+    offsets[iNum]=len;
+    push(iNum+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+PDF_W+
+         " /Height "+PDF_H+" /ColorSpace /DeviceRGB /BitsPerComponent 8 "+
+         "/Filter /DCTDecode /Length "+jpg.length+" >>\nstream\n");
+    push(jpg); push("\nendstream\nendobj\n");
+  });
+  const xrefPos=len;
+  const nObj=3+jpegs.length*3;
+  let xref="xref\n0 "+nObj+"\n0000000000 65535 f \n";
+  for(let i=1;i<nObj;i++) xref+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";
+  push(xref);
+  push("trailer\n<< /Size "+nObj+" /Root 1 0 R >>\nstartxref\n"+xrefPos+"\n%%EOF");
+  const out=new Uint8Array(len); let pos=0;
+  chunks.forEach(u=>{ out.set(u,pos); pos+=u.length; });
+  return {blob:new Blob([out],{type:"application/pdf"}),
+          preview:pages[0].toDataURL("image/jpeg",0.7)};
+}
 $("pdfBtn").addEventListener("click", async ()=>{
   if(!currentNo) currentNo=nextNo();
   refresh();
@@ -461,24 +658,17 @@ $("pdfBtn").addEventListener("click", async ()=>{
   btn.disabled=true;
   setStatus("PDFを作成中…");
   try{
-    await loadHtml2pdf();
-    const sheet=$("sheet");
-    const prevBorder=sheet.style.border;
-    sheet.style.border="none";
-    const opt={margin:[10,10,10,10], image:{type:"jpeg",quality:0.95},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",windowWidth:760,
-        onclone:(doc)=>{
-          const s=doc.getElementById("sheet");
-          if(s){ s.style.width="700px"; s.style.maxWidth="none"; s.style.border="none"; }
-        }},
-      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
-    let blob;
-    try{ blob=await html2pdf().set(opt).from(sheet).outputPdf("blob"); }
-    finally{ sheet.style.border=prevBorder; }
+    const c=collect();
+    const d={invoice:isInvoice(), no:currentNo,
+      client:$("client").value.trim(), subject:$("subject").value.trim(),
+      issueDate:$("issueDate").value, validDate:$("validDate").value,
+      phone:$("phoneSel").value, items:c.items, discount:c.discount,
+      sub:c.sub, tax:c.tax, grand:c.grand, remarks:$("remarks").value};
+    const {blob,preview}=await buildPdfBlob(d);
     if(!blob || !blob.size) throw new Error("empty");
     const fname=(isInvoice()?"請求書_":"見積書_")+currentNo+".pdf";
-    showPdfResult(blob,fname);
-    setStatus("PDFを作成しました。下の「PDFを保存する」または「PDFを共有する」を押してください。");
+    showPdfResult(blob,fname,preview);
+    setStatus("PDFを作成しました。プレビューを確認して「PDFを保存する」または「PDFを共有する」を押してください。");
   }catch(e){
     setStatus("PDF作成に失敗しました（"+(e&&e.name?e.name:"error")+"）。「印刷 / PDF保存（ブラウザ）」から「PDFとして保存」をお試しください。");
   }finally{
@@ -537,7 +727,6 @@ $("gasSave").addEventListener("click",()=>{
   $("gasUrl").value=localStorage.getItem("mitsumori_gas_url")||DEFAULT_GAS_URL;
   addItemRow(); refresh(); renderHistory(); renderPresets();
 })();
-window.addEventListener('load',()=>{ setTimeout(()=>{ loadHtml2pdf().catch(()=>{}); },600); });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('mitsumori-sw.js', { scope: './mitsumori.html' }).catch(() => {});
