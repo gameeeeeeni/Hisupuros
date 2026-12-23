@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>同窓会名簿アプリ（デモ）｜ひすプロ</title>
+<meta name="description" content="同窓会の名簿・出欠・会費を複数人で管理できるWebアプリのデモ。ダミーデータで動作します。">
+<style>
+  :root{ --jade:#00A381; --jade-dark:#007d63; --jade-light:#e6f5f1; --ink:#22302c; --gray:#5c6b66; --line:#d9e6e1; --bg:#f7faf9; --red:#c0392b; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{ font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; -webkit-text-size-adjust:100%; }
+  header{ background:var(--jade); color:#fff; padding:24px 16px 20px; text-align:center; }
+  header h1{ font-size:1.4rem; }
+  header p{ opacity:.92; font-size:.9rem; margin-top:4px; }
+  main{ max-width:960px; margin:0 auto; padding:20px 14px 48px; }
+  .note{ background:#fff8e6; border:1px solid #ecd9a0; border-radius:10px; padding:12px 14px; font-size:.88rem; margin-bottom:16px; }
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:16px; }
+  .stat{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  .stat .num{ font-size:1.3rem; font-weight:800; color:var(--jade-dark); }
+  .stat .label{ font-size:.8rem; color:var(--gray); }
+  .controls{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .controls input[type=search], .controls select{ padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; background:#fff; }
+  .controls input[type=search]{ flex:1; min-width:160px; }
+  button{ padding:9px 14px; border:1px solid var(--jade); background:var(--jade); color:#fff; border-radius:8px; font-size:.95rem; cursor:pointer; }
+  button.sub{ background:#fff; color:var(--jade-dark); }
+  button.danger{ background:#fff; color:var(--red); border-color:var(--red); padding:5px 10px; font-size:.85rem; }
+  .table-wrap{ overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  table{ width:100%; border-collapse:collapse; font-size:.92rem; min-width:760px; }
+  th,td{ padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th{ background:var(--jade-light); color:var(--jade-dark); font-size:.85rem; white-space:nowrap; }
+  td select, td input{ padding:5px 6px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; max-width:110px; }
+  td input[type=number]{ width:90px; }
+  .badge{ display:inline-block; padding:1px 8px; border-radius:999px; font-size:.8rem; }
+  .badge.yes{ background:var(--jade-light); color:var(--jade-dark); }
+  .badge.no{ background:#fdecea; color:var(--red); }
+  .badge.wait{ background:#f0f0f0; color:var(--gray); }
+  .small{ font-size:.78rem; color:var(--gray); }
+  dialog{ border:1px solid var(--line); border-radius:12px; padding:20px; max-width:420px; width:calc(100% - 32px); }
+  dialog::backdrop{ background:rgba(0,0,0,.4); }
+  dialog h2{ font-size:1.1rem; margin-bottom:12px; color:var(--jade-dark); }
+  dialog label{ display:block; font-size:.88rem; margin-bottom:10px; }
+  dialog input, dialog select{ width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; margin-top:3px; font-size:.95rem; }
+  .dialog-btns{ display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  footer{ text-align:center; color:var(--gray); font-size:.85rem; padding:0 16px 32px; }
+  footer a{ color:var(--jade-dark); }
+  #mode{ font-size:.82rem; color:var(--gray); margin-bottom:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>同窓会名簿アプリ（デモ）</h1>
+  <p>名前・クラス・出欠・会費を、複数人で一括管理するための試作です。</p>
+</header>
+<main>
+  <div class="note">これは<strong>ダミーデータ</strong>で動くデモです。実在の個人情報は入っていません。本番運用では、名簿の正本をGoogleスプレッドシート（またはサーバー上のデータベース）に置き、編集できる人を絞って使う想定です。ソースコード（Pythonサーバー付き）は <a href="https://github.com/gameeeeeeni/Hisupuros/tree/main/tools/dousoukai-meibo-app" target="_blank" rel="noopener noreferrer">GitHub</a> で公開しています。</div>
+  <p id="mode"></p>
+  <div class="stats" id="stats"></div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="名前で検索">
+    <select id="f-class"><option value="">すべてのクラス</option></select>
+    <select id="f-attend">
+      <option value="">出欠すべて</option><option>出席</option><option>欠席</option><option>未回答</option>
+    </select>
+    <button id="add-btn" type="button">＋ メンバー追加</button>
+    <button id="reset-btn" type="button" class="sub">ダミーデータに戻す</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>名前</th><th>クラス</th><th>出欠</th><th>会費</th><th>支払い</th><th>メモ</th><th>更新</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+<footer>
+  <p><a href="https://hisupro.com/tools/">← 無料ツール集へ</a>　<a href="https://hisupro.com/">ひすプロ トップへ</a></p>
+  <p style="margin-top:.5rem;">&copy; 2026 ひすプロ</p>
+</footer>
+
+<dialog id="add-dialog">
+  <h2>メンバー追加</h2>
+  <label>名前<input id="a-name" type="text" placeholder="例：ダミー 太郎"></label>
+  <label>クラス<input id="a-class" type="text" placeholder="例：3年1組"></label>
+  <label>出欠<select id="a-attend"><option>未回答</option><option>出席</option><option>欠席</option></select></label>
+  <label>会費（円）<input id="a-fee" type="number" min="0" step="100" value="5000"></label>
+  <label>メモ<input id="a-memo" type="text"></label>
+  <div class="dialog-btns">
+    <button type="button" class="sub" id="a-cancel">キャンセル</button>
+    <button type="button" id="a-save">追加する</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const STORAGE_KEY = "hisupro-roster-demo-v1";
+const DUMMY = [
+  ["ダミー 太郎","3年1組","出席",5000,"支払済","幹事"],
+  ["ダミー 花子","3年1組","出席",5000,"支払済",""],
+  ["サンプル 次郎","3年1組","未回答",5000,"未払い","連絡待ち"],
+  ["サンプル さくら","3年1組","欠席",0,"未払い","遠方のため"],
+  ["テスト 三郎","3年2組","出席",5000,"未払い","当日払い希望"],
+  ["テスト ゆき","3年2組","出席",5000,"支払済",""],
+  ["見本 四郎","3年2組","未回答",5000,"未払い",""],
+  ["見本 あおい","3年2組","出席",5000,"支払済","二次会も参加"],
+  ["仮名 五郎","3年3組","欠席",0,"未払い","仕事の都合"],
+  ["仮名 めい","3年3組","出席",5000,"支払済",""],
+  ["例示 六郎","3年3組","出席",5000,"未払い",""],
+  ["例示 りん","3年3組","未回答",5000,"未払い","LINE未読"],
+  ["ダミー 七郎","3年4組","出席",5000,"支払済","受付担当"],
+  ["ダミー なな","3年4組","出席",5000,"支払済",""],
+  ["サンプル 八郎","3年4組","未回答",5000,"未払い",""],
+  ["サンプル はな","3年4組","欠席",0,"未払い",""],
+  ["テスト 九郎","3年5組","出席",5000,"未払い",""],
+  ["テスト きく","3年5組","出席",5000,"支払済","写真担当"],
+  ["見本 十郎","3年5組","未回答",5000,"未払い","住所不明"],
+  ["見本 もも","3年5組","出席",5000,"支払済",""]
+];
+function seed(){
+  return DUMMY.map((d,i)=>({ id:"m"+(i+1), name:d[0], klass:d[1], attend:d[2],
+    fee:d[3], paid:d[4], memo:d[5], updatedBy:"デモ", updatedAt:"" }));
+}
+let members = [];
+let serverMode = false;
+
+async function load(){
+  try{
+    const r = await fetch("api/members", {headers:{"Accept":"application/json"}});
+    if(r.ok){
+      const data = await r.json();
+      if(Array.isArray(data.members)){ members = data.members; serverMode = true; }
+    }
+  }catch(e){ /* 静的デモではAPIが無いのでlocalStorageへ */ }
+  if(!serverMode){
+    try{ members = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seed(); }
+    catch(e){ members = seed(); }
+  }
+  document.getElementById("mode").textContent = serverMode
+    ? "サーバーモード：Pythonサーバー（app.py）の名簿JSONと同期しています。5秒ごとに再読み込みします。"
+    : "デモモード：このブラウザのlocalStorageに保存します（他の人とは同期しません）。";
+  render();
+}
+async function save(){
+  if(serverMode){
+    try{
+      await fetch("api/members", {method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({members})});
+    }catch(e){ /* 次回同期で再送される */ }
+  }else{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+  }
+}
+function yen(n){ return "¥" + Number(n||0).toLocaleString("ja-JP"); }
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function render(){
+  const q = document.getElementById("q").value.trim();
+  const fc = document.getElementById("f-class").value;
+  const fa = document.getElementById("f-attend").value;
+  // クラス絞り込みの選択肢を更新
+  const sel = document.getElementById("f-class");
+  const classes = [...new Set(members.map(m=>m.klass).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">すべてのクラス</option>' +
+    classes.map(c=>'<option'+(c===fc?" selected":"")+'>'+esc(c)+'</option>').join("");
+  // 集計
+  const yes = members.filter(m=>m.attend==="出席");
+  const no = members.filter(m=>m.attend==="欠席").length;
+  const wait = members.filter(m=>m.attend==="未回答").length;
+  const feeTotal = yes.reduce((s,m)=>s+Number(m.fee||0),0);
+  const paidTotal = members.filter(m=>m.paid==="支払済").reduce((s,m)=>s+Number(m.fee||0),0);
+  const stats = [
+    [members.length+"人","総人数"],[yes.length+"人","出席"],[no+"人","欠席"],[wait+"人","未回答"],
+    [yen(feeTotal),"会費合計（出席者）"],[yen(paidTotal),"支払済合計"],[yen(feeTotal-paidTotal),"未払い残り"]
+  ];
+  document.getElementById("stats").innerHTML = stats.map(s=>
+    '<div class="stat"><div class="num">'+esc(s[0])+'</div><div class="label">'+esc(s[1])+'</div></div>').join("");
+  // 一覧
+  const rows = members.filter(m=>
+    (!q || m.name.includes(q)) && (!fc || m.klass===fc) && (!fa || m.attend===fa));
+  document.getElementById("rows").innerHTML = rows.map(m=>{
+    const badge = m.attend==="出席" ? "yes" : (m.attend==="欠席" ? "no" : "wait");
+    return '<tr data-id="'+esc(m.id)+'">'
+      + '<td><strong>'+esc(m.name)+'</strong></td>'
+      + '<td>'+esc(m.klass)+'</td>'
+      + '<td><span class="badge '+badge+'">'+esc(m.attend)+'</span><br>'
+      +   '<select data-field="attend">'+["出席","欠席","未回答"].map(a=>
+            '<option'+(a===m.attend?" selected":"")+'>'+a+'</option>').join("")+'</select></td>'
+      + '<td><input type="number" min="0" step="100" data-field="fee" value="'+Number(m.fee||0)+'"></td>'
+      + '<td><select data-field="paid">'+["支払済","未払い"].map(a=>
+            '<option'+(a===m.paid?" selected":"")+'>'+a+'</option>').join("")+'</select></td>'
+      + '<td><input type="text" data-field="memo" value="'+esc(m.memo)+'"></td>'
+      + '<td class="small">'+esc(m.updatedBy||"")+(m.updatedAt?"<br>"+esc(m.updatedAt):"")+'</td>'
+      + '<td><button type="button" class="danger" data-del>削除</button></td></tr>';
+  }).join("") || '<tr><td colspan="8">該当するメンバーがいません。</td></tr>';
+}
+function touch(m){
+  m.updatedBy = serverMode ? "サーバー" : "この端末";
+  m.updatedAt = new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+document.getElementById("rows").addEventListener("change", e=>{
+  const tr = e.target.closest("tr[data-id]"); if(!tr) return;
+  const m = members.find(x=>x.id===tr.dataset.id); if(!m) return;
+  const f = e.target.dataset.field; if(!f) return;
+  m[f] = f==="fee" ? Number(e.target.value||0) : e.target.value;
+  touch(m); save(); render();
+});
+document.getElementById("rows").addEventListener("click", e=>{
+  if(!e.target.hasAttribute("data-del")) return;
+  const tr = e.target.closest("tr[data-id]");
+  const m = members.find(x=>x.id===tr.dataset.id);
+  if(m && confirm(m.name+" を削除しますか？")){
+    members = members.filter(x=>x.id!==m.id); save(); render();
+  }
+});
+["q","f-class","f-attend"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", render);
+  document.getElementById(id).addEventListener("change", render);
+});
+const dlg = document.getElementById("add-dialog");
+document.getElementById("add-btn").addEventListener("click", ()=>dlg.showModal());
+document.getElementById("a-cancel").addEventListener("click", ()=>dlg.close());
+document.getElementById("a-save").addEventListener("click", ()=>{
+  const name = document.getElementById("a-name").value.trim();
+  if(!name){ alert("名前を入れてください。"); return; }
+  const m = { id:"m"+Date.now(), name,
+    klass: document.getElementById("a-class").value.trim(),
+    attend: document.getElementById("a-attend").value,
+    fee: Number(document.getElementById("a-fee").value||0),
+    paid: "未払い",
+    memo: document.getElementById("a-memo").value.trim(),
+    updatedBy:"", updatedAt:"" };
+  touch(m); members.push(m); save(); render(); dlg.close();
+});
+document.getElementById("reset-btn").addEventListener("click", ()=>{
+  if(confirm("ダミーデータに戻しますか？（今の変更は消えます）")){
+    members = seed(); save(); render();
+  }
+});
+load();
+setInterval(()=>{ if(serverMode) load(); }, 5000);
+</script>
+</body>
+</html>
