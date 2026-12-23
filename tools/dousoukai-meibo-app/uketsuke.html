@@ -38,6 +38,7 @@
   .badge.no{ background:#fdecea; color:var(--red); }
   .badge.wait{ background:#f0f0f0; color:var(--gray); }
   .badge.paid{ background:#e8f0fe; color:#1a56db; }
+  .badge.teacher{ background:#f3e8fd; color:#6b21a8; font-weight:700; }
   .badge.unpaid{ background:#fdf3e3; color:var(--amber); }
   .arrive-btn{ font-size:1.15rem; font-weight:800; padding:14px 22px; border-radius:12px; min-width:128px; }
   .arrive-btn.not-yet{ background:#fff; color:var(--jade-dark); border:2px solid var(--jade); }
@@ -105,7 +106,14 @@
 <dialog id="add-dialog">
   <h2>メンバー追加</h2>
   <label>名前<input id="a-name" type="text" placeholder="例：ダミー 太郎"></label>
-  <label>クラス<input id="a-class" type="text" placeholder="例：3年1組"></label>
+  <label>クラス<input id="a-class" type="text" list="class-options" placeholder="例：3年1組／先生方"></label>
+  <datalist id="class-options">
+    <option value="先生方"></option>
+    <option value="3年1組"></option>
+    <option value="3年2組"></option>
+    <option value="3年3組"></option>
+    <option value="3年4組"></option>
+  </datalist>
   <label>出欠<select id="a-attend"><option>未定</option><option>出席予定</option><option>欠席</option></select></label>
   <label>会費（円）<input id="a-fee" type="number" min="0" step="100" value="5000"></label>
   <label>メモ<input id="a-memo" type="text"></label>
@@ -135,7 +143,8 @@ const DUMMY = [
   ["テスト 三郎","3年3組","出席予定","まだ",5000,"未払い","当日払い希望"],
   ["テスト ゆき","3年3組","出席予定","まだ",5000,"支払済",""],
   ["見本 四郎","3年4組","未定","まだ",5000,"未払い",""],
-  ["見本 あおい","3年4組","出席予定","まだ",5000,"支払済","二次会も参加"]
+  ["見本 あおい","3年4組","出席予定","まだ",5000,"支払済","二次会も参加"],
+  ["ダミー 先生","先生方","出席予定","まだ",0,"支払済","担任"]
 ];
 function seed(){
   return DUMMY.map((d,i)=>({ id:"demo"+(i+1), name:d[0], klass:d[1], attend:d[2],
@@ -236,9 +245,13 @@ function render(){
   const fc = $("f-class").value;
   const fa = $("f-arrived").value;
   const sel = $("f-class");
-  const classes = [...new Set(members.map(m=>m.klass).filter(Boolean))].sort();
+  const classes = [...new Set(members.map(m=>m.klass).filter(Boolean))]
+    .sort((a,b)=> (a==="先生方") - (b==="先生方") || a.localeCompare(b,"ja"));
   sel.innerHTML = '<option value="">すべてのクラス</option>' +
     classes.map(c=>'<option'+(c===fc?" selected":"")+'>'+esc(c)+'</option>').join("");
+  const classOptions = [...new Set(["先生方","3年1組","3年2組","3年3組","3年4組",...classes])];
+  $("class-options").innerHTML = classOptions
+    .map(c=>'<option value="'+esc(c)+'"></option>').join("");
 
   const arrived = members.filter(m=>m.arrived==="来た");
   const planned = members.filter(m=>m.attend==="出席予定");
@@ -246,10 +259,13 @@ function render(){
   const feeTotal = planned.reduce((s,m)=>s+Number(m.fee||0),0);
   const paidTotal = members.filter(m=>m.paid==="支払済")
     .reduce((s,m)=>s+Number(m.fee||0),0);
+  const teachers = members.filter(m=>m.klass==="先生方");
+  const teachersArrived = teachers.filter(m=>m.arrived==="来た").length;
   const stats = [
     [arrived.length+"人","来た"],
     [planned.length+"人","出席予定"],
     [notYet.length+"人","未到着（出席予定）"],
+    [teachers.length+"人","先生方（来た "+teachersArrived+"人）"],
     [members.length+"人","名簿総数"],
     [yen(feeTotal),"会費合計（出席予定）"],
     [yen(paidTotal),"支払済合計"]
@@ -267,6 +283,7 @@ function render(){
     const paidBadge = m.paid==="支払済" ? "paid" : "unpaid";
     return '<div class="member'+(done?" arrived":"")+'" data-id="'+esc(m.id)+'">'
       + '<div class="who"><span class="name">'+esc(m.name)+'</span>'
+      +   (m.klass==="先生方" ? '<span class="badge teacher">先生方</span>' : '')
       +   '<span class="badge '+attendBadge+'">'+esc(m.attend)+'</span>'
       +   '<span class="badge '+paidBadge+'">'+esc(m.paid)+'</span>'
       +   '<div class="meta">'+esc(m.klass)+'　会費 '+yen(m.fee)
@@ -338,6 +355,9 @@ $("list").addEventListener("change", e=>{
 });
 
 const dlg = $("add-dialog");
+$("a-class").addEventListener("input", ()=>{
+  if($("a-class").value.trim() === "先生方") $("a-fee").value = 0;
+});
 $("add-btn").addEventListener("click", ()=>dlg.showModal());
 $("a-cancel").addEventListener("click", ()=>dlg.close());
 $("a-save").addEventListener("click", ()=>{
