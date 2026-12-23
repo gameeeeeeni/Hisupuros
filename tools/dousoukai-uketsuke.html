@@ -106,7 +106,7 @@
   <h2>メンバー追加</h2>
   <label>名前<input id="a-name" type="text" placeholder="例：ダミー 太郎"></label>
   <label>クラス<input id="a-class" type="text" placeholder="例：3年1組"></label>
-  <label>出欠<select id="a-attend"><option>未回答</option><option>出席予定</option><option>欠席</option></select></label>
+  <label>出欠<select id="a-attend"><option>未定</option><option>出席予定</option><option>欠席</option></select></label>
   <label>会費（円）<input id="a-fee" type="number" min="0" step="100" value="5000"></label>
   <label>メモ<input id="a-memo" type="text"></label>
   <div class="dialog-btns">
@@ -119,7 +119,7 @@
 "use strict";
 // 本番では、GASをウェブアプリとしてデプロイしたURLをここに入れます。
 // 空文字の間はデモモード（ダミーデータ・ブラウザ内保存）で動きます。
-const GAS_URL = "";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbyok_Um8egK2iKLG9DCroSCBU0TOA2SkeKT0MK5nOW2vT8OqWRjASZM-m2MPZRzxhA6Yg/exec";
 
 const DEMO = !GAS_URL;
 const LS_PASS = "hisupro-uketsuke-passphrase";
@@ -130,11 +130,11 @@ const POLL_MS = 5000;
 const DUMMY = [
   ["ダミー 太郎","3年1組","出席予定","まだ",5000,"支払済","幹事"],
   ["ダミー 花子","3年1組","出席予定","まだ",5000,"未払い",""],
-  ["サンプル 次郎","3年2組","未回答","まだ",5000,"未払い","連絡待ち"],
+  ["サンプル 次郎","3年2組","未定","まだ",5000,"未払い","連絡待ち"],
   ["サンプル さくら","3年2組","欠席","まだ",0,"未払い","遠方のため"],
   ["テスト 三郎","3年3組","出席予定","まだ",5000,"未払い","当日払い希望"],
   ["テスト ゆき","3年3組","出席予定","まだ",5000,"支払済",""],
-  ["見本 四郎","3年4組","未回答","まだ",5000,"未払い",""],
+  ["見本 四郎","3年4組","未定","まだ",5000,"未払い",""],
   ["見本 あおい","3年4組","出席予定","まだ",5000,"支払済","二次会も参加"]
 ];
 function seed(){
@@ -279,7 +279,7 @@ function render(){
       +   (done ? "✓ 来た" : "来た") + '</button>'
       + '<div class="sub-btns">'
       +   '<select data-field="attend" title="出欠">'
-      +     ["出席予定","欠席","未回答"].map(a=>
+      +     ["出席予定","欠席","未定"].map(a=>
               '<option'+(a===m.attend?" selected":"")+'>'+a+'</option>').join("")
       +   '</select>'
       +   '<button type="button" class="sub" data-paid>'

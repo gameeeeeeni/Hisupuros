@@ -24,7 +24,7 @@
 var SHEET_NAME = '名簿';
 var HEADERS = ['id', '名前', 'クラス', '出欠', '当日受付', '受付時刻',
                '会費', '支払い', 'メモ', '更新者', '更新日時'];
-var ATTEND_VALUES = ['出席予定', '欠席', '未回答'];
+var ATTEND_VALUES = ['出席予定', '欠席', '未定'];
 var ARRIVED_VALUES = ['来た', 'まだ'];
 var PAID_VALUES = ['支払済', '未払い'];
 
@@ -59,7 +59,7 @@ function setup() {
     var dummy = [
       ['ダミー 太郎', '3年1組', '出席予定', 'まだ', '', 5000, '支払済', '幹事'],
       ['ダミー 花子', '3年1組', '出席予定', 'まだ', '', 5000, '未払い', ''],
-      ['サンプル 次郎', '3年2組', '未回答', 'まだ', '', 5000, '未払い', '連絡待ち'],
+      ['サンプル 次郎', '3年2組', '未定', 'まだ', '', 5000, '未払い', '連絡待ち'],
       ['サンプル さくら', '3年2組', '欠席', 'まだ', '', 0, '未払い', '遠方のため'],
       ['テスト 三郎', '3年3組', '出席予定', 'まだ', '', 5000, '未払い', '当日払い希望']
     ];
@@ -169,7 +169,7 @@ function doPost(e) {
         Utilities.getUuid(),
         name,
         String(m.klass || '').slice(0, 50),
-        ATTEND_VALUES.indexOf(m.attend) >= 0 ? m.attend : '未回答',
+        ATTEND_VALUES.indexOf(m.attend) >= 0 ? m.attend : '未定',
         'まだ',
         '',
         Math.max(0, Math.round(Number(m.fee) || 0)),
@@ -216,7 +216,7 @@ function readMembers_() {
       id: String(r[0]),
       name: String(r[1] || ''),
       klass: String(r[2] || ''),
-      attend: String(r[3] || '未回答'),
+      attend: String(r[3] || '未定'),
       arrived: String(r[4] || 'まだ'),
       arrivedAt: formatCell_(r[5]),
       fee: Number(r[6]) || 0,
