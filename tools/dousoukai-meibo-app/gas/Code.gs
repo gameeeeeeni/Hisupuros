@@ -106,7 +106,14 @@ function doGet(e) {
   if (!checkPassphrase_(params.passphrase)) {
     return json_({ ok: false, error: '合言葉が違います。' });
   }
-  return json_({ ok: true, members: readMembers_() });
+  // id自動補完の書き戻しが競合しないよう、一覧取得も直列化する
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    return json_({ ok: true, members: readMembers_() });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -209,6 +216,30 @@ function readMembers_() {
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
   var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+  // シートに直接貼った行の自動補完:
+  // 名前があるのにidが空欄ならUUIDを生成してA列に書き戻す。
+  // 出欠・当日受付・支払いの空欄にも既定値を入れて書き戻す。
+  // 既に入っている値は変えない。
+  values.forEach(function (r, i) {
+    var row = i + 2;
+    if (!String(r[1] || '').trim()) return; // 名前がない行は触らない
+    if (!String(r[0] || '').trim()) {
+      r[0] = Utilities.getUuid();
+      sheet.getRange(row, 1).setValue(r[0]);   // id
+    }
+    if (!String(r[3] || '').trim()) {
+      r[3] = '未定';
+      sheet.getRange(row, 4).setValue(r[3]);   // 出欠
+    }
+    if (!String(r[4] || '').trim()) {
+      r[4] = 'まだ';
+      sheet.getRange(row, 5).setValue(r[4]);   // 当日受付
+    }
+    if (!String(r[7] || '').trim()) {
+      r[7] = '未払い';
+      sheet.getRange(row, 8).setValue(r[7]);   // 支払い
+    }
+  });
   var members = [];
   values.forEach(function (r) {
     if (!r[0] && !r[1]) return; // 空行は飛ばす
