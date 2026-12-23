@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>同窓会 当日受付｜ひすプロ</title>
+<style>
+  :root{ --jade:#00A381; --jade-dark:#007d63; --jade-light:#e6f5f1; --ink:#22302c; --gray:#5c6b66; --line:#d9e6e1; --bg:#f7faf9; --red:#c0392b; --amber:#b7791f; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{ font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; -webkit-text-size-adjust:100%; }
+  header{ background:var(--jade); color:#fff; padding:20px 16px 16px; text-align:center; }
+  header h1{ font-size:1.35rem; }
+  header p{ opacity:.92; font-size:.88rem; margin-top:4px; }
+  main{ max-width:880px; margin:0 auto; padding:18px 14px 48px; }
+  .note{ background:#fff8e6; border:1px solid #ecd9a0; border-radius:10px; padding:12px 14px; font-size:.88rem; margin-bottom:14px; }
+  .note.error{ background:#fdecea; border-color:#f0c6c0; }
+  .panel{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .panel label{ display:block; font-size:.88rem; margin-bottom:10px; }
+  .panel input, .panel select{ width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; margin-top:3px; font-size:1rem; background:#fff; }
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:14px; }
+  .stat{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  .stat .num{ font-size:1.3rem; font-weight:800; color:var(--jade-dark); }
+  .stat .label{ font-size:.8rem; color:var(--gray); }
+  .controls{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .controls input[type=search], .controls select{ padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; background:#fff; }
+  .controls input[type=search]{ flex:1; min-width:160px; }
+  button{ padding:10px 16px; border:1px solid var(--jade); background:var(--jade); color:#fff; border-radius:8px; font-size:1rem; cursor:pointer; }
+  button.sub{ background:#fff; color:var(--jade-dark); }
+  button:disabled{ opacity:.55; cursor:default; }
+  .member{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .member.arrived{ border-color:var(--jade); background:var(--jade-light); }
+  .member .who{ flex:1; min-width:170px; }
+  .member .name{ font-size:1.1rem; font-weight:700; }
+  .member .meta{ font-size:.85rem; color:var(--gray); }
+  .badge{ display:inline-block; padding:1px 8px; border-radius:999px; font-size:.8rem; margin-left:6px; vertical-align:2px; }
+  .badge.yes{ background:var(--jade-light); color:var(--jade-dark); }
+  .badge.no{ background:#fdecea; color:var(--red); }
+  .badge.wait{ background:#f0f0f0; color:var(--gray); }
+  .badge.paid{ background:#e8f0fe; color:#1a56db; }
+  .badge.unpaid{ background:#fdf3e3; color:var(--amber); }
+  .arrive-btn{ font-size:1.15rem; font-weight:800; padding:14px 22px; border-radius:12px; min-width:128px; }
+  .arrive-btn.not-yet{ background:#fff; color:var(--jade-dark); border:2px solid var(--jade); }
+  .arrive-btn.done{ background:var(--jade); color:#fff; border:2px solid var(--jade); }
+  .sub-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .sub-btns button{ padding:7px 10px; font-size:.88rem; }
+  .sub-btns select, .sub-btns input{ padding:7px; border:1px solid var(--line); border-radius:8px; font-size:.9rem; background:#fff; }
+  .sub-btns input[type=number]{ width:92px; }
+  .sub-btns input[type=text]{ width:130px; }
+  .small{ font-size:.78rem; color:var(--gray); }
+  dialog{ border:1px solid var(--line); border-radius:12px; padding:20px; max-width:420px; width:calc(100% - 32px); }
+  dialog::backdrop{ background:rgba(0,0,0,.4); }
+  dialog h2{ font-size:1.1rem; margin-bottom:12px; color:var(--jade-dark); }
+  dialog label{ display:block; font-size:.88rem; margin-bottom:10px; }
+  dialog input, dialog select{ width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; margin-top:3px; font-size:1rem; }
+  .dialog-btns{ display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  footer{ text-align:center; color:var(--gray); font-size:.85rem; padding:0 16px 32px; }
+  footer a{ color:var(--jade-dark); }
+  #status{ font-size:.85rem; color:var(--gray); margin-bottom:10px; }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>同窓会 当日受付</h1>
+  <p>名前を検索して「来た」を押すだけ。複数人の受付画面に数秒で反映されます。</p>
+</header>
+<main>
+  <div class="note hidden" id="demo-note">
+    これは<strong>デモモード</strong>です。ダミーデータで動き、変更はこのブラウザの中だけに保存されます（他の人とは同期しません）。
+    本番では、Googleスプレッドシートを名簿の正本にした受付システムとして使います。
+  </div>
+  <div class="note error hidden" id="error-note"></div>
+
+  <section class="panel" id="login-panel">
+    <label>合言葉（幹事から伝えられたもの）
+      <input id="passphrase" type="password" autocomplete="current-password" placeholder="合言葉を入力">
+    </label>
+    <label>あなたの名前（更新者として記録されます）
+      <input id="operator" type="text" placeholder="例：受付 太郎">
+    </label>
+    <button id="login-btn" type="button">受付を開始する</button>
+    <p class="small" style="margin-top:8px;">合言葉と名前はこの端末に保存され、次回から入力は不要です。</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <p id="status"></p>
+    <div class="stats" id="stats"></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="名前で検索">
+      <select id="f-class"><option value="">すべてのクラス</option></select>
+      <select id="f-arrived">
+        <option value="">受付すべて</option><option>来た</option><option>まだ</option>
+      </select>
+      <button id="add-btn" type="button" class="sub">＋ 追加</button>
+      <button id="logout-btn" type="button" class="sub">合言葉を変更</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<footer>
+  <p>&copy; 2026 ひすプロ</p>
+</footer>
+
+<dialog id="add-dialog">
+  <h2>メンバー追加</h2>
+  <label>名前<input id="a-name" type="text" placeholder="例：ダミー 太郎"></label>
+  <label>クラス<input id="a-class" type="text" placeholder="例：3年1組"></label>
+  <label>出欠<select id="a-attend"><option>未回答</option><option>出席予定</option><option>欠席</option></select></label>
+  <label>会費（円）<input id="a-fee" type="number" min="0" step="100" value="5000"></label>
+  <label>メモ<input id="a-memo" type="text"></label>
+  <div class="dialog-btns">
+    <button type="button" class="sub" id="a-cancel">キャンセル</button>
+    <button type="button" id="a-save">追加する</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+// 本番では、GASをウェブアプリとしてデプロイしたURLをここに入れます。
+// 空文字の間はデモモード（ダミーデータ・ブラウザ内保存）で動きます。
+const GAS_URL = "";
+
+const DEMO = !GAS_URL;
+const LS_PASS = "hisupro-uketsuke-passphrase";
+const LS_OPERATOR = "hisupro-uketsuke-operator";
+const LS_DEMO = "hisupro-uketsuke-demo-v1";
+const POLL_MS = 5000;
+
+const DUMMY = [
+  ["ダミー 太郎","3年1組","出席予定","まだ",5000,"支払済","幹事"],
+  ["ダミー 花子","3年1組","出席予定","まだ",5000,"未払い",""],
+  ["サンプル 次郎","3年2組","未回答","まだ",5000,"未払い","連絡待ち"],
+  ["サンプル さくら","3年2組","欠席","まだ",0,"未払い","遠方のため"],
+  ["テスト 三郎","3年3組","出席予定","まだ",5000,"未払い","当日払い希望"],
+  ["テスト ゆき","3年3組","出席予定","まだ",5000,"支払済",""],
+  ["見本 四郎","3年4組","未回答","まだ",5000,"未払い",""],
+  ["見本 あおい","3年4組","出席予定","まだ",5000,"支払済","二次会も参加"]
+];
+function seed(){
+  return DUMMY.map((d,i)=>({ id:"demo"+(i+1), name:d[0], klass:d[1], attend:d[2],
+    arrived:d[3], arrivedAt:"", fee:d[4], paid:d[5], memo:d[6],
+    updatedBy:"デモ", updatedAt:"" }));
+}
+
+let members = [];
+let passphrase = localStorage.getItem(LS_PASS) || "";
+let operator = localStorage.getItem(LS_OPERATOR) || "";
+let busy = false;
+let pollTimer = null;
+
+const $ = id => document.getElementById(id);
+function yen(n){ return "¥" + Number(n||0).toLocaleString("ja-JP"); }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function nowLabel(){
+  return new Date().toLocaleString("ja-JP",
+    {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function showError(msg){
+  const el = $("error-note");
+  if(msg){ el.textContent = msg; el.classList.remove("hidden"); }
+  else{ el.textContent = ""; el.classList.add("hidden"); }
+}
+
+// ---------- データ取得・更新 ----------
+async function apiGet(){
+  const url = GAS_URL + "?passphrase=" + encodeURIComponent(passphrase);
+  const r = await fetch(url, {headers:{"Accept":"application/json"}});
+  return r.json();
+}
+async function apiPost(payload){
+  // text/plain で送るとCORSプリフライトなしでGASに届く
+  const r = await fetch(GAS_URL, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify(Object.assign({passphrase, updatedBy:operator}, payload))
+  });
+  return r.json();
+}
+function demoLoad(){
+  try{ members = JSON.parse(localStorage.getItem(LS_DEMO)) || seed(); }
+  catch(e){ members = seed(); }
+}
+function demoSave(){ localStorage.setItem(LS_DEMO, JSON.stringify(members)); }
+
+async function refresh(silent){
+  if(DEMO){ demoLoad(); render(); setStatus("デモモード（この端末だけ）"); return true; }
+  try{
+    const data = await apiGet();
+    if(!data.ok){ showError(data.error || "取得に失敗しました。"); return false; }
+    members = data.members || [];
+    showError("");
+    render();
+    setStatus("最終更新 " + nowLabel() + "（5秒ごとに自動更新）");
+    return true;
+  }catch(e){
+    if(!silent) showError("サーバーに接続できません。通信環境を確認してください。");
+    setStatus("接続エラー（自動で再試行します）");
+    return false;
+  }
+}
+function setStatus(t){ $("status").textContent = t; }
+
+async function mutate(payload, demoFn){
+  if(busy) return;
+  busy = true;
+  try{
+    if(DEMO){
+      demoFn();
+      demoSave();
+      render();
+    }else{
+      const data = await apiPost(payload);
+      if(!data.ok){ showError(data.error || "更新に失敗しました。"); return; }
+      members = data.members || members;
+      showError("");
+      render();
+      setStatus("最終更新 " + nowLabel() + "（5秒ごとに自動更新）");
+    }
+  }catch(e){
+    showError("更新を送信できませんでした。通信環境を確認して、もう一度お試しください。");
+  }finally{
+    busy = false;
+  }
+}
+function touch(m){
+  m.updatedBy = operator || "受付";
+  m.updatedAt = new Date().toLocaleString("ja-JP",
+    {year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+
+// ---------- 表示 ----------
+function render(){
+  const q = $("q").value.trim();
+  const fc = $("f-class").value;
+  const fa = $("f-arrived").value;
+  const sel = $("f-class");
+  const classes = [...new Set(members.map(m=>m.klass).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">すべてのクラス</option>' +
+    classes.map(c=>'<option'+(c===fc?" selected":"")+'>'+esc(c)+'</option>').join("");
+
+  const arrived = members.filter(m=>m.arrived==="来た");
+  const planned = members.filter(m=>m.attend==="出席予定");
+  const notYet = planned.filter(m=>m.arrived!=="来た");
+  const feeTotal = planned.reduce((s,m)=>s+Number(m.fee||0),0);
+  const paidTotal = members.filter(m=>m.paid==="支払済")
+    .reduce((s,m)=>s+Number(m.fee||0),0);
+  const stats = [
+    [arrived.length+"人","来た"],
+    [planned.length+"人","出席予定"],
+    [notYet.length+"人","未到着（出席予定）"],
+    [members.length+"人","名簿総数"],
+    [yen(feeTotal),"会費合計（出席予定）"],
+    [yen(paidTotal),"支払済合計"]
+  ];
+  $("stats").innerHTML = stats.map(s=>
+    '<div class="stat"><div class="num">'+esc(s[0])+'</div><div class="label">'
+    +esc(s[1])+'</div></div>').join("");
+
+  const rows = members.filter(m=>
+    (!q || m.name.includes(q)) && (!fc || m.klass===fc) && (!fa || m.arrived===fa));
+  $("list").innerHTML = rows.map(m=>{
+    const done = m.arrived === "来た";
+    const attendBadge = m.attend==="出席予定" ? "yes"
+      : (m.attend==="欠席" ? "no" : "wait");
+    const paidBadge = m.paid==="支払済" ? "paid" : "unpaid";
+    return '<div class="member'+(done?" arrived":"")+'" data-id="'+esc(m.id)+'">'
+      + '<div class="who"><span class="name">'+esc(m.name)+'</span>'
+      +   '<span class="badge '+attendBadge+'">'+esc(m.attend)+'</span>'
+      +   '<span class="badge '+paidBadge+'">'+esc(m.paid)+'</span>'
+      +   '<div class="meta">'+esc(m.klass)+'　会費 '+yen(m.fee)
+      +   (m.memo ? '　'+esc(m.memo) : '')
+      +   (done && m.arrivedAt ? '<br>受付 '+esc(m.arrivedAt) : '')
+      +   (m.updatedBy ? '<br><span class="small">更新: '+esc(m.updatedBy)
+          + (m.updatedAt ? ' '+esc(m.updatedAt) : '') + '</span>' : '')
+      +   '</div></div>'
+      + '<button type="button" class="arrive-btn '+(done?"done":"not-yet")+'" data-arrive>'
+      +   (done ? "✓ 来た" : "来た") + '</button>'
+      + '<div class="sub-btns">'
+      +   '<select data-field="attend" title="出欠">'
+      +     ["出席予定","欠席","未回答"].map(a=>
+              '<option'+(a===m.attend?" selected":"")+'>'+a+'</option>').join("")
+      +   '</select>'
+      +   '<button type="button" class="sub" data-paid>'
+      +     (m.paid==="支払済" ? "未払いに戻す" : "支払済にする") + '</button>'
+      +   '<input type="number" min="0" step="100" data-field="fee" value="'
+      +     Number(m.fee||0)+'" title="会費（円）">'
+      +   '<input type="text" data-field="memo" value="'+esc(m.memo)+'" placeholder="メモ">'
+      +   '<button type="button" class="sub" data-del>削除</button>'
+      + '</div></div>';
+  }).join("") || '<div class="panel">該当する人がいません。</div>';
+}
+
+// ---------- 操作 ----------
+$("list").addEventListener("click", e=>{
+  const card = e.target.closest(".member[data-id]");
+  if(!card) return;
+  const m = members.find(x=>x.id===card.dataset.id);
+  if(!m) return;
+  if(e.target.hasAttribute("data-arrive")){
+    const next = m.arrived === "来た" ? "まだ" : "来た";
+    mutate({action:"toggleArrived", id:m.id, arrived:next}, ()=>{
+      m.arrived = next;
+      m.arrivedAt = next === "来た"
+        ? new Date().toLocaleString("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})
+        : "";
+      touch(m);
+    });
+  }else if(e.target.hasAttribute("data-paid")){
+    const next = m.paid === "支払済" ? "未払い" : "支払済";
+    mutate({action:"update", id:m.id, fields:{paid:next}}, ()=>{
+      m.paid = next; touch(m);
+    });
+  }else if(e.target.hasAttribute("data-del")){
+    if(confirm(m.name + " を名簿から削除しますか？")){
+      mutate({action:"delete", id:m.id}, ()=>{
+        members = members.filter(x=>x.id!==m.id);
+      });
+    }
+  }
+});
+$("list").addEventListener("change", e=>{
+  const card = e.target.closest(".member[data-id]");
+  if(!card) return;
+  const m = members.find(x=>x.id===card.dataset.id);
+  const f = e.target.dataset.field;
+  if(!m || !f) return;
+  const value = f === "fee" ? Number(e.target.value || 0) : e.target.value;
+  const fields = {}; fields[f] = value;
+  mutate({action:"update", id:m.id, fields}, ()=>{
+    m[f] = value; touch(m);
+  });
+});
+["q","f-class","f-arrived"].forEach(id=>{
+  $(id).addEventListener("input", render);
+  $(id).addEventListener("change", render);
+});
+
+const dlg = $("add-dialog");
+$("add-btn").addEventListener("click", ()=>dlg.showModal());
+$("a-cancel").addEventListener("click", ()=>dlg.close());
+$("a-save").addEventListener("click", ()=>{
+  const name = $("a-name").value.trim();
+  if(!name){ alert("名前を入れてください。"); return; }
+  const member = {
+    name,
+    klass: $("a-class").value.trim(),
+    attend: $("a-attend").value,
+    fee: Number($("a-fee").value || 0),
+    paid: "未払い",
+    memo: $("a-memo").value.trim()
+  };
+  mutate({action:"add", member}, ()=>{
+    const m = Object.assign({id:"demo"+Date.now(), arrived:"まだ", arrivedAt:""}, member);
+    touch(m);
+    members.push(m);
+  });
+  dlg.close();
+});
+
+// ---------- ログイン ----------
+async function startApp(){
+  $("login-panel").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  const ok = await refresh(false);
+  if(!ok && !DEMO){
+    // 合言葉違いなどの場合はログイン画面に戻す
+    $("app").classList.add("hidden");
+    $("login-panel").classList.remove("hidden");
+    return;
+  }
+  if(pollTimer) clearInterval(pollTimer);
+  if(!DEMO) pollTimer = setInterval(()=>refresh(true), POLL_MS);
+}
+$("login-btn").addEventListener("click", async ()=>{
+  passphrase = $("passphrase").value.trim();
+  operator = $("operator").value.trim();
+  if(!DEMO && !passphrase){ showError("合言葉を入れてください。"); return; }
+  if(!operator){ showError("あなたの名前を入れてください（更新者として記録されます）。"); return; }
+  showError("");
+  localStorage.setItem(LS_PASS, passphrase);
+  localStorage.setItem(LS_OPERATOR, operator);
+  await startApp();
+});
+$("logout-btn").addEventListener("click", ()=>{
+  if(pollTimer) clearInterval(pollTimer);
+  $("app").classList.add("hidden");
+  $("login-panel").classList.remove("hidden");
+  $("passphrase").value = passphrase;
+  $("operator").value = operator;
+});
+
+// ---------- 初期化 ----------
+if(DEMO) $("demo-note").classList.remove("hidden");
+$("passphrase").value = passphrase;
+$("operator").value = operator;
+if(operator && (DEMO || passphrase)){
+  startApp();
+}
+</script>
+</body>
+</html>
