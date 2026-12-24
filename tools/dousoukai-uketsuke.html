@@ -106,6 +106,7 @@
 <dialog id="add-dialog">
   <h2>メンバー追加</h2>
   <label>名前<input id="a-name" type="text" placeholder="例：ダミー 太郎"></label>
+  <label>ふりがな<input id="a-furigana" type="text" placeholder="例：だみー たろう"></label>
   <label>クラス<input id="a-class" type="text" list="class-options" placeholder="例：3年1組／先生方"></label>
   <datalist id="class-options">
     <option value="先生方"></option>
@@ -275,7 +276,7 @@ function render(){
     +esc(s[1])+'</div></div>').join("");
 
   const rows = members.filter(m=>
-    (!q || m.name.includes(q)) && (!fc || m.klass===fc) && (!fa || m.arrived===fa));
+    (!q || m.name.includes(q) || (m.furigana||"").includes(q)) && (!fc || m.klass===fc) && (!fa || m.arrived===fa));
   $("list").innerHTML = rows.map(m=>{
     const done = m.arrived === "来た";
     const attendBadge = m.attend==="出席予定" ? "yes"
@@ -286,7 +287,7 @@ function render(){
       +   (m.klass==="先生方" ? '<span class="badge teacher">先生方</span>' : '')
       +   '<span class="badge '+attendBadge+'">'+esc(m.attend)+'</span>'
       +   '<span class="badge '+paidBadge+'">'+esc(m.paid)+'</span>'
-      +   '<div class="meta">'+esc(m.klass)+'　会費 '+yen(m.fee)
+      +   '<div class="meta">'+(m.furigana ? esc(m.furigana)+'　' : '')+esc(m.klass)+'　会費 '+yen(m.fee)
       +   (m.memo ? '　'+esc(m.memo) : '')
       +   (done && m.arrivedAt ? '<br>受付 '+esc(m.arrivedAt) : '')
       +   (m.updatedBy ? '<br><span class="small">更新: '+esc(m.updatedBy)
@@ -303,6 +304,7 @@ function render(){
       +     (m.paid==="支払済" ? "未払いに戻す" : "支払済にする") + '</button>'
       +   '<input type="number" min="0" step="100" data-field="fee" value="'
       +     Number(m.fee||0)+'" title="会費（円）">'
+      +   '<input type="text" data-field="furigana" value="'+esc(m.furigana||"")+'" placeholder="ふりがな">'
       +   '<input type="text" data-field="memo" value="'+esc(m.memo)+'" placeholder="メモ">'
       +   '<button type="button" class="sub" data-del>削除</button>'
       + '</div></div>';
@@ -369,7 +371,8 @@ $("a-save").addEventListener("click", ()=>{
     attend: $("a-attend").value,
     fee: Number($("a-fee").value || 0),
     paid: "未払い",
-    memo: $("a-memo").value.trim()
+    memo: $("a-memo").value.trim(),
+    furigana: $("a-furigana").value.trim()
   };
   mutate({action:"add", member}, ()=>{
     const m = Object.assign({id:"demo"+Date.now(), arrived:"まだ", arrivedAt:""}, member);
