@@ -276,7 +276,11 @@ function render(){
     +esc(s[1])+'</div></div>').join("");
 
   const rows = members.filter(m=>
-    (!q || m.name.includes(q) || (m.furigana||"").includes(q)) && (!fc || m.klass===fc) && (!fa || m.arrived===fa));
+    (!q || m.name.includes(q) || (m.furigana||"").includes(q)) && (!fc || m.klass===fc) && (!fa || m.arrived===fa))
+    .sort((a,b)=>
+      ((a.klass==="先生方")-(b.klass==="先生方")) ||
+      (a.klass||"").localeCompare(b.klass||"","ja",{numeric:true}) ||
+      (a.furigana||a.name||"").localeCompare(b.furigana||b.name||"","ja"));
   $("list").innerHTML = rows.map(m=>{
     const done = m.arrived === "来た";
     const attendBadge = m.attend==="出席予定" ? "yes"
