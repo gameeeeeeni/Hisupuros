@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.hisupro.tabakoadmin",
+      "sha256_cert_fingerprints": [
+        "D8:89:D0:0C:80:EE:CB:90:6B:BF:1C:8E:C0:99:0E:CF:7F:29:A5:A5:88:FD:88:16:42:A3:3D:3F:38:45:90:2E"
+      ]
+    }
+  }
+]
